@@ -1,41 +1,42 @@
-# Mapa 3D do campus (aba Mapa)
+# Aba Mapa
 
-Maquete 3D do campus com prédios em destaque, rota a pé, pontos e linhas de ônibus.
-Port da POC aprovada em 23/11/2026.
+Mapa 3D dos campi da UFSC com prédios em destaque, rota a pé e linhas/horários de ônibus.
 
-## Como está montado
+## Como funciona
 
-- `dom/` — o mapa em si roda num **componente DOM do Expo** (`'use dom'`, WebView) com three.js.
-  - `engine.ts` monta a cena: chão, prédios, janelas, árvores, rótulos, rota, ônibus e câmera.
-  - `routing.ts` calcula a rota a pé (A\* no grafo de caminhos do OSM).
-  - `campus-map-3d.tsx` liga as props da tela ao motor.
-- `screens/map-home.tsx` — a tela nativa por cima do mapa: busca, filtros, controles e o card de baixo.
-- `utils/bus.ts` — previsão de passagem do ônibus no ponto: saída do terminal (tabela oficial) +
-  distância no trajeto ÷ velocidade média da faixa horária. Sempre mostrada como "previsto pela tabela".
-- Ônibus vêm do Convex (`busNetworks.getByCampus`), alimentado todo dia pelo repo `nossa-ufsc/onibus-ufsc`.
-- Os dados do mapa de cada campus ficam em `data/<chave>.json` e entram só no bundle do componente DOM.
-  A tela nativa lê apenas `data/units.ts` (nome e recorte de cada unidade).
+- `dom/`: o mapa 3D roda num componente DOM do Expo (`'use dom'`, dentro do `react-native-webview`) com three.js.
+  - `campus-map-3d.tsx`: faz a ponte com a tela nativa. Estado pequeno vai por props; pontos e traçados de ônibus vão por métodos do ref pra não reenviar tudo a cada render.
+  - `engine.ts`: monta a cena (chão, prédios, janelas, árvores, rótulos, rota, linhas/pontos e câmera).
+  - `routing.ts`: calcula rota a pé no grafo de caminhos do OSM (A* pra uma rota e Dijkstra pros tempos até vários destinos de uma vez).
+- `screens/map-home.tsx` e `components/`: UI nativa por cima do mapa (busca, filtros, controles, seletor de unidade e card de baixo). O `components/map-prewarmer.tsx` pré-aquece a WebView em segundo plano pra quem abriu o mapa nos últimos 14 dias.
+- `hooks/use-bus-network.ts` e `utils/bus.ts`: a rede de ônibus vem do Convex, alimentado pelo repo `nossa-ufsc/onibus-ufsc` via `POST /ingest/bus-lines`. O app assina só `busNetworks.getVersion`, baixa `busNetworks.getByCampus` quando muda e guarda em cache no disco. A previsão no ponto usa a saída do terminal da tabela oficial + o tempo oficial até o ponto (ou estima pela distância e velocidade média da faixa horária quando não tem o tempo). É sempre previsão da tabela, não GPS em tempo real.
+- `hooks/use-user-location.ts`: lê o GPS em primeiro plano só enquanto a aba tá aberta e o app ativo.
+- `data/`: os JSONs de cada unidade (`data/<chave>.json`) entram só no bundle da WebView via `data/loaders.ts`. A tela nativa importa só `data/units.ts` (nome e recorte `bbox`).
 
-## Adicionar ou atualizar um campus
+## Atualizar ou adicionar um campus
 
-O gerador fica em `scripts/campus-map/` (ver o README lá): uma pasta por unidade com o `config.json`, e
-`scripts/campus-map/run_campus.sh <chave>` regera tudo (OSM + alturas e árvores do levantamento aéreo de SC)
-e já importa. Unidades hoje: florianopolis, joinville, blumenau, blumenau-velha, ararangua,
-ararangua-mato-alto, curitibanos. O passo de importação, sozinho:
+Os scripts que geram os dados ficam em `scripts/campus-map/` (tem um README lá com o setup do Python).
+
+Pra regerar e importar uma unidade de uma vez:
+
+```bash
+scripts/campus-map/run_campus.sh <chave>
+```
+
+Pra rodar só a importação no app:
 
 ```bash
 node scripts/import-campus-map.mjs <data-<chave>.js> <config.json>
 ```
 
-Isso grava `features/map/data/<chave>.json` e regenera `units.ts` e `loaders.ts`. A unidade aparece sozinha
-para quem é daquele campus (`config.campusApp`, ou o prefixo da chave: `ararangua-mato-alto` → `ararangua`).
-Campus com mais de uma unidade ganha um seletor ao lado dos filtros. Campus sem nenhuma unidade mostra
-"Mapa do campus chegando".
+Isso grava `features/map/data/<chave>.json` e regenera `data/units.ts` e `data/loaders.ts` (não edite esses dois na mão).
 
-Ônibus de outro campus: o pipeline precisa mandar `campus` correspondente para `/ingest/bus-lines`. A tela já
-lê a rede pelo campus do usuário.
+Unidades hoje: `florianopolis`, `joinville`, `blumenau`, `blumenau-velha`, `ararangua`, `ararangua-mato-alto` e `curitibanos`.
 
-## Nativo
+A unidade aparece sozinha pro campus certo (pelo campo `campusApp` do config ou pelo prefixo da chave, tipo `ararangua-mato-alto` vira `ararangua`). Se o campus tiver mais de uma unidade, aparece um seletor junto dos filtros. Se não tiver nenhuma, a tela mostra "Mapa do campus chegando".
 
-Depende de `react-native-webview` (componentes DOM) e `expo-location` (você está aqui / tempo a pé):
-**precisa de um build novo do dev client** depois de instalar.
+Pra ônibus de outro campus, basta o pipeline mandar a rede com o `campus` certo pra `POST /ingest/bus-lines`. A tela já puxa pelo campus selecionado.
+
+## Build nativo
+
+A aba depende de `react-native-webview` (com patch em `patches/react-native-webview@14.0.1.patch` pro Android) e `expo-location`. Se instalar ou mudar algo nessas deps nativas, precisa fazer um build novo do dev client (`bun run:ios` ou `bun run:android`).

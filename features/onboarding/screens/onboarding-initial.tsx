@@ -54,7 +54,7 @@ const SLIDES: { key: string; Scene: ComponentType<SceneProps> }[] = [
   { key: 'openSource', Scene: OpenSourceScene },
 ];
 
-const GITHUB_REPO_URL = 'https://github.com/nossa-ufsc/mobile';
+const GITHUB_REPO_URL = 'https://github.com/nossa-ufsc/app';
 
 export const Wordmark = ({ height = 24 }: { height?: number }) => {
   const brand = useBrand();

@@ -39,8 +39,8 @@ const PUSH_CATEGORIES = [
   { key: 'classroom', icon: 'school' },
 ] as const;
 
-const GITHUB_REPO_URL = 'https://github.com/nossa-ufsc/mobile';
-const GITHUB_ISSUES_URL = 'https://github.com/nossa-ufsc/mobile/issues/new/choose';
+const GITHUB_REPO_URL = 'https://github.com/nossa-ufsc/app';
+const GITHUB_ISSUES_URL = 'https://github.com/nossa-ufsc/app/issues/new/choose';
 
 export const SettingsModal = () => {
   const { t } = useTranslation();

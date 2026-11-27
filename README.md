@@ -1,304 +1,93 @@
 # Nossa UFSC
 
-👋 Bem-vindo!
+App feito por alunos da UFSC em React Native com Expo.
 
-O Nossa UFSC é um aplicativo móvel desenvolvido para facilitar a vida acadêmica dos estudantes da Universidade Federal de Santa Catarina (UFSC).
+## O que tem no app
 
-O aplicativo foi criado por alunos para alunos, com o objetivo de modernizar e simplificar o acesso às informações acadêmicas.
+O app tem cinco abas (Início, Agenda, Mapa, Comunidade e Eventos), mais o cardápio do RU como tela própria aberta pelo Início:
 
-### 🎯 Principais Funcionalidades
+- Início: resumo do dia com próximas aulas, cardápio do RU, eventos e destaques da comunidade.
+- Agenda: grade importada do CAGR, calendário acadêmico oficial da UFSC (início/fim do semestre, feriados e limite de faltas), provas/trabalhos e edição de matérias.
+- Mapa 3D: maquete 3D dos campi (Florianópolis, Joinville, Blumenau, Araranguá e Curitibanos) com busca de prédios, rota a pé, localização e previsão de ônibus.
+- Comunidade: fórum geral, salas por matéria, prazos compartilhados da turma, colegas e perfis.
+- Eventos: eventos do campus com filtro por categoria e envio de novos eventos pelos alunos.
+- Cardápio do RU: almoço e jantar por categoria, ingredientes e alergênicos (Trindade, CCA, Joinville, Blumenau, Araranguá e Curitibanos).
+- Widgets, notificações e idiomas: widgets de aulas de hoje e cardápio do RU (iOS e Android), lembretes locais de aula, push da comunidade e interface em português (`pt-BR`), inglês (`en-US`) e espanhol (`es`).
 
-- **Grade de Horários**: Visualize suas aulas do semestre de forma organizada
-- **Integração com CAGR**: Sincronização automática com o sistema acadêmico da UFSC
-- **Eventos do Campus**: Acompanhe e crie eventos que acontecem no seu campus
-- **Notificações**: Receba lembretes de aulas, provas e eventos importantes
-- **Interface Moderna**: Design intuitivo e agradável para melhor experiência do usuário
-- **Widgets Nativos**: Acesse rapidamente seus horários direto da tela inicial do seu dispositivo
-- **Múltiplos Idiomas**: Suporte a Português, Inglês e Espanhol, com detecção automática do idioma do dispositivo
+## Como rodar
 
-## Executando o Projeto
+O projeto usa Continuous Native Generation do Expo, então `ios/` e `android/` são geradas pelo `expo prebuild`.
 
-O projeto utiliza Continuous Native Generation do Expo. As pastas ios e android são geradas por inteiro toda vez que o `expo prebuild` é executado.
+Pré-requisitos: Node.js, [Bun](https://bun.sh/), Xcode (pra iOS) e/ou Android Studio (pra Android).
 
-### Pré-requisitos
-
-- Node.js
-- Expo CLI
-- Xcode (para iOS)
-- Android Studio (para Android)
-- Bun (gerenciador de pacotes)
-
-### Desenvolvimento Local
-
-Durante o desenvolvimento local, como não temos acesso aos secrets do ambiente de produção (CAGR OAuth), o processo de login utiliza dados mockados. Isso é controlado pela variável `isDev` em `features/onboarding/hooks/use-cagr-login.ts`. Os dados mockados incluem:
-
-- Informações do usuário (nome, matrícula)
-- Grade de horários
-- Disciplinas do semestre
-
-Isso permite que você desenvolva e teste funcionalidades sem precisar de credenciais reais do CAGR.
-
-Além disso, alguns serviços externos também utilizam dados mockados em desenvolvimento:
-
-- **Supabase**: Em modo de desenvolvimento (`__DEV__`), o Supabase não é utilizado pois requer variáveis de ambiente. Em vez disso, dados mockados são retornados (por exemplo, em `features/events/hooks/use-events.ts`).
-- **PostHog**: Em modo de desenvolvimento (`__DEV__`), o PostHog é substituído por um wrapper mock que não realiza nenhuma operação de analytics (configurado em `app/_layout.tsx`).
-
-### Comandos
-
-1. Instale as dependências:
+Instale as dependências (o Bun também aplica os patches de `patches/`):
 
 ```bash
 bun install
 ```
 
-2. Para executar no iOS:
+Pra rodar com build nativo (primeira vez ou depois de mexer em libs nativas/widgets):
 
 ```bash
 bun run:ios
-```
-
-3. Para executar no Android:
-
-```bash
+# ou
 bun run:android
 ```
 
-Estes comandos irão:
+Com o dev client já instalado no simulador ou aparelho, dá pra subir só o Metro:
 
-1. Executar o `expo prebuild` para gerar/atualizar o código nativo
-2. Iniciar o aplicativo no dispositivo/emulador selecionado
-
-## Como Contribuir
-
-Agradecemos seu interesse em contribuir com o Nossa UFSC! Este guia ajudará você a entender nosso processo de contribuição.
-
-### Padrão para os commits
-
-Utilizamos o [Conventional Commits](https://www.conventionalcommits.org/) para padronizar nossas mensagens de commit. Cada commit deve seguir o formato:
-
-```
-[tipo]: [descrição do commit]
+```bash
+bun run dev        # popula dados de dev no Convex e abre o Expo
+# ou
+bun run start      # só abre o Expo
 ```
 
-#### Tipos de Commit
+Outros scripts do `package.json`:
 
-- `feat`: Nova funcionalidade
-- `fix`: Correção de bug
-- `docs`: Alterações em documentação
-- `style`: Alterações que não afetam o código (espaço em branco, formatação, etc)
-- `refactor`: Refatoração de código
-- `perf`: Melhorias de performance
-- `test`: Adição ou modificação de testes
-- `chore`: Alterações em arquivos de build, dependências, etc
+- `bun run ios` / `bun run android`: abre o app sem rodar `expo prebuild` de novo.
+- `bun run dev:data`: roda `scripts/sync-dev-data.mjs` pra mandar cardápios e eventos pro deployment de dev do Convex (lê do Supabase se configurado no `.env`, senão usa `scripts/fixtures/` com datas ajustadas pra semana atual).
+- `bun run lint` / `bun run format`: checa ou corrige ESLint e Prettier.
 
-Exemplos:
+### Rodando sem `.env`
 
-```
-feat(auth): adiciona login com UFSC ID
-fix(horarios): corrige cálculo de conflito de horários
-docs: atualiza instruções de instalação
-```
+Não precisa das credenciais de produção pra desenvolver. Sem `.env`, em `__DEV__` o app sobe com URL placeholder no Convex (`utils/convex.ts`) e PostHog desligado (`app/_layout.tsx`).
 
-### Branches
+Na tela de login do onboarding, em `__DEV__` aparece um botão de acesso rápido (modo convidado). Se o Convex de dev estiver configurado com `ALLOW_DEV_LOGIN=true`, ele entra numa conta demo no servidor; sem Convex, cai nos mocks de `features/onboarding/mocks/cagr-api.ts`. O login real com idUFSC/CAGR também funciona em dev builds quando as variáveis de OAuth estão configuradas.
 
-Siga o padrão abaixo para nomear suas branches:
+Todas as variáveis de ambiente do app (`EXPO_PUBLIC_*`) e do servidor Convex estão listadas em `.env.example`. Pra gerar o par de chaves RS256 do Convex Auth:
 
-- `feature/`: Para novas funcionalidades
-  - Exemplo: `feature/login-ufsc`
-- `fix/`: Para correções de bugs
-  - Exemplo: `fix/crash-horarios`
-- `docs/`: Para alterações em documentação
-  - Exemplo: `docs/api-docs`
-- `refactor/`: Para refatorações
-  - Exemplo: `refactor/clean-architecture`
-
-### Pull Requests
-
-1. **Título**: Use o mesmo padrão dos commits
-
-   - Exemplo: `feat(auth): implementa autenticação com UFSC ID`
-
-2. **Descrição**: Inclua as seguintes seções:
-
-   ```
-   ## Descrição
-   [Descreva as alterações realizadas]
-
-   ## Motivação
-   [Por que essas alterações são necessárias?]
-
-   ## Como Testar
-   [Passo a passo para testar as alterações]
-
-   ## Screenshots (se aplicável)
-   [Adicione screenshots das alterações visuais]
-
-   ## Checklist
-   - [ ] Testes adicionados/atualizados
-   - [ ] Documentação atualizada
-   - [ ] Código segue os padrões do projeto
-   ```
-
-3. **Review**: Todo PR deve ter pelo menos uma aprovação antes do merge
-
-### Processo de Desenvolvimento
-
-1. Fork o repositório
-2. Crie uma branch seguindo a convenção de nomenclatura
-3. Faça suas alterações seguindo os padrões de código
-4. Escreva/atualize testes conforme necessário
-5. Certifique-se que todos os testes passam
-6. Faça commits seguindo a convenção
-7. Abra um Pull Request
-8. Aguarde review e faça as alterações solicitadas se necessário
-
-### Issues
-
-Para reportar bugs ou sugerir novas funcionalidades, crie uma issue seguindo os templates abaixo:
-
-#### Para Bugs
-
-```
-## Descrição do Bug
-[Descreva o bug de forma clara e concisa]
-
-## Como Reproduzir
-1. Vá para '...'
-2. Clique em '....'
-3. Role até '....'
-4. Veja o erro
-
-## Comportamento Esperado
-[Descreva o que deveria acontecer]
-
-## Screenshots
-[Se aplicável, adicione screenshots]
-
-## Ambiente
-- Dispositivo: [ex: iPhone 14, Pixel 7]
-- OS: [ex: iOS 17, Android 14]
-- Versão do App: [ex: 1.0.0]
+```bash
+node scripts/generate-convex-auth-keys.mjs
 ```
 
-#### Para Novas Funcionalidades
+## Backend e dados
 
-```
-## Funcionalidade Proposta
-[Descreva a funcionalidade que você gostaria de ver no app]
+A gente está migrando o backend do Supabase pro Convex. Durante a transição, o Supabase ainda é a fonte da verdade pros dados que vêm dos pipelines antigos e pra moderação de eventos legados, enquanto o Convex recebe uma cópia pelas rotas HTTP de `convex/http.ts` (`/ingest/menu`, `/ingest/academic-calendar`, `/ingest/events` e `/ingest/bus-lines`). O que é novo já roda direto no Convex: auth (OAuth do CAGR trocado por JWT RS256 no servidor), perfis, matrículas, comunidade, prazos da turma, push e eventos criados no app novo.
 
-## Motivação
-[Por que essa funcionalidade seria útil?]
+Os dados externos vêm de repos e pipelines separados: cardápios dos RUs, notícias/eventos (Cheers e UFSC oficial), calendário acadêmico (`nossa-ufsc/calendario-ufsc`) e ônibus (`nossa-ufsc/onibus-ufsc`).
 
-## Possível Implementação
-[Se você tiver ideias de como implementar, descreva aqui (opcional)]
+Pra subir o backend do Convex em dev:
 
-## Alternativas Consideradas
-[Existem outras maneiras de resolver o mesmo problema?]
+```bash
+npx convex dev
 ```
 
-#### Labels
+## Estrutura do repo
 
-Utilizamos as seguintes labels para categorizar as issues:
+- `app/`: rotas do Expo Router (abas em `app/(app)/(tabs)/`, cardápio em `app/(app)/menu.tsx`, onboarding em `app/onboarding.tsx`).
+- `features/`: código separado por feature (`home`, `calendar`, `map`, `community`, `events`, `menu`, `onboarding`, `profile`, `subjects`, `settings`, `notifications`, `widgets`, `semester-transition`, `news`).
+- `convex/`: schema, queries, mutations, actions, crons e rotas HTTP do backend.
+- `widgets/`: layouts dos dois widgets com `expo-widgets` (SwiftUI no iOS, Jetpack Compose no Android). A sincronização com o app fica em `features/widgets/`.
+- `ui/` e `theme/`: componentes compartilhados e cores/tema.
+- `utils/`: cliente e auth do Convex, store local (Zustand + MMKV), notificações e i18n (`utils/i18n/locales/`).
+- `scripts/`: sincronização de dados de dev, geração de chaves do Convex, gerador dos mapas 3D (`scripts/campus-map/`) e scripts de build/envio.
+- `patches/`: patches de dependências aplicados pelo Bun.
+- `fastlane/`: upload de builds pra TestFlight e Google Play.
 
-- `bug`: Problemas/erros no app
-- `feature`: Novas funcionalidades
-- `enhancement`: Melhorias em funcionalidades existentes
-- `documentation`: Relacionado à documentação
-- `help wanted`: Precisamos de ajuda extra nesta issue
-- `good first issue`: Bom para primeiro contato com o projeto
+## Notas rápidas
 
-## Como funciona a Internacionalização (i18n)
-
-O aplicativo usa [react-i18next](https://react.i18next.com/) para suporte a múltiplos idiomas. Português (`pt-BR`) é o idioma padrão e o fallback; Inglês (`en-US`) e Espanhol (`es`) também são suportados.
-
-### Estrutura
-
-- `utils/i18n/index.ts`: inicializa o `i18next`, detecta o idioma do dispositivo via [expo-localization](https://docs.expo.dev/versions/latest/sdk/localization/) e carrega os arquivos de tradução.
-- `utils/i18n/locales/`: um arquivo JSON por idioma (`pt-BR.json`, `en-US.json`, `es.json`), com chaves organizadas por feature (ex: `settings.*`, `home.*`, `events.*`). O `pt-BR.json` é a fonte de verdade.
-- `utils/i18n/get-date-locale.ts`: mapeia o idioma atual para um locale compatível com `Intl`/`toLocaleDateString`, usado nos lugares que formatam datas e horários.
-
-### Como funciona
-
-1. **Detecção**: no boot do app, `detectDeviceLanguage()` lê o idioma do dispositivo e escolhe o idioma suportado mais próximo (`pt`, `en` ou `es`), com `pt-BR` como fallback.
-2. **Preferência do usuário**: o usuário pode sobrescrever a detecção automática em **Configurações → Geral → Idioma**. A escolha é persistida no `useEnvironmentStore` (MMKV) — `language: null` significa "seguir o idioma do sistema".
-3. **Uso nos componentes**: componentes React usam o hook `useTranslation()` do `react-i18next` (`const { t } = useTranslation()`), o que garante que a tela re-renderiza automaticamente quando o idioma muda, sem precisar recarregar o app.
-4. **Widget Android**: como o widget roda em uma JS task separada, sem acesso ao contexto do React (veja a seção de Widgets abaixo), ele lê a instância `i18next` diretamente (`i18n.t(...)`) em vez de usar o hook.
-
-### Adicionando uma nova tradução
-
-1. Adicione a chave em `utils/i18n/locales/pt-BR.json` e replique nos demais arquivos de idioma (`en-US.json`, `es.json`).
-2. Use `t('namespace.chave')` no componente. Para textos com variáveis, use interpolação, ex: `t('events.sentBy', { name })` para a chave `"sentBy": "Enviado por {{name}}"`.
-3. Para pluralização, use as chaves `_one`/`_other` do i18next e passe `{ count }`, ex: `t('common.classCount', { count: 2 })` para as chaves `"classCount_one"`/`"classCount_other"`.
-
-## Como funcionam os Widgets
-
-O aplicativo inclui recursos de widgets para iOS e Android que exibem o horário das aulas do usuário para o dia atual.
-
-### Widget iOS
-
-A integração do widget iOS é construída usando [expo-apple-targets](https://github.com/EvanBacon/expo-apple-targets).
-
-#### Como funciona
-
-1. **Compartilhamento de Dados**: O aplicativo compartilha os dados do horário com o widget através de um App Group compartilhado usando `ExtensionStorage`. Esses dados são sincronizados automaticamente sempre que o horário é atualizado no aplicativo principal.
-
-2. **Formato dos Dados**: Os dados do horário são convertidos para um formato compatível com o widget usando um adaptador dedicado (`utils/subjects-to-widget-adapter.ts`). A estrutura é a seguinte:
-
-```typescript
-interface WidgetData {
-  data: {
-    [weekDay: number]: Array<{
-      name: string; // Nome da disciplina
-      classroom: string; // Número da sala
-      time: string; // Horário de início
-      finishTime: string; // Horário de término
-    }>;
-  };
-}
-```
-
-3. **Implementação do Widget**: O widget (`targets/widget/widgets.swift`) lê esses dados e exibe o horário do dia atual. Ele:
-   - Atualiza a cada 5 minutos
-   - Mostra até 3 próximas aulas do dia
-   - Exibe nome da disciplina, sala e informações de horário
-   - Atualiza automaticamente quando o aplicativo modifica o horário
-
-### Widget Android
-
-O widget Android é implementado usando [react-native-android-widget](https://github.com/awesomejerry/react-native-android-widget), que permite criar widgets nativos do Android usando componentes React Native.
-
-#### Como funciona
-
-1. **Configuração do Widget**: O widget é configurado no `app.json`.
-
-2. **Implementação**: O widget é implementado usando dois componentes principais:
-
-   - `widget-task-handler.tsx`: Gerencia os dados e o ciclo de vida do widget
-   - `android-schedule-widget.tsx`: Lida com a renderização da UI do widget
-
-#### Desenvolvimento do Widget iOS
-
-O código do widget está localizado no diretório `targets/widget` e é gerenciado fora do diretório principal do projeto iOS. Esta configuração permite:
-
-- Desenvolvimento independente do widget sem afetar o código do aplicativo principal
-- Controle de versão do código do widget separado dos arquivos iOS gerados
-- Integração perfeita com o processo de build do Expo
-
-Para modificar o widget iOS:
-
-1. Edite os arquivos em `targets/widget`
-2. Execute `npx expo prebuild -p ios` para regenerar o código nativo
-3. Abra o Xcode para testar o widget no simulador
-
-#### Desenvolvimento do Widget Android
-
-O código do widget Android está localizado no diretório `features/widget`. Para modificar o widget Android:
-
-1. Edite os componentes do widget em `features/widget`
-2. Atualize a configuração do widget no `app.json` se necessário
-3. Reconstrua e implante o aplicativo para testar as alterações
-
-Para mais detalhes sobre as implementações:
-
-- Widget iOS: Consulte a [documentação do expo-apple-targets](https://github.com/EvanBacon/expo-apple-targets#-how-to-use)
-- Widget Android: Consulte a [documentação do react-native-android-widget](https://github.com/awesomejerry/react-native-android-widget)
+- Mapa 3D: roda em `three.js` num componente DOM do Expo (WebView) em `features/map/dom/`. Mais detalhes e como regerar um campus estão em `features/map/README.md` e `scripts/campus-map/README.md`.
+- Widgets: configurados no `app.json` via `expo-widgets` (`CalendarWidget` e `NossaUfscMenu`). Se mexer em `widgets/` ou na config do plugin, precisa rodar `expo prebuild`.
+- Idiomas: traduções em `utils/i18n/locales/` (`pt-BR.json` é a referência, replicada em `en-US.json` e `es.json`). Na abertura, `pt` usa `pt-BR`, `es` usa `es` e outros idiomas usam `en-US` (fallback `pt-BR`); dá pra trocar nas Configurações.
+- Builds e envio: os scripts `build:ios:*`, `build:android:*`, `submit:ios` e `submit:android` do `package.json` usam EAS Build (`eas.json`) e Fastlane (`fastlane/Fastfile`).
+- Commits: o repo tem Husky com Commitlint (`commitlint.config.js`), então as mensagens precisam seguir Conventional Commits (`feat:`, `fix:`, `docs:`, etc.) em minúsculas.

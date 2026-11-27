@@ -1299,7 +1299,7 @@ export const OpenSourceScene = ({ active }: SceneProps) => {
     <Panel className="w-full">
       <View className="flex-row items-center gap-2.5 border-b border-border px-4 py-3">
         <MaterialCommunityIcons name="github" size={20} color={colors.foreground} />
-        <Text className="flex-1 text-[15px] font-semibold">nossa-ufsc/mobile</Text>
+        <Text className="flex-1 text-[15px] font-semibold">nossa-ufsc/app</Text>
         <View className="rounded-full border border-border px-2 py-0.5">
           <Text className="text-[11px] font-medium text-muted-foreground">
             {t('onboarding.scenes.openSource.public')}
