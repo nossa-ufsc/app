@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Platform, Pressable } from 'react-native';
 import DateTimePicker, {
   DateTimePickerAndroid,
@@ -36,13 +37,28 @@ export const TimeField = ({
   const date = timeStringToDate(value);
   const minimumDate = minimumTime ? timeStringToDate(minimumTime) : undefined;
 
-  const handleChange = (_event: DateTimePickerEvent, selected?: Date) => {
-    if (selected) onChange(dateToTimeString(selected));
+  // Se quem usa recusar o horário, o seletor compacto do iOS seguiria mostrando o valor
+  // recusado: remonta com o valor de verdade.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [pickerKey, setPickerKey] = useState(0);
+  useEffect(() => {
+    if (picked === null) return;
+    if (picked !== value) setPickerKey((key) => key + 1);
+    setPicked(null);
+  }, [picked, value]);
+
+  const handleChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (event.type !== 'set' || !selected) return;
+    const time = dateToTimeString(selected);
+    if (time === value) return;
+    setPicked(time);
+    onChange(time);
   };
 
   if (Platform.OS === 'ios') {
     return (
       <DateTimePicker
+        key={pickerKey}
         value={date}
         mode="time"
         display="compact"

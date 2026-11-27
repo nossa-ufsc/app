@@ -23,6 +23,7 @@ import { useConfirmDiscard } from '@/utils/use-confirm-discard';
 
 // Default institutional class length, used to keep the end after the start.
 const DEFAULT_CLASS_MINUTES = 50;
+const LAST_MINUTE = 23 * 60 + 59;
 
 // Deep-copies subjects (subject + schedule entries) so edits don't mutate the store.
 const toDraft = (subjects: Subject[] | null): Subject[] =>
@@ -143,18 +144,37 @@ export const ManageSubjectsScreen = () => {
     );
   };
 
-  const updateSlot = (id: string, slotIndex: number, patch: Partial<SubjectTime>) =>
+  // O diálogo do Android não tem mínimo: término antes do início chega aqui e é recusado.
+  const updateSlot = (id: string, slotIndex: number, patch: Partial<SubjectTime>) => {
+    const slot = editing?.id === id ? editing.schedule[slotIndex] : undefined;
+    if (!slot) return;
+    const next = { ...slot, ...patch };
+    const start = timeToMinutes(next.startTime);
+    const touchesTime = patch.startTime !== undefined || patch.endTime !== undefined;
+    if (touchesTime && timeToMinutes(next.endTime) <= start) {
+      if (patch.startTime === undefined) {
+        toast.show({ message: t('subjects.endBeforeStart'), icon: 'time-outline' });
+        return;
+      }
+      const duration = timeToMinutes(slot.endTime) - timeToMinutes(slot.startTime);
+      const end = Math.min(start + (duration > 0 ? duration : DEFAULT_CLASS_MINUTES), LAST_MINUTE);
+      if (end <= start) {
+        toast.show({ message: t('subjects.startTooLate'), icon: 'time-outline' });
+        return;
+      }
+      next.endTime = minutesToTime(end);
+      toast.show({
+        message: t('subjects.endAdjusted', { time: next.endTime }),
+        icon: 'time-outline',
+      });
+    }
     patchSubject(id, (subject) => ({
       ...subject,
-      schedule: subject.schedule.map((slot, index) => {
-        if (index !== slotIndex) return slot;
-        const next = { ...slot, ...patch };
-        if (timeToMinutes(next.endTime) <= timeToMinutes(next.startTime)) {
-          next.endTime = minutesToTime(timeToMinutes(next.startTime) + DEFAULT_CLASS_MINUTES);
-        }
-        return next;
-      }),
+      schedule: subject.schedule.map((current, index) => (index === slotIndex ? next : current)),
     }));
+  };
+
+  const { cancel, leave } = useConfirmDiscard(() => dirty.current);
 
   const commit = async (next: Subject[]) => {
     const cleaned = cleanSubjects(next);
@@ -167,11 +187,12 @@ export const ManageSubjectsScreen = () => {
     setIsSaving(true);
     try {
       await commit(draft);
-      if (fromOnboarding) router.replace('/(app)/(tabs)/(home)');
-      else router.back();
+      // `leave` desliga a confirmação na hora: o `dirty` do último render ainda é true.
+      leave(() => (fromOnboarding ? router.replace('/(app)/(tabs)/(home)') : router.back()));
     } catch (error) {
       console.error('Error saving subjects:', error);
       Alert.alert(t('common.error'), t('subjects.saveFailed'));
+    } finally {
       setIsSaving(false);
     }
   };
@@ -197,7 +218,7 @@ export const ManageSubjectsScreen = () => {
     const removedItems = getItemsBySubject(subject);
     try {
       await commit(draft.filter((s) => s.id !== subject.id));
-      router.back();
+      leave();
     } catch (error) {
       console.error('Error deleting subject:', error);
       Alert.alert(t('common.error'), t('subjects.saveFailed'));
@@ -226,8 +247,6 @@ export const ManageSubjectsScreen = () => {
     : editingId
       ? t('subjects.editSubject')
       : t('subjects.editSubjects');
-
-  const { cancel } = useConfirmDiscard(() => dirty.current);
 
   const header = fromOnboarding ? null : (
     <Stack.Screen

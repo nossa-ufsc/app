@@ -9,7 +9,7 @@ import { useActionSheet } from '@/ui/action-sheet';
  * sai direto. `isDirty` pode ser uma função (estado numa ref); é lida a cada render.
  *
  * - `cancel`: para o botão Cancelar (passa pela mesma confirmação).
- * - `leave`: sai sem perguntar, depois de salvar/enviar com sucesso.
+ * - `leave`: sai sem perguntar, depois de salvar/enviar com sucesso (padrão: voltar).
  */
 export const useConfirmDiscard = (isDirty: boolean | (() => boolean)) => {
   const { t } = useTranslation();
@@ -30,10 +30,13 @@ export const useConfirmDiscard = (isDirty: boolean | (() => boolean)) => {
   });
 
   const cancel = useCallback(() => router.back(), []);
-  const leave = useCallback(() => {
-    disablePrevention();
-    router.back();
-  }, [disablePrevention]);
+  const leave = useCallback(
+    (navigate: () => void = () => router.back()) => {
+      disablePrevention();
+      navigate();
+    },
+    [disablePrevention]
+  );
 
   return { cancel, leave };
 };

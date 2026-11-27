@@ -8,6 +8,7 @@ import { Text } from '@/ui/text';
 import { Group, GroupLabel, Row } from '@/ui/grouped-list';
 import { Subject, SubjectTime } from '@/types';
 import { formatSubjectLabel } from '@/utils/subjects';
+import { minutesToTime, timeToMinutes } from '@/utils/time-mapping';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { TimeField } from './time-field';
 
@@ -181,7 +182,8 @@ export const SubjectEditor = ({
                   <FieldRow label={t('subjects.end')}>
                     <TimeField
                       value={slot.endTime}
-                      minimumTime={slot.startTime}
+                      /* O mínimo do iOS é inclusivo: +1 min para o fim não igualar o início. */
+                      minimumTime={minutesToTime(timeToMinutes(slot.startTime) + 1)}
                       onChange={(endTime) => onUpdateSlot(index, { endTime })}
                     />
                   </FieldRow>
