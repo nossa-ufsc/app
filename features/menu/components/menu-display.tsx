@@ -103,7 +103,7 @@ export const MenuDisplay = ({ menu, isLoading, error }: MenuDisplayProps) => {
 
   // Vencido (semana ainda não publicada ou cópia offline): mesmo dia da semana, com aviso.
   const outdated = isMenuOutdated(menu);
-  const dayMenu = getMenuForDay(menu, dateForMenuWeekDay(menu, selectedDay), {
+  const dayMenu = getMenuForDay(menu, dateForMenuWeekDay(selectedDay), {
     allowOutdated: true,
   });
   const dishes = dayMenu?.pratos?.length ? dayMenu.pratos : null;

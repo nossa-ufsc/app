@@ -59,19 +59,17 @@ export const getMenuForDay = (
   return items[weekPosition(date.getDay())] ?? null;
 };
 
-/** Data de `weekDay` na semana do cardápio (sem datas, na semana atual). */
-export const dateForMenuWeekDay = (menu: Menu | undefined, weekDay: number, now = new Date()) => {
-  const first =
-    menu && Array.isArray(menu.cardapio) && !isMenuOutdated(menu)
-      ? (parseBrazilianDate(menu.diaInicial) ?? parseBrazilianDate(menu.cardapio[0]?.data ?? null))
-      : null;
-  const base = first ?? new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return new Date(
-    base.getFullYear(),
-    base.getMonth(),
-    base.getDate() - weekPosition(base.getDay()) + weekPosition(weekDay)
+/**
+ * Data de `weekDay` na semana ATUAL (Seg→Dom), a mesma que o seletor de dias mostra.
+ * Não usa a semana do cardápio: quando o RU já publicou a semana que vem, "sexta 27"
+ * mostrava a sexta seguinte.
+ */
+export const dateForMenuWeekDay = (weekDay: number, now = new Date()) =>
+  new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - weekPosition(now.getDay()) + weekPosition(weekDay)
   );
-};
 
 export const hasImageMenu = (menu: Menu): boolean => {
   return !!(menu && 'cardapio' in menu && 'url_imagem' in menu.cardapio);
