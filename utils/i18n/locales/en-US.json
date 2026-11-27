@@ -632,6 +632,10 @@
         "title": "See your classes",
         "subtitle": "Sign in with idUFSC and your classes load with times and rooms."
       },
+      "moodle": {
+        "title": "Your Moodle in the app",
+        "subtitle": "Grades, announcements from professors, assignments and attendance synced straight from Moodle."
+      },
       "menu": {
         "title": "Daily RU menu",
         "subtitle": "Lunch and dinner for your campus from the RU site. Shows vegetarian dishes and gluten or lactose."
@@ -644,10 +648,6 @@
         "title": "3D campus map",
         "subtitle": "Shows the walking route to your building with travel time, plus when the next bus hits the stop."
       },
-      "absences": {
-        "title": "Absence tracker",
-        "subtitle": "Log classes you miss and the app tracks each subject's 25% limit. It warns you when you get close."
-      },
       "classroom": {
         "title": "A room for every subject",
         "subtitle": "Enrolled students only. Your class shares and confirms exam dates, plus swaps questions and notes."
@@ -658,7 +658,7 @@
       },
       "events": {
         "title": "Parties and UFSC events",
-        "subtitle": "Parties with ticket batch and price, plus talks and UFSC events. Any student can post one."
+        "subtitle": "See ticket batches and prices, RSVP to see who from your program is going, and post UFSC events."
       },
       "openSource": {
         "title": "Open source, no ads",
@@ -710,6 +710,24 @@
         "imported": "5 subjects",
         "startsIn": "in 12 min"
       },
+      "moodle": {
+        "syncing": "Syncing",
+        "absences": "Absences",
+        "of": "of {{max}}",
+        "canMiss_one": "{{count}} more allowed",
+        "canMiss_other": "{{count}} more allowed",
+        "average": "Current average",
+        "graded": "{{done}} of {{total}} graded",
+        "announcements": "Announcements",
+        "newCount_one": "{{count}} new",
+        "newCount_other": "{{count}} new",
+        "announcement1": "Downtown field visit on Thursday",
+        "announcement1When": "Prof. Marina Costa · 2h ago",
+        "announcement2": "Board 1 grades posted",
+        "announcement2When": "Prof. Marina Costa · yesterday",
+        "activity": "Board 2 · Neighborhood survey",
+        "activityDue": "Due Fri, Dec 5 · 11:59 PM"
+      },
       "menu": {
         "today": "Today",
         "lunch": "Lunch",
@@ -728,11 +746,6 @@
         "bus": "Line 185 stops near CTC at 12:34",
         "destination": "CTC 107 · OOP I",
         "eta": "6 min walk · 8 min early"
-      },
-      "absences": {
-        "title": "Absences",
-        "alertTitle": "Physics I is near the limit",
-        "alertBody": "4 absences left in this subject."
       },
       "classroom": {
         "dates": "Upcoming dates",
@@ -771,9 +784,8 @@
         "talkWhen": "Thu · 2 pm",
         "talkTitle": "AI in scientific research",
         "talkPlace": "Reitoria Auditorium",
-        "sportWhen": "Sat · 9 am",
-        "sportTitle": "Beach volleyball tournament",
-        "sportPlace": "Sports Center"
+        "course": "Comp Sci",
+        "confirm": "I'm going"
       }
     }
   },

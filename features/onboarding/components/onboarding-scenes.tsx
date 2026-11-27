@@ -29,6 +29,7 @@ import {
   useToggleLoop,
 } from './scene-kit';
 import { useReduceMotion } from '@/utils/reduce-motion';
+import { MoodleLogo } from '@/features/moodle/components/moodle-logo';
 
 /**
  * Cenas do onboarding: cada uma é uma prévia animada de uma tela real do app,
@@ -362,6 +363,164 @@ export const ScheduleScene = ({ active }: SceneProps) => {
           </View>
         </Panel>
       </Reveal>
+    </View>
+  );
+};
+
+// ───────────────────────────────────────────────────────────────── Moodle
+
+const MeterBar = ({
+  fill,
+  color,
+  marker,
+}: {
+  fill: SharedValue<number>;
+  color: string;
+  /** Posição (0–1) de um traço de referência, como o 6,0 da média. */
+  marker?: number;
+}) => {
+  const style = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
+  return (
+    <View className="mt-2.5 h-1 rounded-full bg-foreground/10">
+      <Animated.View
+        style={[{ height: '100%', borderRadius: 999, backgroundColor: color }, style]}
+      />
+      {marker !== undefined ? (
+        <View
+          className="absolute -top-1 h-3 w-0.5 rounded-full bg-foreground/50"
+          style={{ left: `${marker * 100}%` }}
+        />
+      ) : null}
+    </View>
+  );
+};
+
+export const MoodleScene = ({ active }: SceneProps) => {
+  const { t, i18n } = useTranslation();
+  const brand = useBrand();
+  const { colors } = useColorScheme();
+  const progress = useSceneProgress(active);
+
+  const syncProgress = useDerivedValue(() => segment(progress.value, 0.3, 0.42));
+  const absenceFill = useDerivedValue(() => segment(progress.value, 0.32, 0.62) * (4 / 27));
+  const gradeFill = useDerivedValue(() => segment(progress.value, 0.36, 0.7) * 0.78);
+  const grade = useCountUp(active, 0, 78, SCENE_DURATION * 0.36, 900);
+  const gradeLabel = (grade / 10).toLocaleString(i18n.language, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+
+  const announcements = [
+    { title: 'announcement1', when: 'announcement1When' },
+    { title: 'announcement2', when: 'announcement2When' },
+  ];
+
+  return (
+    <View className="w-full gap-3">
+      <Panel>
+        <View className="flex-row items-start justify-between border-b border-border px-4 py-3">
+          <View className="flex-1 pr-3">
+            <SubjectCode code="ARQ5602" />
+            <Text className="mt-0.5 text-[15px] font-semibold" numberOfLines={1}>
+              Urbanismo I
+            </Text>
+          </View>
+          <CrossFade
+            value={syncProgress}
+            a={
+              <View className="flex-row items-center gap-1.5 pt-0.5">
+                <Ionicons name="sync-outline" size={13} color={colors.grey} />
+                <Text className="text-[13px] text-muted-foreground">
+                  {t('onboarding.scenes.moodle.syncing')}
+                </Text>
+              </View>
+            }
+            b={
+              <View className="flex-row items-center justify-end gap-1.5 pt-0.5">
+                <MoodleLogo size={14} />
+                <Text className="text-[13px] text-muted-foreground">Moodle</Text>
+              </View>
+            }
+          />
+        </View>
+
+        <Reveal progress={progress} at={0.3} span={0.22}>
+          <View className="flex-row">
+            <View className="flex-1 px-4 pt-3 pb-3.5">
+              <Text className="text-[13px] text-muted-foreground">
+                {t('onboarding.scenes.moodle.absences')}
+              </Text>
+              <Text className="mt-0.5 text-[26px] leading-8 font-medium" style={tabular}>
+                4
+                <Text className="text-[15px] font-normal text-muted-foreground">
+                  {` ${t('onboarding.scenes.moodle.of', { max: 27 })}`}
+                </Text>
+              </Text>
+              <MeterBar fill={absenceFill} color={brand.fill} />
+              <Text className="mt-2 text-[13px] text-muted-foreground" numberOfLines={1}>
+                {t('onboarding.scenes.moodle.canMiss', { count: 23 })}
+              </Text>
+            </View>
+            <View className="my-3.5 w-px bg-border" />
+            <View className="flex-1 px-4 pt-3 pb-3.5">
+              <Text className="text-[13px] text-muted-foreground">
+                {t('onboarding.scenes.moodle.average')}
+              </Text>
+              <Text className="mt-0.5 text-[26px] leading-8 font-medium" style={tabular}>
+                {gradeLabel}
+              </Text>
+              <MeterBar fill={gradeFill} color={brand.fill} marker={0.6} />
+              <Text className="mt-2 text-[13px] text-muted-foreground" numberOfLines={1}>
+                {t('onboarding.scenes.moodle.graded', { done: 2, total: 4 })}
+              </Text>
+            </View>
+          </View>
+        </Reveal>
+      </Panel>
+
+      <Panel>
+        <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
+          <Text className="text-[15px] font-semibold">
+            {t('onboarding.scenes.moodle.announcements')}
+          </Text>
+          <Reveal progress={progress} at={0.5} span={0.16} from="scale">
+            <Text className="text-[13px] font-medium" style={{ color: brand.ink }}>
+              {t('onboarding.scenes.moodle.newCount', { count: 2 })}
+            </Text>
+          </Reveal>
+        </View>
+        {announcements.map((item, idx) => (
+          <Reveal key={item.title} progress={progress} at={0.52 + idx * 0.1} span={0.2}>
+            <View className="flex-row items-center gap-3 border-b border-border px-4 py-2.5">
+              <View className="w-[18px] items-center">
+                <View className="h-2 w-2 rounded-full" style={{ backgroundColor: brand.fill }} />
+              </View>
+              <View className="flex-1">
+                <Text className="text-[15px] font-medium" numberOfLines={1}>
+                  {t(`onboarding.scenes.moodle.${item.title}`)}
+                </Text>
+                <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
+                  {t(`onboarding.scenes.moodle.${item.when}`)}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={15} color={colors.grey3} />
+            </View>
+          </Reveal>
+        ))}
+        <Reveal progress={progress} at={0.74} span={0.2}>
+          <View className="flex-row items-center gap-3 px-4 py-2.5">
+            <Ionicons name="document-text-outline" size={18} color={colors.grey} />
+            <View className="flex-1">
+              <Text className="text-[15px] font-medium" numberOfLines={1}>
+                {t('onboarding.scenes.moodle.activity')}
+              </Text>
+              <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
+                {t('onboarding.scenes.moodle.activityDue')}
+              </Text>
+            </View>
+          </View>
+        </Reveal>
+      </Panel>
     </View>
   );
 };
@@ -766,144 +925,6 @@ export const MapScene = ({ active }: SceneProps) => {
   );
 };
 
-// ───────────────────────────────────────────────────────────────── 5. Faltas
-
-const Bar = ({ fill, color }: { fill: SharedValue<number>; color: string }) => {
-  const style = useAnimatedStyle(() => ({ width: `${fill.value * 100}%` }));
-  return (
-    <View className="bg-foreground/10 mt-2 h-1.5 overflow-hidden rounded-full">
-      <Animated.View
-        style={[{ height: '100%', borderRadius: 999, backgroundColor: color }, style]}
-      />
-    </View>
-  );
-};
-
-export const AbsencesScene = ({ active }: SceneProps) => {
-  const { t } = useTranslation();
-  const brand = useBrand();
-  const { isDarkColorScheme } = useColorScheme();
-  const progress = useSceneProgress(active);
-  const warn = isDarkColorScheme ? '#FBBF24' : '#B45309';
-  const neutral = isDarkColorScheme ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.45)';
-
-  // Cálculo A recebe a falta nova no meio da cena (+1, 4 → 5).
-  const bump = useDerivedValue(() => segment(progress.value, 0.7, 0.85));
-  const calcFill = useDerivedValue(
-    () => segment(progress.value, 0.2, 0.5) * (4 / 18) + bump.value * (1 / 18)
-  );
-  const fisFill = useDerivedValue(() => segment(progress.value, 0.3, 0.6) * (12 / 16));
-  const pooFill = useDerivedValue(() => segment(progress.value, 0.4, 0.7) * (2 / 18));
-
-  const bubble = useAnimatedStyle(() => {
-    const appear = segment(progress.value, 0.66, 0.76);
-    const leave = segment(progress.value, 0.9, 1);
-    return {
-      opacity: appear * (1 - leave),
-      transform: [{ translateY: -10 * appear - 8 * leave }, { scale: 0.8 + 0.2 * appear }],
-    };
-  });
-
-  const rows = [
-    {
-      name: 'Cálculo A',
-      code: 'MTM3101',
-      fill: calcFill,
-      max: 18,
-      color: brand.ink,
-      count: (
-        <View className="relative">
-          <CrossFade
-            value={bump}
-            a={
-              <Text className="text-[15px] font-semibold" style={tabular}>
-                4
-              </Text>
-            }
-            b={
-              <Text className="text-[15px] font-semibold" style={[tabular, { color: brand.ink }]}>
-                5
-              </Text>
-            }
-          />
-          <Animated.View
-            className="absolute -top-4 right-[-6px] rounded-full px-1.5"
-            style={[{ backgroundColor: brand.fill }, bubble]}>
-            <Text className="text-[11px] font-bold text-white">+1</Text>
-          </Animated.View>
-        </View>
-      ),
-    },
-    {
-      name: 'Física Geral I',
-      code: 'FSC5101',
-      fill: fisFill,
-      max: 16,
-      color: warn,
-      count: (
-        <Text className="text-[15px] font-semibold" style={[tabular, { color: warn }]}>
-          12
-        </Text>
-      ),
-    },
-    {
-      name: 'Programação Orientada a Objetos I',
-      code: 'INE5402',
-      fill: pooFill,
-      max: 18,
-      color: neutral,
-      count: (
-        <Text className="text-[15px] font-semibold" style={tabular}>
-          2
-        </Text>
-      ),
-    },
-  ];
-
-  return (
-    <View className="w-full gap-3">
-      <Panel>
-        <PanelHeader title={t('onboarding.scenes.absences.title')} detail="2026.2" />
-        {rows.map((row, idx) => (
-          <Reveal key={row.code} progress={progress} at={0.04 + idx * 0.1} span={0.2}>
-            <View className={cn('px-4 py-3', idx < rows.length - 1 && 'border-b border-border')}>
-              <View className="flex-row items-center justify-between">
-                <View className="flex-1 pr-3">
-                  <Text className="text-[15px] font-medium" numberOfLines={1}>
-                    {row.name}
-                  </Text>
-                  <SubjectCode code={row.code} />
-                </View>
-                <View className="flex-row items-baseline">
-                  {row.count}
-                  <Text className="text-[13px] text-muted-foreground" style={tabular}>
-                    {` / ${row.max}`}
-                  </Text>
-                </View>
-              </View>
-              <Bar fill={row.fill} color={row.color} />
-            </View>
-          </Reveal>
-        ))}
-      </Panel>
-
-      <Reveal progress={progress} at={0.8} span={0.2}>
-        <Panel className="flex-row items-center gap-3 rounded-2xl px-4 py-3">
-          <Ionicons name="notifications-outline" size={18} color={warn} />
-          <View className="flex-1">
-            <Text className="text-[14px] font-semibold">
-              {t('onboarding.scenes.absences.alertTitle')}
-            </Text>
-            <Text className="text-[13px] text-muted-foreground">
-              {t('onboarding.scenes.absences.alertBody')}
-            </Text>
-          </View>
-        </Panel>
-      </Reveal>
-    </View>
-  );
-};
-
 // ───────────────────────────────────────────────────────────────── 6. Espaço da turma
 
 const AVATARS = [
@@ -1139,6 +1160,11 @@ export const EventsScene = ({ active }: SceneProps) => {
   const progress = useSceneProgress(active);
   // O lote vira no meio da cena, como acontece ao vivo no cartão (preço vem da Cheers).
   const nextLot = useDerivedValue(() => segment(progress.value, 0.7, 0.82));
+  // A pessoa confirma presença e entra na lista de quem vai do curso.
+  const confirmed = useDerivedValue(() => segment(progress.value, 0.84, 0.94));
+  const others = useCountUp(active, 31, 46, SCENE_DURATION * 0.4, 900);
+  // Vira 1 junto com o botão: quem está vendo entra na contagem.
+  const me = useCountUp(active, 0, 1, SCENE_DURATION * 0.88, 1);
 
   return (
     <View className="w-full gap-3">
@@ -1190,6 +1216,47 @@ export const EventsScene = ({ active }: SceneProps) => {
               </Text>
             </View>
           </View>
+          <Reveal progress={progress} at={0.36} span={0.22}>
+            <View className="flex-row items-center gap-3 border-t border-border px-4 py-3">
+              <AvatarStack progress={progress} at={0.4} />
+              <View className="flex-1">
+                <Text className="text-[15px] font-medium" style={tabular} numberOfLines={1}>
+                  {t('attendance.goingCount', { count: others + me })}
+                </Text>
+                <Text
+                  className="text-[13px] text-muted-foreground"
+                  style={tabular}
+                  numberOfLines={1}>
+                  {t('attendance.fromCourse', {
+                    count: 12 + me,
+                    course: t('onboarding.scenes.events.course'),
+                  })}
+                </Text>
+              </View>
+              <CrossFade
+                value={confirmed}
+                a={
+                  <View
+                    className="rounded-full px-3 py-1.5"
+                    style={{ backgroundColor: brand.fill }}>
+                    <Text className="text-[13px] font-semibold text-white">
+                      {t('onboarding.scenes.events.confirm')}
+                    </Text>
+                  </View>
+                }
+                b={
+                  <View
+                    className="flex-row items-center justify-center gap-1 rounded-full px-3 py-1.5"
+                    style={{ backgroundColor: brand.tint }}>
+                    <Ionicons name="checkmark" size={14} color={brand.ink} />
+                    <Text className="text-[13px] font-semibold" style={{ color: brand.ink }}>
+                      {t('attendance.confirmedShort')}
+                    </Text>
+                  </View>
+                }
+              />
+            </View>
+          </Reveal>
         </Panel>
       </Reveal>
 
@@ -1201,15 +1268,8 @@ export const EventsScene = ({ active }: SceneProps) => {
           category: 'palestra',
           day: '27',
         },
-        {
-          when: 'sportWhen',
-          title: 'sportTitle',
-          place: 'sportPlace',
-          category: 'esporte',
-          day: '29',
-        },
       ].map((item, idx) => (
-        <Reveal key={item.title} progress={progress} at={0.4 + idx * 0.12} span={0.22}>
+        <Reveal key={item.title} progress={progress} at={0.56 + idx * 0.12} span={0.22}>
           <Panel className="flex-row items-center gap-3 rounded-2xl px-4 py-3">
             <View className="bg-foreground/[0.06] w-11 items-center rounded-lg py-1">
               <Text className="text-[11px] font-semibold uppercase text-muted-foreground">

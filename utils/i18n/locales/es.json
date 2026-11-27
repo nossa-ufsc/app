@@ -632,6 +632,10 @@
         "title": "Mira tus clases",
         "subtitle": "Con el idUFSC tus materias cargan solas, con hora y aula."
       },
+      "moodle": {
+        "title": "Tu Moodle en la app",
+        "subtitle": "Notas, avisos de los profesores, actividades y asistencia sincronizados directo desde Moodle."
+      },
       "menu": {
         "title": "Menú del RU cada día",
         "subtitle": "Almuerzo y cena de tu campus, del sitio oficial. Trae opción vegetariana y aviso de gluten o lactosa."
@@ -644,10 +648,6 @@
         "title": "Mapa 3D del campus",
         "subtitle": "Muestra la ruta a pie hasta tu edificio con los minutos que toma. También avisa cuándo pasa el bus."
       },
-      "absences": {
-        "title": "Control de faltas",
-        "subtitle": "Anotas tus faltas y la app calcula el límite del 25% por materia. Cuando te acercas, te avisa."
-      },
       "classroom": {
         "title": "Una sala para cada materia",
         "subtitle": "Solo para matriculados. Confirman fechas de exámenes y entregas, además de compartir dudas y apuntes."
@@ -658,7 +658,7 @@
       },
       "events": {
         "title": "Fiestas y eventos de la UFSC",
-        "subtitle": "Fiestas con tanda y precio de la entrada, charlas y eventos de la UFSC. Cualquier estudiante puede publicar."
+        "subtitle": "Mira tandas y precios, confirma asistencia para saber quién de tu carrera va y publica eventos de la UFSC."
       },
       "openSource": {
         "title": "Código abierto, sin anuncios",
@@ -710,6 +710,23 @@
         "imported": "5 materias",
         "startsIn": "en 12 min"
       },
+      "moodle": {
+        "syncing": "Sincronizando",
+        "absences": "Faltas",
+        "of": "de {{max}}",
+        "canMiss": "Puedes faltar {{count}} más",
+        "average": "Promedio parcial",
+        "graded": "{{done}} de {{total}} evaluaciones",
+        "announcements": "Avisos",
+        "newCount_one": "{{count}} nuevo",
+        "newCount_other": "{{count}} nuevos",
+        "announcement1": "Visita de campo al Centro el jueves",
+        "announcement1When": "Prof.ª Marina Costa · hace 2 h",
+        "announcement2": "Notas de la Lámina 1 publicadas",
+        "announcement2When": "Prof.ª Marina Costa · ayer",
+        "activity": "Lámina 2 · Diagnóstico del barrio",
+        "activityDue": "Entrega vie, 5 dic · 23:59"
+      },
       "menu": {
         "today": "Hoy",
         "lunch": "Almuerzo",
@@ -728,11 +745,6 @@
         "bus": "La línea 185 pasa por la parada del CTC a las 12:34",
         "destination": "CTC 107 · POO I",
         "eta": "6 min a pie · llegas 8 min antes"
-      },
-      "absences": {
-        "title": "Faltas",
-        "alertTitle": "Física General I cerca del límite",
-        "alertBody": "Te quedan 4 faltas en esta materia."
       },
       "classroom": {
         "dates": "Próximas fechas",
@@ -771,9 +783,8 @@
         "talkWhen": "Jue · 14:00",
         "talkTitle": "IA en la investigación científica",
         "talkPlace": "Auditorio de la Rectoría",
-        "sportWhen": "Sáb · 9:00",
-        "sportTitle": "Torneo de vóley playa",
-        "sportPlace": "Centro de Deportes"
+        "course": "Computación",
+        "confirm": "Confirmar"
       }
     }
   },

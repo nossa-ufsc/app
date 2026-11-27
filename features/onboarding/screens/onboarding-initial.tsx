@@ -23,13 +23,13 @@ import {
   PrimaryAction,
 } from '../components/primary-action';
 import {
-  AbsencesScene,
   ClassroomScene,
   CommunityScene,
   EventsScene,
   IntroScene,
   MapScene,
   MenuScene,
+  MoodleScene,
   OpenSourceScene,
   ScheduleScene,
   WidgetsScene,
@@ -38,16 +38,16 @@ import {
 import { useReduceMotion } from '@/utils/reduce-motion';
 
 /**
- * Roteiro: abertura → horários → RU → widgets → mapa → faltas → turma → comunidade → eventos →
- * código aberto. Cada página é uma prévia animada da tela de verdade.
+ * Roteiro: abertura → horários → Moodle → RU → widgets → mapa → turma → comunidade →
+ * eventos → código aberto. Cada página é uma prévia animada da tela de verdade.
  */
 const SLIDES: { key: string; Scene: ComponentType<SceneProps> }[] = [
   { key: 'intro', Scene: IntroScene },
   { key: 'schedule', Scene: ScheduleScene },
+  { key: 'moodle', Scene: MoodleScene },
   { key: 'menu', Scene: MenuScene },
   { key: 'widgets', Scene: WidgetsScene },
   { key: 'map', Scene: MapScene },
-  { key: 'absences', Scene: AbsencesScene },
   { key: 'classroom', Scene: ClassroomScene },
   { key: 'community', Scene: CommunityScene },
   { key: 'events', Scene: EventsScene },
