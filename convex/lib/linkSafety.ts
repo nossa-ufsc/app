@@ -57,6 +57,35 @@ const SHORTENERS = new Set([
 const DANGEROUS_EXTENSIONS =
   /\.(exe|msi|bat|cmd|scr|ps1|vbs|vbe|jse|wsf|jar|apk|xapk|dmg|pkg|iso|img|hta|lnk|reg|cpl)$/i;
 
+/** Serviços de DNS curinga que apontam qualquer nome para um IP (127.0.0.1.nip.io...). */
+const WILDCARD_IP_DOMAINS = [
+  'nip.io',
+  'sslip.io',
+  'xip.io',
+  'traefik.me',
+  'localtest.me',
+  'lvh.me',
+  'vcap.me',
+  'lacolhost.com',
+];
+
+/** IPv4 embutido no nome (10.0.0.1.algo.com, 192-168-0-1.algo.com). */
+const EMBEDDED_IPV4 = /(^|[.-])\d{1,3}([.-])\d{1,3}\2\d{1,3}\2\d{1,3}([.-]|$)/;
+
+const isUnder = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`);
+
+/**
+ * Decodifica sem lançar: com `%` solto ou Latin-1 (50%-off, caf%E9), vai byte a byte,
+ * para `.ex%65` não escapar da regra de extensão.
+ */
+function safeDecode(path: string) {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  }
+}
+
 const isUfscHost = (host: string) => host === 'ufsc.br' || host.endsWith('.ufsc.br');
 
 /** Nomes que, fora de `ufsc.br`, só aparecem em imitação (ufsc.br.login-seguro.com, idufsc-acesso.net). */
@@ -76,11 +105,18 @@ export function staticLinkCheck(href: string): LinkVerdict {
 
   const host = url.hostname.toLowerCase().replace(/\.$/, '');
   if (/^\d+(\.\d+){3}$/.test(host) || host.startsWith('[')) return 'unsafe_link';
-  if (!host.includes('.') || host === 'localhost' || host.endsWith('.local')) return 'unsafe_link';
+  if (!host.includes('.') || isUnder(host, 'localhost') || host.endsWith('.local'))
+    return 'unsafe_link';
+  if (WILDCARD_IP_DOMAINS.some((domain) => isUnder(host, domain))) return 'unsafe_link';
+  if (EMBEDDED_IPV4.test(host)) return 'unsafe_link';
   // Punycode (xn--) é como letras de outro alfabeto chegam: "ufsс.br" com c cirílico.
   if (host.split('.').some((label) => label.startsWith('xn--'))) return 'unsafe_link';
   if (!isUfscHost(host) && UFSC_BAIT.test(host)) return 'unsafe_link';
-  if (DANGEROUS_EXTENSIONS.test(decodeURIComponent(url.pathname))) return 'unsafe_link';
+  if (
+    DANGEROUS_EXTENSIONS.test(url.pathname) ||
+    DANGEROUS_EXTENSIONS.test(safeDecode(url.pathname))
+  )
+    return 'unsafe_link';
 
   if (SHORTENERS.has(host.replace(/^www\./, ''))) return 'shortened_link';
   return null;
@@ -238,8 +274,14 @@ async function fetchPreview(
       const location = res.headers.get('location');
       if (res.status >= 300 && res.status < 400 && location) {
         await res.body?.cancel().catch(() => {});
-        current = new URL(location, current).toString();
-        const verdict = staticLinkCheck(current);
+        // Fora do `catch` de rede: erro aqui recusa o link (fail closed), não vira "sem prévia".
+        let verdict: LinkVerdict;
+        try {
+          current = new URL(location, current).toString();
+          verdict = staticLinkCheck(current);
+        } catch {
+          verdict = 'unsafe_link';
+        }
         if (verdict) return { verdict: 'unsafe_link', preview: null, finalUrl: current };
         continue;
       }
