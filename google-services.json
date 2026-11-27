@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "672755952911",
+    "project_id": "ufsc-portal",
+    "storage_bucket": "ufsc-portal.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:672755952911:android:cf3356e13e9f0154abe27a",
+        "android_client_info": {
+          "package_name": "com.portal.ufsc"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBSAKqhZ1_JMVkwDjdfL4oTShazTi6x2zg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
