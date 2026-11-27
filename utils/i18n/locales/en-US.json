@@ -1,5 +1,6 @@
 {
   "common": {
+    "loading": "Loading",
     "cancel": "Cancel",
     "save": "Save",
     "add": "Add",
@@ -29,15 +30,198 @@
       "October",
       "November",
       "December"
-    ]
+    ],
+    "back": "Back",
+    "close": "Close",
+    "undo": "Undo",
+    "errorTitle": "Something went wrong",
+    "errorSubtitle": "We couldn't load this right now. Check your connection and try again.",
+    "screenErrorSubtitle": "This screen crashed while opening. Try again; if it keeps happening, go back and reopen it.",
+    "retry": "Try again",
+    "offlineNotice": "No connection. Trying to reconnect…",
+    "discardTitle": "Discard changes?",
+    "discardMessage": "What you wrote here will be lost.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing",
+    "actionFailed": "That didn't work. Try again."
   },
   "tabs": {
-    "home": "Schedule",
-    "calendar": "Calendar",
-    "menu": "Menu",
-    "events": "Events"
+    "home": "Home",
+    "calendar": "Agenda",
+    "community": "Community",
+    "menu": "RU Menu",
+    "events": "Events",
+    "map": "Map"
+  },
+  "homeHub": {
+    "seeAll": "See all",
+    "tomorrow": "Tomorrow",
+    "weekMenu": "Week",
+    "classes": "Classes",
+    "community": "Community",
+    "startsIn": "In {{duration}}",
+    "trendingShort": "trending",
+    "vegetarianOption": "Vegetarian option",
+    "withSide": "with {{side}}",
+    "imageMenu": "Menu available as image",
+    "noClassesToday": "No classes today",
+    "noMenu": "No menu today",
+    "onCampus": "On campus",
+    "filterEvents": "Event type",
+    "noEventsInCategory": "No events in this category right now"
+  },
+  "agenda": {
+    "showCalendar": "Show calendar",
+    "showSchedule": "Show schedule"
+  },
+  "community": {
+    "mySubjects": "Your rooms",
+    "subjectRoomsCount_one": "{{count}} room",
+    "subjectRoomsCount_other": "{{count}} rooms",
+    "flairs": {
+      "duvidas": "Questions",
+      "ru-campus": "RU and campus",
+      "achados": "Lost and found",
+      "moradia": "Housing",
+      "caronas": "Rides",
+      "estagios": "Internships",
+      "extensao": "Projects",
+      "ideias-app": "App ideas",
+      "geral": "General",
+      "materiais": "Materials",
+      "provas": "Exams",
+      "avisos": "Notices"
+    },
+    "sortLabel": "Sort posts",
+    "allFlairs": "All",
+    "sort": {
+      "hot": "Hot",
+      "new": "New",
+      "top": "Top"
+    },
+    "emptyTitle": "No posts here yet",
+    "emptySubtitle": "Be the first to write here.",
+    "upvote": "Upvote",
+    "moderation": {
+      "harassment": "This looks like it attacks or insults someone. Rewrite it without targeting people and try again.",
+      "sexual": "Sexual content is not allowed in the community.",
+      "political": "Partisan political opinions are not allowed. News and public-service notices are fine.",
+      "spam": "This looks like advertising or spam. Promotions must relate to life at UFSC.",
+      "unavailable": "We couldn't check your post right now. Try again in a moment.",
+      "unsafe_link": "This link looks dangerous (scam, malware or a fake UFSC page). Remove it to publish.",
+      "shortened_link": "Shortened links (bit.ly and similar) hide where they go. Use the full address."
+    },
+    "errors": {
+      "generic": "Something went wrong. Try again.",
+      "GUIDELINES_REQUIRED": "Accept the community rules to post.",
+      "TITLE_LENGTH": "The title must be 3 to 140 characters.",
+      "BODY_LENGTH": "The text is too long.",
+      "RATE_LIMITED": "Too many actions in a short time. Wait a few minutes and try again.",
+      "NOT_ENROLLED": "Only students enrolled in this subject can post in its room.",
+      "CAMPUS_REQUIRED": "Choose your campus in settings to post.",
+      "NOT_FOUND": "This content is no longer available.",
+      "FORBIDDEN": "You can't do that.",
+      "INVALID_FLAIR": "Choose a category.",
+      "INVALID_DATE": "Invalid date.",
+      "ACCOUNT_SUSPENDED": "Your account is suspended for breaking the community rules.",
+      "INVALID_IMAGE": "Use a JPG, PNG or WebP image up to 5 MB.",
+      "UPLOAD_IN_USE": "This attachment was already used. Pick it again.",
+      "RESERVED_NAME": "That name can't be used: it looks like an official profile.",
+      "DISPLAY_NAME_LENGTH": "Your name must be 2 to 60 characters long.",
+      "BIO_LENGTH": "Your bio can be at most 240 characters.",
+      "INVALID_SOCIAL": "Check your social links: use just the @handle or the profile link.",
+      "EVENT_FIELD_LENGTH": "Name, place or description is empty or too long.",
+      "INVALID_URL": "The link must start with https://.",
+      "CAGR_ACCOUNT_MISMATCH": "The CAGR account is different from the signed-in one. Sign in again.",
+      "INVALID_FILE": "This file wasn't accepted. Use PDF, Word, PowerPoint, Excel or OpenDocument up to 10 MB.",
+      "FILES_NOT_ALLOWED": "Files can only be shared in a class room.",
+      "TOO_MANY_ATTACHMENTS": "A post can have up to 4 images and 3 files.",
+      "ATTACHMENTS_TOO_LARGE": "Attachments add up to more than 20 MB. Remove one or share it as a Drive link.",
+      "TOO_MANY_LINKS": "Too many links: up to 5 per post and 3 per comment."
+    },
+    "newPost": {
+      "title": "New post",
+      "publish": "Post",
+      "toCampus": "Forum · {{campus}}",
+      "toSubject": "{{code}} room",
+      "titlePlaceholder": "Title",
+      "bodyPlaceholder": "Add details (optional)",
+      "notPublished": "We didn't publish your post",
+      "rules": "Nossa UFSC is an open project made by students, with no moderation team. To keep the forum working, moderation is automatic, and to make that possible the following are not allowed: insults, sexual content, partisan political opinions and spam.",
+      "guidelinesFirst": "By posting you accept the community rules. Nossa UFSC is an open project made by students, with no moderation team. That is why moderation is automatic, and to make that possible the following are not allowed: insults, sexual content, partisan political opinions and spam.",
+      "addImages": "Add images",
+      "addFiles": "Attach files",
+      "filesHint": "PDF, Word, PowerPoint, Excel or OpenDocument, up to 10 MB each. Bigger file? Paste a Drive link in the text.",
+      "filesRefused": "Not attached: {{names}}. Check the type, the size (up to 10 MB each, 20 MB per post) and the 3-file limit. Bigger files can go as a Drive link.",
+      "uploading": "Uploading attachments ({{done}} of {{count}})…",
+      "imageRemoved": "We removed an image that didn't pass moderation."
+    },
+    "post": {
+      "unavailable": "It was deleted by its author or removed by moderation.",
+      "save": "Save",
+      "saved": "Saved",
+      "delete": "Delete post",
+      "deleteTitle": "Delete this post?",
+      "openFile": "Opens the file",
+      "fileOpenError": "We couldn't open the file. Check that you have an app that opens this file type.",
+      "filesCount_one": "{{count}} file",
+      "filesCount_other": "{{count}} files",
+      "unavailableTitle": "Post unavailable",
+      "deleted": "Post deleted"
+    },
+    "comment": {
+      "reply": "Reply",
+      "removed": "[comment removed]",
+      "delete": "Delete comment",
+      "empty": "No comments yet",
+      "placeholder": "Write a comment",
+      "send": "Send comment",
+      "replyingTo": "Replying to {{name}}",
+      "title": "Comments"
+    },
+    "report": {
+      "action": "Report",
+      "reasons": {
+        "harassment": "Insult or harassment",
+        "sexual": "Sexual content",
+        "political": "Partisan politics",
+        "spam": "Spam or scam",
+        "other": "Other reason"
+      },
+      "thanksTitle": "Report sent",
+      "thanks": "Content with several reports is taken down automatically.",
+      "already": "You had already reported this."
+    },
+    "time": {
+      "now": "now",
+      "minutes": "{{count}} min ago",
+      "hours": "{{count}} h ago",
+      "days": "{{count}} d ago"
+    },
+    "search": {
+      "title": "Search",
+      "placeholder": "Search the forum",
+      "hint": "Search forum posts by title.",
+      "empty": "No posts matching \"{{query}}\"."
+    },
+    "saved": {
+      "title": "Saved",
+      "emptyTitle": "No saved posts",
+      "emptySubtitle": "Tap the bookmark on a post to keep it here."
+    },
+    "filter": "Filter by category",
+    "block": {
+      "action": "Block author",
+      "title": "Block this person?",
+      "message": "You will stop seeing their posts and comments in the forum and rooms. You can unblock them from their profile.",
+      "confirm": "Block",
+      "done": "Person blocked"
+    }
   },
   "settings": {
+    "notificationsBlocked": "Notifications are blocked on this device: class reminders won't arrive.",
+    "notificationsAllow": "Allow notifications",
+    "notificationsOpenSettings": "Open device settings",
     "title": "Settings",
     "sections": {
       "general": "General",
@@ -55,7 +239,6 @@
     "contribute": "Contribute to the Code",
     "contact": "Contact us",
     "language": "Language",
-    "calendarColors": "Calendar colors",
     "languageOptions": {
       "system": "Automatic",
       "ptBR": "Português",
@@ -82,25 +265,39 @@
     "reloadErrorMessage": "Couldn't reload the schedule. Check your connection and try again.",
     "logoutTitle": "Log out",
     "logoutMessage": "Logging out will erase all your settings and saved data. Do you want to continue?",
-    "logoutConfirm": "Log out"
+    "logoutConfirm": "Log out",
+    "deleteAccount": "Delete account",
+    "deleteAccountTitle": "Delete account?",
+    "deleteAccountMessage": "Your profile, enrollments, votes and saved posts will be permanently erased. Your posts and comments disappear from the app. This cannot be undone.",
+    "deleteAccountConfirm": "Delete",
+    "deleteAccountError": "We couldn't delete your account. Try again.",
+    "communityPush": {
+      "replies": "Replies",
+      "votes": "Upvotes",
+      "classroom": "My class",
+      "channelDefault": "General"
+    },
+    "communityPushFooter": "Community push notifications. Replies: comments on your posts and replies to your comments. Upvotes: when your post or comment hits 5, 10, 25… upvotes. My class: notices, exams and confirmed dates in your subjects' rooms."
   },
   "home": {
     "noSubjectsTitle": "No subjects added",
     "noSubjectsSubtitle": "Add your subjects to see your schedule",
+    "noClassesOnDay": "No classes on this day",
     "noClassesTitle": "No classes today",
     "noClassesSubtitle": "Enjoy your free time to study or rest",
     "addSubjectsCta": "Add subjects"
   },
   "subjectDetails": {
     "edit": "Edit",
-    "frequency": "Attendance",
-    "registeredAbsences": "Recorded Absences",
-    "max": "Maximum",
-    "remaining": "Remaining",
-    "noAbsences": "No absences recorded",
-    "activities": "Activities",
     "noActivities": "No activities found",
-    "schedule": "Schedule"
+    "remainingCount_one": "{{count}} absence left",
+    "remainingCount_other": "{{count}} absences left",
+    "absences": "Absences",
+    "addAbsence": "Log",
+    "absencesOf_one": "{{count}} of {{max}} absences",
+    "absencesOf_other": "{{count}} of {{max}} absences",
+    "limitFooter": "The limit is 25% of the semester's {{total}} classes.",
+    "openMap": "Show on map"
   },
   "classCard": {
     "addAbsenceTitle": "Add Absence",
@@ -110,7 +307,8 @@
     "viewDetails": "View details",
     "absenceRegistered_one": "Absence recorded ({{count}} class)",
     "absenceRegistered_other": "Absence recorded ({{count}} classes)",
-    "absencesLabel": "absences"
+    "absencesOf": "{{count}} of {{max}} absences",
+    "absenceRemoved": "Absence removed"
   },
   "absenceSheet": {
     "title": "Add Absence",
@@ -119,6 +317,8 @@
     "submit": "Add"
   },
   "calendarItemSheet": {
+    "addLabel": "Add to agenda",
+    "reminderFailed": "Saved, but the reminder couldn't be scheduled. Check notifications in Settings.",
     "types": {
       "exam": "Exam",
       "task": "Reminder",
@@ -132,16 +332,26 @@
     "notification": "Notification",
     "notificationTime": "Time",
     "selectSubject": "Select a subject",
-    "color": "Color"
+    "color": "Color",
+    "class": {
+      "share": "Share with your class",
+      "shareHint_one": "{{count}} classmate sees it and can confirm. Goes through automatic moderation.",
+      "shareHint_other": "{{count}} classmates see it and can confirm. Goes through automatic moderation.",
+      "shareHintAlone": "The date stays in the subject room for whoever joins later.",
+      "match": "Your class already has “{{title}}” on this day.",
+      "useMatch": "Use that",
+      "linkedTitle": "Class date",
+      "unlink": "Unlink",
+      "confirm": "Confirm for the class",
+      "alreadyConfirmed": "You already confirmed this date.",
+      "edit": "Edit",
+      "saveOnlyMine": "Save to my agenda only"
+    },
+    "deleted": "Item deleted"
   },
   "calendarColors": {
-    "title": "Calendar colors",
-    "description": "Used when an item has no color of its own.",
     "default": "Default",
     "eventColor": "Color in calendar",
-    "kinds": {
-      "class": "Class"
-    },
     "names": {
       "primary": "App blue",
       "red": "Red",
@@ -158,6 +368,11 @@
       "purple": "Purple",
       "pink": "Pink",
       "gray": "Gray"
+    },
+    "setAsDefault": {
+      "exam": "Use as default for exams",
+      "assignment": "Use as default for assignments",
+      "task": "Use as default for tasks"
     }
   },
   "classItemSheet": {
@@ -166,7 +381,9 @@
     "duration": "Duration",
     "location": "Location",
     "registeredAbsences": "Recorded Absences",
-    "registerAbsence": "Record Absence"
+    "registerAbsence": "Record Absence",
+    "color": "Class color",
+    "colorHint": "Applies to all classes."
   },
   "events": {
     "back": "Back",
@@ -185,14 +402,16 @@
     "createEventFailed": "Couldn't create the event. Please try again.",
     "previewDisclaimer": "Check that everything is correct before submitting. Your name will be shown as the event creator.",
     "publishDisclaimer": "Your event will be reviewed by the team before appearing in the app. By submitting, you agree to be responsible for its content.\n\nYour name ({{name}}) and student ID ({{enrollment}}) will be stored.",
-    "emptyTitle": "No events found",
-    "emptySubtitle": "There are no events scheduled for your campus.",
+    "emptyTitle": "No events yet",
+    "emptySubtitle": "There are no upcoming events on your campus. Know of one? Share it here.",
+    "emptyAction": "Share an event",
     "sentBy": "Posted by {{name}}",
     "ticketLinkPlaceholder": "Ticket link (optional)",
     "ticketLinkHint": "Paste the ticket sales page link (Cheers, Sympla, etc.)",
     "invalidUrl": "Enter a valid link starting with http:// or https://",
     "openLinkFailed": "Could not open the link.",
     "notFound": "Event not found",
+    "notFoundSubtitle": "It may have been removed or already ended.",
     "tickets": "Tickets",
     "submit": "Submit",
     "submittedTitle": "Event submitted!",
@@ -238,8 +457,9 @@
     "organizerInstagram": "Organizer's Instagram",
     "soldOut": "Sold out",
     "lot": "Batch",
+    "lotNumber": "Batch {{number}}",
     "lotUntil": "On sale until {{date}}",
-    "pricesFromCheers": "Live batches and prices from Cheers — they can change at any time.",
+    "pricesFromCheers": "Prices come straight from Cheers and can change.",
     "ageRating": {
       "16": "16+",
       "18": "18+",
@@ -251,15 +471,13 @@
   "subjects": {
     "editSubject": "Edit subject",
     "editSubjects": "Edit subjects",
-    "helperText": "Add subjects manually, turn off the ones you don't want to track and adjust the day, room or time of each class. Changes apply to your schedule, calendar, notifications and widgets.",
+    "helperText": "Tap a subject to adjust its day, time and room. Turn off the ones you don't want to follow.",
     "noneToManage": "No subjects to manage.",
     "weekdayPickerTitle": "Day of the week",
-    "noSchedules": "No schedules added.",
     "start": "Start",
     "end": "End",
     "room": "Room",
     "roomPlaceholder": "Room",
-    "done": "Done",
     "saveFailed": "Couldn't save your changes. Please try again.",
     "addSubject": "Add subject",
     "addTime": "Add time",
@@ -268,17 +486,25 @@
     "classGroupPlaceholder": "Group",
     "deleteSubjectTitle": "Delete subject",
     "deleteSubjectMessage": "Delete \"{{name}}\"? Its registered absences and tasks/exams will also be removed.",
-    "removeTime": "Remove time",
     "emptyTitle": "No subjects",
     "emptySubtitle": "Add your subjects manually to build your schedule.",
     "overlapError": "Some times on the same day overlap. Adjust them to save.",
     "classCountLabel": "Classes in this time",
-    "classCountHint": "Summed to calculate your absence limit"
+    "classCountHint": "Summed to calculate your absence limit",
+    "newSubject": "New subject",
+    "showInAgenda": "Show in schedule",
+    "showInAgendaFooter": "When off, the subject leaves your schedule, notifications and widgets. You can turn it back on anytime.",
+    "slotTitle": "Time {{index}}",
+    "weekday": "Day",
+    "remove": "Remove",
+    "overlapShort": "Overlapping times",
+    "deleted": "“{{name}}” deleted"
   },
   "menu": {
     "noMenuTitle": "No menu",
     "loadError": "Couldn't load the menu",
     "noMenuForDay": "No menu available for this day",
+    "notPublished": "The RU hasn't published this week's menu yet.",
     "outdatedWarning": "This menu may be outdated",
     "categories": {
       "carne": "Main dish",
@@ -293,7 +519,8 @@
     "restaurant": "Restaurant",
     "meals": {
       "almoco": "Lunch",
-      "jantar": "Dinner"
+      "jantar": "Dinner",
+      "cafe": "Breakfast"
     },
     "allergens": {
       "gluten": "Contains gluten",
@@ -308,45 +535,259 @@
     "allergensTitle": "Allergens & diet",
     "openSource": "View original menu",
     "updatedAt": "Updated {{date}}",
-    "noMenuForMeal": "Nothing specific for this meal"
+    "noMenuForMeal": "Nothing specific for this meal",
+    "and": "and",
+    "withSide": "with {{side}}",
+    "vegetarian": "Vegetarian",
+    "kinds": {
+      "salada": "Salad",
+      "molho": "Sauce",
+      "sobremesa": "Dessert",
+      "outro": ""
+    },
+    "closedDay": "Closed on this day.",
+    "imageMenu": "Weekly menu",
+    "imageHint": "This restaurant posts its menu as an image. Tap to zoom.",
+    "closedTitle": "Restaurant temporarily closed",
+    "closedMessage": "{{name}} is not serving meals for now. The menu will show up here again when it reopens.",
+    "closedNotice": "Read the notice"
   },
   "onboarding": {
+    "skip": "Skip",
+    "slides": {
+      "intro": {
+        "title": "Welcome to Nossa UFSC",
+        "subtitle": "See schedules, the RU menu, the map, absences, class rooms, the forum and events."
+      },
+      "schedule": {
+        "title": "See your classes",
+        "subtitle": "Sign in with idUFSC and your classes load with times and rooms."
+      },
+      "menu": {
+        "title": "Daily RU menu",
+        "subtitle": "Lunch and dinner for your campus from the RU site. Shows vegetarian dishes and gluten or lactose."
+      },
+      "widgets": {
+        "title": "Classes and RU on your screen",
+        "subtitle": "Home and lock screen widgets with today's classes or the RU menu, no need to open the app."
+      },
+      "map": {
+        "title": "3D campus map",
+        "subtitle": "Shows the walking route to your building with travel time, plus when the next bus hits the stop."
+      },
+      "absences": {
+        "title": "Absence tracker",
+        "subtitle": "Log classes you miss and the app tracks each subject's 25% limit. It warns you when you get close."
+      },
+      "classroom": {
+        "title": "A room for every subject",
+        "subtitle": "Enrolled students only. Your class shares and confirms exam dates, plus swaps questions and notes."
+      },
+      "community": {
+        "title": "Campus forum",
+        "subtitle": "For UFSC students only. Categories for questions, lost and found, rides, housing and internships."
+      },
+      "events": {
+        "title": "Parties and UFSC events",
+        "subtitle": "Parties with ticket batch and price, plus talks and UFSC events. Any student can post one."
+      },
+      "openSource": {
+        "title": "Open source, no ads",
+        "subtitle": "Non-profit and hosted on GitHub. Open an issue for bugs or ideas, or jump in with code."
+      }
+    },
     "initial": {
-      "title": "Welcome!",
-      "subtitle": "Nossa UFSC is your daily companion for managing your academic life. Keep track of your absences, exams and events in one place.",
-      "step1Title": "Manage your schedule",
-      "step1Description": "Track and manage your subjects and absences in an easy, organized way.",
-      "step2Title": "Events and Parties",
-      "step2Description": "Stay up to date with upcoming UFSC events and parties so you don't miss the fun.",
-      "step3Title": "Contribute to the Code",
-      "step3Description": "Help improve the app by contributing code, suggestions or reporting issues.",
-      "start": "Get Started"
+      "start": "Get Started",
+      "github": "See the project on GitHub"
     },
     "campus": {
-      "title": "Select your Campus",
-      "subtitle": "Choose your Campus to continue. This information is needed to sync events and the cafeteria menu.",
+      "title": "Which campus are you on?",
+      "subtitle": "This sets the right RU menu and local events. You can switch campuses anytime in settings.",
       "next": "Next"
     },
     "login": {
-      "title": "Sign in with your UFSC ID",
-      "subtitle": "Use your CAGR login to sync your subjects. Your data is stored only on your device.",
-      "step1Title": "Single Sign-On",
-      "step1Description": "Use your idUFSC credentials to access all the app's features.",
-      "step2Title": "Secure Data",
-      "step2Description": "Your data is stored securely, only on your device.",
-      "step3Title": "Automatic Sync",
-      "step3Description": "Your subjects are automatically synced with CAGR.",
-      "enter": "Sign In",
+      "title": "Sign in with your idUFSC",
+      "subtitle": "Only UFSC students can use the app. Your enrollment verifies this and stays hidden from your profile.",
+      "mandatoryNotice": "By signing in, you agree to the community rules",
+      "enter": "Sign in with idUFSC",
+      "devQuickLogin": "Quick Dev Sign-In",
+      "reviewerTitle": "Reviewer Access",
+      "reviewerSubmit": "Sign in",
+      "reviewerSubtitle": "Enter the store review code provided for testing.",
+      "reviewerPlaceholder": "Review code",
+      "invalidReviewCode": "Invalid review code.",
       "notStudent": "Not a student?",
-      "enterAsGuest": "Continue as guest"
+      "enterAsGuest": "Continue as guest",
+      "point1": "We import your schedule and major from CAGR",
+      "point2": "We unlock the rooms for your subjects",
+      "point3": "We never see or store your password"
+    },
+    "preview": {
+      "week": "This week",
+      "weekDays": "Mon,Tue,Wed,Thu,Fri",
+      "roomMembers": "34 classmates in this class",
+      "replies_one": "{{count}} reply",
+      "replies_other": "{{count}} replies",
+      "loadMoreReplies": "View more replies"
+    },
+    "scenes": {
+      "intro": {
+        "nextClass": "Next class",
+        "toCtc": "To CTC",
+        "walk": "6 min walk",
+        "absences": "Absences in Calculus A",
+        "absencesValue": "4 of 18"
+      },
+      "schedule": {
+        "importing": "Importing from CAGR",
+        "imported": "5 subjects",
+        "startsIn": "in 12 min"
+      },
+      "menu": {
+        "today": "Today",
+        "lunch": "Lunch",
+        "dinner": "Dinner",
+        "riskDairy": "Contains dairy",
+        "riskGluten": "Contains gluten",
+        "footer": "Updated daily from the RU website",
+        "kinds": {
+          "main": "Main",
+          "veg": "Vegetarian",
+          "salad": "Salad",
+          "dessert": "Dessert"
+        }
+      },
+      "map": {
+        "bus": "Line 185 stops near CTC at 12:34",
+        "destination": "CTC 107 · OOP I",
+        "eta": "6 min walk · 8 min early"
+      },
+      "absences": {
+        "title": "Absences",
+        "alertTitle": "Physics I is near the limit",
+        "alertBody": "4 absences left in this subject."
+      },
+      "classroom": {
+        "dates": "Upcoming dates",
+        "month": "Mar",
+        "exam": "Exam 1",
+        "confirmed_one": "{{count}} confirmed",
+        "confirmed_other": "{{count}} confirmed",
+        "assignment": "Problem set 3",
+        "assignmentDetail": "Due on Moodle by 11:59 pm",
+        "post": "Put together a summary for Exam 1, attached below. Let me know if anything looks off."
+      },
+      "community": {
+        "post1": "Found a blue bottle on the 2nd floor of the BU. Left it at the loan desk.",
+        "post2": "Driving from Joinville to Floripa Friday at 6 pm, 2 seats open."
+      },
+      "openSource": {
+        "public": "Public",
+        "activity": "Contributions",
+        "point1": "Non-profit, no ads",
+        "point2": "Open code to read and contribute to",
+        "point3": "Open an issue for bugs or ideas"
+      },
+      "widgets": {
+        "weekday": "Thu",
+        "now": "Now",
+        "lunch": "Lunch",
+        "side": "Rice, black beans and salad",
+        "dinner": "Dinner",
+        "dinnerSide": "Mashed potatoes and salad"
+      },
+      "events": {
+        "partyWhen": "Fri, Nov 28 · 11 pm",
+        "partyTitle": "Computing Freshers Party",
+        "partyPlace": "Célula Showcase · Trindade",
+        "month": "Nov",
+        "talkWhen": "Thu · 2 pm",
+        "talkTitle": "AI in scientific research",
+        "talkPlace": "Reitoria Auditorium",
+        "sportWhen": "Sat · 9 am",
+        "sportTitle": "Beach volleyball tournament",
+        "sportPlace": "Sports Center"
+      }
     }
+  },
+  "profile": {
+    "title": "Profile",
+    "myProfile": "My Profile",
+    "viewProfile": "View & edit profile",
+    "editProfile": "Edit profile",
+    "notFound": "Profile not found",
+    "notFoundSubtitle": "The link may be wrong, or the account was removed.",
+    "emptyBioHint": "Add a bio, major, and social links to introduce yourself to the community.",
+    "reportTitle": "Report user",
+    "reportMessage": "Report this profile for violating community guidelines?",
+    "reportAction": "Report profile",
+    "reportedMessage": "Report submitted. Thank you for helping keep the community safe.",
+    "alreadyReported": "You have already reported this profile.",
+    "blockTitle": "Block user",
+    "blockMessage": "You will no longer see posts or comments from this user.",
+    "blockAction": "Block user",
+    "unblockTitle": "Unblock user",
+    "unblockMessage": "You will see posts and comments from this user again.",
+    "unblockAction": "Unblock user",
+    "actionError": "Couldn't complete this action. Please try again.",
+    "badges": {
+      "verified_ufsc": "UFSC Student",
+      "contributor": "Contributor",
+      "pioneer": "v5 Pioneer",
+      "veteran": "Veteran",
+      "reviewer": "Reviewer"
+    },
+    "setup": {
+      "title": "Your Profile",
+      "headline": "Set up your UFSC profile",
+      "subtitle": "Everything here is optional and can be edited later. Choose how you appear in the forum and course rooms.",
+      "skip": "Skip",
+      "continue": "Save & continue"
+    },
+    "editor": {
+      "title": "Edit Profile",
+      "addPhoto": "Add photo",
+      "changePhoto": "Change photo",
+      "basicSection": "Public info",
+      "displayName": "Display name",
+      "displayNamePlaceholder": "How people call you",
+      "course": "Major / Course",
+      "bio": "Bio",
+      "bioPlaceholder": "Tell others a bit about yourself, interests, or projects...",
+      "socialsSection": "Social links (optional)",
+      "privacySection": "Privacy",
+      "showSocials": "Show social links",
+      "showSocialsHint": "Display your social links to other students on your profile.",
+      "showInClassmates": "Appear in Classmates list",
+      "showInClassmatesHint": "Allow students in your courses to see you in the class roster.",
+      "enrollmentPrivateNotice": "Your UFSC enrollment number stays private on the server and is never shown on your public profile.",
+      "nameTooShort": "Display name must be at least 2 characters.",
+      "saveError": "Couldn't save your profile. Please try again.",
+      "courseMissing": "Program not found in your enrollment",
+      "courseFromEnrollment": "Comes from your CAGR enrollment and can't be changed",
+      "invalidSocial": "Check your social links: use just the @handle or your own profile link.",
+      "notSaved": "We didn't save your profile"
+    },
+    "openSource": {
+      "github": "Source code on GitHub",
+      "suggest": "Suggest an idea or report a bug",
+      "footer": "Nossa UFSC is built by students and is open source. Contributions are welcome."
+    },
+    "edit": "Edit",
+    "addBio": "Add a bio",
+    "socials": "Socials",
+    "moreOptions": "More options",
+    "blockedToast": "Profile blocked",
+    "unblockedToast": "Profile unblocked"
   },
   "cagrLogin": {
     "reauthRequiredTitle": "Login required",
     "reauthRequiredMessage": "Your CAGR session has expired. You'll be redirected to sign in again to continue reloading the schedule.",
     "loginAgain": "Sign in",
     "authCancelled": "Authentication cancelled by the user.",
-    "authFailed": "Couldn't authenticate. Please try again."
+    "authFailed": "Couldn't authenticate. Please try again.",
+    "loginFailedTitle": "Couldn't sign in",
+    "loginFailedMessage": "We couldn't reach CAGR right now. Check your connection and try again in a moment."
   },
   "news": {
     "header": "What's New",
@@ -378,5 +819,231 @@
     "dayOf": "Day {{n}} of {{total}}",
     "continues": "continues",
     "continuesFromPrev": "(cont.)"
+  },
+  "subjectRoom": {
+    "classTitle": "Class {{group}}",
+    "classSize_one": "{{count}} classmate uses the app",
+    "classSize_other": "{{count}} classmates use the app",
+    "noClassmates": "None of them are listed yet.",
+    "classmatesHint": "Only people who turned this on in their profile show up here.",
+    "showAll": "Show all",
+    "showLess": "Show less",
+    "postsTitle": "Posts",
+    "audienceAll": "All classes",
+    "audienceClass": "My class only",
+    "notEnrolled": "Sign in with your enrollment to see and join the room.",
+    "unavailableTitle": "Room unavailable",
+    "unavailableSubtitle": "This subject isn't in your schedule this semester. Rooms close when the semester ends.",
+    "emptyTitle": "Nothing here yet",
+    "emptySubtitle": "Questions, materials and notices for this subject show up here.",
+    "loadMore": "Load more",
+    "firstInClass": "You are the first person from this class on the app.",
+    "title": "Community",
+    "write": "Write",
+    "seeAll": "See all posts",
+    "comments_one": "{{count}} comment",
+    "comments_other": "{{count}} comments",
+    "semesterHint": "The room lasts for this semester. When it ends, posts and shared dates are deleted.",
+    "seeAllClassmates": "See all {{count}} classmates",
+    "seeAllClassmatesLabel": "See all classmates",
+    "searchClassmates": "Search by name or program",
+    "noClassmatesFound": "No one found.",
+    "emptyFiltered": "No posts match this filter."
+  },
+  "subjectActivities": {
+    "mine": "Your activities",
+    "add": "Add",
+    "fromClass": "From your class",
+    "share": "Share",
+    "noShared": "No one has shared dates yet.",
+    "confirmed_one": "{{count}} confirmed",
+    "confirmed_other": "{{count}} confirmed",
+    "save": "Save to agenda",
+    "saved": "In agenda",
+    "sharedHint": "Dates shared by classmates. Confirm the ones you also know are right.",
+    "confirm": "Confirm date",
+    "unconfirm": "Remove my confirmation",
+    "remove": "Delete date",
+    "removeTitle": "Delete this date for the class?",
+    "noUpcoming": "No upcoming dates.",
+    "seeAll": "See all dates",
+    "seeAllCount": "See all {{count}} dates",
+    "listTitle": "Class dates",
+    "upcoming": "Upcoming",
+    "past": "Past",
+    "filter": "Filter",
+    "clearFilters": "Clear",
+    "typeFilter": {
+      "all": "All types",
+      "exam": "Exams",
+      "assignment": "Assignments",
+      "task": "Reminders"
+    },
+    "statusFilter": {
+      "all": "All",
+      "confirmed": "Confirmed by me",
+      "unconfirmed": "Not confirmed",
+      "mine": "Shared by me"
+    },
+    "emptyPast": "No past dates.",
+    "emptyFiltered": "No dates match these filters.",
+    "dates_one": "{{count}} date",
+    "dates_other": "{{count}} dates",
+    "removed": "Date deleted",
+    "savedToast": "Saved to calendar",
+    "byAuthor": "by {{name}}",
+    "confirmShort": "Confirm",
+    "unconfirmShort": "Unconfirm",
+    "removeShort": "Delete",
+    "saveShort": "Calendar",
+    "confirmedByMe": "you confirmed"
+  },
+  "shareDeadline": {
+    "title": "Share date",
+    "submit": "Share",
+    "destination": "{{code}} class",
+    "titlePlaceholder": "E.g. Exam 1 — lists and recursion",
+    "date": "Date",
+    "descriptionPlaceholder": "Details (optional)",
+    "notShared": "We didn't share this date",
+    "hint": "Your class will see this date and can confirm it and save it to their agenda."
+  },
+  "widgets": {
+    "schedule": {
+      "noClassesToday": "No classes today",
+      "doneForToday": "Classes are over for today",
+      "noSubjects": "Open the app to load your classes",
+      "now": "Now"
+    },
+    "menu": {
+      "noMenu": "No menu published",
+      "chooseRestaurant": "Pick your RU in the app",
+      "tomorrow": "tomorrow",
+      "vegetarian": "Vegetarian"
+    }
+  },
+  "map": {
+    "search": "Search building, center or stop",
+    "searchFrom": "From where?",
+    "searchTo": "Where to?",
+    "noResults": "Nothing found",
+    "filters": {
+      "centers": "Centers",
+      "services": "Services",
+      "bus": "Bus"
+    },
+    "controls": {
+      "flat": "2D",
+      "tilted": "3D",
+      "north": "N",
+      "locate": "My location"
+    },
+    "kind": {
+      "centro": "Teaching center",
+      "depto": "Department",
+      "servico": "Service",
+      "building": "Building",
+      "offCampus": "Off campus",
+      "stop": "Bus stop",
+      "me": "Your location"
+    },
+    "unnamedBuilding": "UFSC building",
+    "walk": "{{minutes}} min walk · {{distance}} away",
+    "walkShort": "{{minutes}} min walk",
+    "goHere": "Go here",
+    "leaveFrom": "Start here",
+    "howToGet": "Directions",
+    "seeMenu": "See the RU menu",
+    "nextClass": "Next class · {{time}}",
+    "classNow": "Class now · until {{time}}",
+    "outsideCampus": "You're off campus. Choose where to start.",
+    "locationOff": "Turn on location to see walking time from where you are.",
+    "route": {
+      "walking": "Walking",
+      "from": "From",
+      "to": "To",
+      "choose": "Choose…",
+      "arrives": "{{distance}} · arrive {{time}}",
+      "early": "Arrive {{minutes}} min before class",
+      "late": "Arrive {{minutes}} min late",
+      "stairs": "Includes stairs",
+      "noStairs": "No stairs",
+      "pickHint": "Tap a building or stop on the map, or search above",
+      "none": "No path found",
+      "arrive": "Arrive at {{place}}",
+      "landmark": "Landmark: {{place}}",
+      "showSteps": "Step by step",
+      "hideSteps": "Collapse"
+    },
+    "steps": {
+      "start_f": "Head along {{way}}",
+      "start_m": "Head along {{way}}",
+      "start_path": "Head along the path",
+      "continue_f": "Continue on {{way}}",
+      "continue_m": "Continue on {{way}}",
+      "continue_path": "Continue on the path",
+      "left_f": "Turn left onto {{way}}",
+      "left_m": "Turn left onto {{way}}",
+      "left_path": "Turn left onto the path",
+      "right_f": "Turn right onto {{way}}",
+      "right_m": "Turn right onto {{way}}",
+      "right_path": "Turn right onto the path",
+      "stairs": "Take the stairs"
+    },
+    "bus": {
+      "title": "Bus",
+      "nearby": "Stops near you",
+      "stops": "Campus stops",
+      "next": "Next buses",
+      "now": "now",
+      "noneSoon": "No buses on the timetable in the next 3 hours",
+      "linesHere": "Lines that stop here",
+      "tapLine": "Tap a line to see only its route",
+      "noLines": "No lines listed for this stop",
+      "source": "Estimated from the official timetable · updated {{date}}",
+      "accessible": "Wheelchair lift",
+      "from": "from {{origin}}",
+      "inTime": "in {{time}}"
+    },
+    "unavailable": {
+      "title": "Campus map coming soon",
+      "body": "The 3D map of {{campus}} is still being built. Meanwhile, it's already live for Florianópolis."
+    },
+    "error": "Couldn't open the 3D map on this device.",
+    "errorHint": "Try again; if it keeps happening, close and reopen the app. Everything else works normally.",
+    "timeoutTitle": "The map is taking a while to open",
+    "timeoutHint": "Try again. Everything else in the app works normally.",
+    "loading": "Building the campus…",
+    "units": "Unit"
+  },
+  "semesterTransition": {
+    "eyebrow": "Semester {{semester}}",
+    "title": "Your new schedule is out",
+    "body": "Enrollment results are published. Sign in with your idUFSC to bring in your classes — times, rooms and reminders update on their own.",
+    "enrollmentResult": "Enrollment results",
+    "classesStart": "Classes start",
+    "loginHint": "You'll go through the UFSC login screen.",
+    "syncingHint": "Fetching your schedule from CAGR…",
+    "update": "Update schedule",
+    "later": "Not now",
+    "retry": "Try again",
+    "close": "Close",
+    "doneTitle": "All set for {{semester}}",
+    "doneBody_one": "{{count}} class imported.",
+    "doneBody_other": "{{count}} classes imported.",
+    "andMore_one": "and {{count}} more",
+    "andMore_other": "and {{count}} more",
+    "notYetTitle": "Your schedule isn't there yet",
+    "notYetBody": "CAGR still shows semester {{current}}. It can take a few days after the results — we'll remind you again.",
+    "notYetBodyGeneric": "CAGR doesn't show the new semester yet. It can take a few days after the results — we'll remind you again.",
+    "errorTitle": "Couldn't update",
+    "errorBody": "Try again in a bit. You can also reload your schedule in Settings.",
+    "reminderTitle": "{{semester}} schedule is out",
+    "reminderBody": "Enrollment results are out. Tap to bring in your new classes."
+  },
+  "imageViewer": {
+    "open": "Open image",
+    "share": "Share or save image",
+    "saveError": "Couldn't download the image. Please try again."
   }
 }

@@ -1,5 +1,6 @@
 {
   "common": {
+    "loading": "Carregando",
     "cancel": "Cancelar",
     "save": "Salvar",
     "add": "Adicionar",
@@ -37,15 +38,198 @@
       "Outubro",
       "Novembro",
       "Dezembro"
-    ]
+    ],
+    "back": "Voltar",
+    "close": "Fechar",
+    "undo": "Desfazer",
+    "errorTitle": "Algo deu errado",
+    "errorSubtitle": "Não conseguimos carregar agora. Confira sua conexão e tente de novo.",
+    "screenErrorSubtitle": "Esta tela travou ao abrir. Tente de novo; se continuar, volte e abra outra vez.",
+    "retry": "Tentar de novo",
+    "offlineNotice": "Sem conexão. Tentando reconectar…",
+    "discardTitle": "Descartar alterações?",
+    "discardMessage": "O que você escreveu aqui vai ser perdido.",
+    "discard": "Descartar",
+    "keepEditing": "Continuar editando",
+    "actionFailed": "Não deu certo. Tente de novo."
   },
   "tabs": {
-    "home": "Horários",
-    "calendar": "Calendário",
-    "menu": "Cardápio",
-    "events": "Eventos"
+    "home": "Início",
+    "calendar": "Agenda",
+    "community": "Comunidade",
+    "menu": "Cardápio RU",
+    "events": "Eventos",
+    "map": "Mapa"
+  },
+  "homeHub": {
+    "seeAll": "Ver todos",
+    "tomorrow": "Amanhã",
+    "weekMenu": "Semana",
+    "classes": "Aulas",
+    "community": "Comunidade",
+    "startsIn": "Em {{duration}}",
+    "trendingShort": "em alta",
+    "vegetarianOption": "Opção vegetariana",
+    "withSide": "com {{side}}",
+    "imageMenu": "Cardápio em imagem",
+    "noClassesToday": "Sem aulas hoje",
+    "noMenu": "Sem cardápio hoje",
+    "onCampus": "No campus",
+    "filterEvents": "Tipo de evento",
+    "noEventsInCategory": "Sem eventos nessa categoria agora"
+  },
+  "agenda": {
+    "showCalendar": "Ver calendário",
+    "showSchedule": "Ver grade"
+  },
+  "community": {
+    "mySubjects": "Suas salas",
+    "subjectRoomsCount_one": "{{count}} sala",
+    "subjectRoomsCount_other": "{{count}} salas",
+    "flairs": {
+      "duvidas": "Dúvidas",
+      "ru-campus": "RU e campus",
+      "achados": "Achados e perdidos",
+      "moradia": "Moradia",
+      "caronas": "Caronas",
+      "estagios": "Estágios e bolsas",
+      "extensao": "Extensão e projetos",
+      "ideias-app": "Ideias para o app",
+      "geral": "Geral",
+      "materiais": "Materiais",
+      "provas": "Provas",
+      "avisos": "Avisos"
+    },
+    "sortLabel": "Ordenar posts",
+    "allFlairs": "Tudo",
+    "sort": {
+      "hot": "Em alta",
+      "new": "Recentes",
+      "top": "Top"
+    },
+    "emptyTitle": "Nenhum post por aqui ainda",
+    "emptySubtitle": "Seja a primeira pessoa a escrever aqui.",
+    "upvote": "Apoiar",
+    "moderation": {
+      "harassment": "O texto parece ofender ou atacar alguém. Reescreva sem mirar pessoas e tente de novo.",
+      "sexual": "Conteúdo sexual não é permitido na comunidade.",
+      "political": "Opiniões político-partidárias não são permitidas. Notícias e avisos de utilidade pública podem.",
+      "spam": "Parece propaganda ou spam. Divulgações precisam ter relação com a vida na UFSC.",
+      "unavailable": "Não conseguimos verificar sua publicação agora. Tente de novo em instantes.",
+      "unsafe_link": "Esse link parece perigoso (golpe, vírus ou página que imita a UFSC). Tire o link para publicar.",
+      "shortened_link": "Links encurtados (bit.ly e parecidos) escondem o destino. Use o endereço completo."
+    },
+    "errors": {
+      "generic": "Algo deu errado. Tente de novo.",
+      "GUIDELINES_REQUIRED": "Aceite as regras da comunidade para publicar.",
+      "TITLE_LENGTH": "O título precisa ter entre 3 e 140 caracteres.",
+      "BODY_LENGTH": "O texto está muito longo.",
+      "RATE_LIMITED": "Muitas ações em pouco tempo. Espere alguns minutos e tente de novo.",
+      "NOT_ENROLLED": "Só quem está matriculado na matéria pode publicar na sala.",
+      "CAMPUS_REQUIRED": "Escolha seu campus nos ajustes para publicar.",
+      "NOT_FOUND": "Esse conteúdo não está mais disponível.",
+      "FORBIDDEN": "Você não pode fazer isso.",
+      "INVALID_FLAIR": "Escolha uma categoria.",
+      "INVALID_DATE": "Data inválida.",
+      "ACCOUNT_SUSPENDED": "Sua conta está suspensa por violar as regras da comunidade.",
+      "INVALID_IMAGE": "Use uma imagem JPG, PNG ou WebP de até 5 MB.",
+      "UPLOAD_IN_USE": "Esse anexo já foi usado. Escolha de novo.",
+      "RESERVED_NAME": "Esse nome não pode ser usado: parece um perfil oficial.",
+      "DISPLAY_NAME_LENGTH": "O nome precisa ter entre 2 e 60 caracteres.",
+      "BIO_LENGTH": "A bio pode ter no máximo 240 caracteres.",
+      "INVALID_SOCIAL": "Confira suas redes sociais: use só o @ ou o link do perfil.",
+      "EVENT_FIELD_LENGTH": "Nome, local ou descrição estão vazios ou longos demais.",
+      "INVALID_URL": "O link precisa começar com https://.",
+      "CAGR_ACCOUNT_MISMATCH": "A conta do CAGR é diferente da conta logada. Entre de novo.",
+      "INVALID_FILE": "Esse arquivo não foi aceito. Use PDF, Word, PowerPoint, Excel ou OpenDocument de até 10 MB.",
+      "FILES_NOT_ALLOWED": "Arquivos só podem ser enviados na sala da matéria.",
+      "TOO_MANY_ATTACHMENTS": "Um post pode ter até 4 imagens e 3 arquivos.",
+      "ATTACHMENTS_TOO_LARGE": "Os anexos passam de 20 MB no total. Tire algum ou mande como link do Drive.",
+      "TOO_MANY_LINKS": "Links demais: até 5 por post e 3 por comentário."
+    },
+    "newPost": {
+      "title": "Novo post",
+      "publish": "Publicar",
+      "toCampus": "Fórum · {{campus}}",
+      "toSubject": "Sala de {{code}}",
+      "titlePlaceholder": "Título",
+      "bodyPlaceholder": "Escreva os detalhes (opcional)",
+      "notPublished": "Não publicamos seu post",
+      "rules": "O Nossa UFSC é um projeto aberto, feito por estudantes e sem equipe de moderação. Para o fórum funcionar, a moderação é automática e, para facilitar, não são permitidos: ofensas, conteúdo sexual, opinião político-partidária e spam.",
+      "guidelinesFirst": "Ao publicar, você aceita as regras da comunidade. O Nossa UFSC é um projeto aberto, feito por estudantes e sem equipe de moderação. Por isso a moderação é automática e, para facilitar, não são permitidos: ofensas, conteúdo sexual, opinião político-partidária e spam.",
+      "addImages": "Adicionar imagens",
+      "addFiles": "Anexar arquivos",
+      "filesHint": "PDF, Word, PowerPoint, Excel ou OpenDocument, até 10 MB cada. Arquivo maior? Cole o link do Drive no texto.",
+      "filesRefused": "Não anexamos: {{names}}. Confira o tipo, o tamanho (até 10 MB cada, 20 MB no post) e o limite de 3 arquivos. Arquivos maiores podem ir como link do Drive.",
+      "uploading": "Enviando anexos ({{done}} de {{count}})…",
+      "imageRemoved": "Tiramos uma imagem que não passou na moderação."
+    },
+    "post": {
+      "unavailable": "Ele foi apagado pelo autor ou removido pela moderação.",
+      "save": "Salvar",
+      "saved": "Salvo",
+      "delete": "Apagar post",
+      "deleteTitle": "Apagar este post?",
+      "openFile": "Abre o arquivo",
+      "fileOpenError": "Não conseguimos abrir o arquivo. Confira se há um app que abra esse tipo de arquivo.",
+      "filesCount_one": "{{count}} arquivo",
+      "filesCount_other": "{{count}} arquivos",
+      "unavailableTitle": "Post indisponível",
+      "deleted": "Post apagado"
+    },
+    "comment": {
+      "reply": "Responder",
+      "removed": "[comentário removido]",
+      "delete": "Apagar comentário",
+      "empty": "Nenhum comentário ainda",
+      "placeholder": "Escreva um comentário",
+      "send": "Enviar comentário",
+      "replyingTo": "Respondendo a {{name}}",
+      "title": "Comentários"
+    },
+    "report": {
+      "action": "Denunciar",
+      "reasons": {
+        "harassment": "Ofensa ou assédio",
+        "sexual": "Conteúdo sexual",
+        "political": "Política partidária",
+        "spam": "Spam ou golpe",
+        "other": "Outro motivo"
+      },
+      "thanksTitle": "Denúncia enviada",
+      "thanks": "Conteúdos com várias denúncias saem do ar automaticamente.",
+      "already": "Você já tinha denunciado este conteúdo."
+    },
+    "time": {
+      "now": "agora",
+      "minutes": "há {{count}} min",
+      "hours": "há {{count}} h",
+      "days": "há {{count}} d"
+    },
+    "search": {
+      "title": "Buscar",
+      "placeholder": "Buscar no fórum",
+      "hint": "Busque pelo título dos posts do fórum.",
+      "empty": "Nenhum post com \"{{query}}\"."
+    },
+    "saved": {
+      "title": "Salvos",
+      "emptyTitle": "Nenhum post salvo",
+      "emptySubtitle": "Toque no marcador de um post para guardar aqui."
+    },
+    "filter": "Filtrar por categoria",
+    "block": {
+      "action": "Bloquear autor",
+      "title": "Bloquear esta pessoa?",
+      "message": "Você deixa de ver os posts e comentários dela no fórum e nas salas. Dá para desbloquear no perfil dela.",
+      "confirm": "Bloquear",
+      "done": "Pessoa bloqueada"
+    }
   },
   "settings": {
+    "notificationsBlocked": "As notificações estão bloqueadas no aparelho: os lembretes das aulas não vão chegar.",
+    "notificationsAllow": "Permitir notificações",
+    "notificationsOpenSettings": "Abrir ajustes do aparelho",
     "title": "Configurações",
     "sections": {
       "general": "Geral",
@@ -63,7 +247,6 @@
     "contribute": "Contribuir com o Código",
     "contact": "Entrar em contato",
     "language": "Idioma",
-    "calendarColors": "Cores do calendário",
     "languageOptions": {
       "system": "Automático",
       "ptBR": "Português",
@@ -90,25 +273,39 @@
     "reloadErrorMessage": "Não foi possível recarregar a grade. Verifique sua conexão e tente novamente.",
     "logoutTitle": "Sair da conta",
     "logoutMessage": "Ao sair da conta, você perderá todas as suas configurações e dados salvos. Deseja continuar?",
-    "logoutConfirm": "Sair"
+    "logoutConfirm": "Sair",
+    "deleteAccount": "Excluir conta",
+    "deleteAccountTitle": "Excluir conta?",
+    "deleteAccountMessage": "Seu perfil, matrículas, votos e posts salvos serão apagados de vez. Seus posts e comentários somem do app. Isso não pode ser desfeito.",
+    "deleteAccountConfirm": "Excluir",
+    "deleteAccountError": "Não foi possível excluir sua conta. Tente de novo.",
+    "communityPush": {
+      "replies": "Respostas",
+      "votes": "Votos",
+      "classroom": "Minha turma",
+      "channelDefault": "Geral"
+    },
+    "communityPushFooter": "Avisos da comunidade no celular. Respostas: comentários nos seus posts e respostas aos seus comentários. Votos: quando seu post ou comentário bate 5, 10, 25… votos. Minha turma: avisos, provas e datas confirmadas nas salas das suas matérias."
   },
   "home": {
     "noSubjectsTitle": "Nenhuma disciplina cadastrada",
     "noSubjectsSubtitle": "Cadastre suas disciplinas para ver seu horário",
+    "noClassesOnDay": "Nenhuma aula neste dia",
     "noClassesTitle": "Nenhuma aula hoje",
     "noClassesSubtitle": "Aproveite seu tempo livre para estudar ou descansar",
     "addSubjectsCta": "Adicionar disciplinas"
   },
   "subjectDetails": {
     "edit": "Editar",
-    "frequency": "Frequência",
-    "registeredAbsences": "Faltas Registradas",
-    "max": "Máximo",
-    "remaining": "Restantes",
-    "noAbsences": "Nenhuma falta registrada",
-    "activities": "Atividades",
     "noActivities": "Nenhuma atividade encontrada",
-    "schedule": "Horários"
+    "remainingCount_one": "Resta {{count}} falta",
+    "remainingCount_other": "Restam {{count}} faltas",
+    "absences": "Faltas",
+    "addAbsence": "Registrar",
+    "absencesOf_one": "{{count}} de {{max}} faltas",
+    "absencesOf_other": "{{count}} de {{max}} faltas",
+    "limitFooter": "O limite é 25% das {{total}} aulas do semestre.",
+    "openMap": "Ver no mapa"
   },
   "classCard": {
     "addAbsenceTitle": "Adicionar Falta",
@@ -118,7 +315,8 @@
     "viewDetails": "Ver detalhes",
     "absenceRegistered_one": "Falta registrada ({{count}} aula)",
     "absenceRegistered_other": "Falta registrada ({{count}} aulas)",
-    "absencesLabel": "faltas"
+    "absencesOf": "{{count}} de {{max}} faltas",
+    "absenceRemoved": "Falta removida"
   },
   "absenceSheet": {
     "title": "Adicionar Falta",
@@ -127,6 +325,8 @@
     "submit": "Adicionar"
   },
   "calendarItemSheet": {
+    "addLabel": "Adicionar à agenda",
+    "reminderFailed": "Salvo, mas o lembrete não foi agendado. Confira as notificações nos Ajustes.",
     "types": {
       "exam": "Prova",
       "task": "Lembrete",
@@ -140,16 +340,26 @@
     "notification": "Notificação",
     "notificationTime": "Horário",
     "selectSubject": "Selecione uma disciplina",
-    "color": "Cor"
+    "color": "Cor",
+    "class": {
+      "share": "Compartilhar com a turma",
+      "shareHint_one": "{{count}} colega vê e pode confirmar. Passa pela moderação automática.",
+      "shareHint_other": "{{count}} colegas veem e podem confirmar. Passa pela moderação automática.",
+      "shareHintAlone": "A data fica na sala da matéria para quem entrar depois.",
+      "match": "A turma já tem “{{title}}” nesse dia.",
+      "useMatch": "Usar essa",
+      "linkedTitle": "Data da turma",
+      "unlink": "Desvincular",
+      "confirm": "Confirmar para a turma",
+      "alreadyConfirmed": "Você já confirmou essa data.",
+      "edit": "Editar",
+      "saveOnlyMine": "Salvar só na agenda"
+    },
+    "deleted": "Item excluído"
   },
   "calendarColors": {
-    "title": "Cores do calendário",
-    "description": "Cores usadas quando o item não tem uma cor própria.",
     "default": "Padrão",
     "eventColor": "Cor no calendário",
-    "kinds": {
-      "class": "Aula"
-    },
     "names": {
       "primary": "Azul do app",
       "red": "Vermelho",
@@ -166,6 +376,11 @@
       "purple": "Roxo",
       "pink": "Rosa",
       "gray": "Cinza"
+    },
+    "setAsDefault": {
+      "exam": "Usar como padrão para provas",
+      "assignment": "Usar como padrão para trabalhos",
+      "task": "Usar como padrão para tarefas"
     }
   },
   "classItemSheet": {
@@ -174,7 +389,9 @@
     "duration": "Duração",
     "location": "Local",
     "registeredAbsences": "Faltas Registradas",
-    "registerAbsence": "Registrar Falta"
+    "registerAbsence": "Registrar Falta",
+    "color": "Cor das aulas",
+    "colorHint": "Vale para todas as aulas."
   },
   "events": {
     "back": "Voltar",
@@ -193,14 +410,16 @@
     "createEventFailed": "Não foi possível criar o evento. Tente novamente.",
     "previewDisclaimer": "Confira se as informações estão corretas antes de enviar. Seu nome será exibido como criador do evento.",
     "publishDisclaimer": "Seu evento será revisado pela equipe antes de aparecer no app. Ao enviar, você concorda em ser responsável pelo conteúdo.\n\nSeu nome ({{name}}) e matrícula ({{enrollment}}) serão armazenados.",
-    "emptyTitle": "Nenhum evento encontrado",
-    "emptySubtitle": "Não existem eventos agendados para o seu campus.",
+    "emptyTitle": "Nenhum evento por enquanto",
+    "emptySubtitle": "Ainda não há eventos marcados no seu campus. Sabe de algum? Divulgue aqui.",
+    "emptyAction": "Divulgar um evento",
     "sentBy": "Enviado por {{name}}",
     "ticketLinkPlaceholder": "Link para ingressos (opcional)",
     "ticketLinkHint": "Cole o link da página de venda (Cheers, Sympla, etc.)",
     "invalidUrl": "Informe um link válido, começando com http:// ou https://",
     "openLinkFailed": "Não foi possível abrir o link.",
     "notFound": "Evento não encontrado",
+    "notFoundSubtitle": "Ele pode ter sido removido ou já ter acabado.",
     "tickets": "Ingressos",
     "submit": "Enviar",
     "submittedTitle": "Evento enviado!",
@@ -246,8 +465,9 @@
     "organizerInstagram": "Instagram do organizador",
     "soldOut": "Esgotado",
     "lot": "Lote",
+    "lotNumber": "{{number}}º lote",
     "lotUntil": "Vendas até {{date}}",
-    "pricesFromCheers": "Lotes e preços ao vivo da Cheers — podem mudar a qualquer momento.",
+    "pricesFromCheers": "Os preços vêm direto da Cheers e podem mudar.",
     "ageRating": {
       "16": "16+",
       "18": "18+",
@@ -259,15 +479,13 @@
   "subjects": {
     "editSubject": "Editar disciplina",
     "editSubjects": "Editar disciplinas",
-    "helperText": "Adicione disciplinas, desative as que não quer acompanhar e ajuste o dia, a sala e o horário de cada aula. As mudanças valem para sua grade, calendário, notificações e widgets.",
+    "helperText": "Toque numa disciplina para ajustar dia, horário e sala. Desligue as que não quer acompanhar.",
     "noneToManage": "Nenhuma disciplina para gerenciar.",
     "weekdayPickerTitle": "Dia da semana",
-    "noSchedules": "Sem horários cadastrados.",
     "start": "Início",
     "end": "Fim",
     "room": "Sala",
     "roomPlaceholder": "Sala",
-    "done": "Concluir",
     "saveFailed": "Não foi possível salvar suas alterações. Tente novamente.",
     "addSubject": "Adicionar disciplina",
     "addTime": "Adicionar horário",
@@ -276,17 +494,25 @@
     "classGroupPlaceholder": "Turma",
     "deleteSubjectTitle": "Excluir disciplina",
     "deleteSubjectMessage": "Tem certeza que quer excluir \"{{name}}\"? As faltas, tarefas e provas dessa disciplina também vão ser removidas.",
-    "removeTime": "Remover horário",
     "emptyTitle": "Nenhuma disciplina por aqui",
     "emptySubtitle": "Adicione suas disciplinas para montar sua grade de horários.",
     "overlapError": "Alguns horários estão em conflito no mesmo dia. Ajuste antes de salvar.",
     "classCountLabel": "Aulas nesse horário",
-    "classCountHint": "Somadas para calcular seu limite de faltas"
+    "classCountHint": "Somadas para calcular seu limite de faltas",
+    "newSubject": "Nova disciplina",
+    "showInAgenda": "Mostrar na agenda",
+    "showInAgendaFooter": "Desligada, a disciplina sai da agenda, das notificações e dos widgets. Dá para ligar de novo quando quiser.",
+    "slotTitle": "Horário {{index}}",
+    "weekday": "Dia",
+    "remove": "Remover",
+    "overlapShort": "Horários em conflito",
+    "deleted": "“{{name}}” excluída"
   },
   "menu": {
     "noMenuTitle": "Nenhum cardápio",
     "loadError": "Não foi possível carregar o cardápio",
     "noMenuForDay": "Nenhum cardápio disponível para este dia",
+    "notPublished": "O RU ainda não publicou o cardápio desta semana.",
     "outdatedWarning": "Este cardápio pode estar desatualizado",
     "categories": {
       "carne": "Prato principal",
@@ -301,7 +527,8 @@
     "restaurant": "Restaurante",
     "meals": {
       "almoco": "Almoço",
-      "jantar": "Jantar"
+      "jantar": "Jantar",
+      "cafe": "Café da manhã"
     },
     "allergens": {
       "gluten": "Contém glúten",
@@ -316,45 +543,259 @@
     "allergensTitle": "Alergênicos e dieta",
     "openSource": "Ver cardápio original",
     "updatedAt": "Atualizado em {{date}}",
-    "noMenuForMeal": "Nada específico para esta refeição"
+    "noMenuForMeal": "Nada específico para esta refeição",
+    "and": "e",
+    "withSide": "e {{side}}",
+    "vegetarian": "Vegetariano",
+    "kinds": {
+      "salada": "Salada",
+      "molho": "Molho",
+      "sobremesa": "Sobremesa",
+      "outro": ""
+    },
+    "closedDay": "Sem atendimento neste dia.",
+    "imageMenu": "Cardápio da semana",
+    "imageHint": "Este RU publica o cardápio como imagem. Toque para ampliar.",
+    "closedTitle": "RU temporariamente fechado",
+    "closedMessage": "O {{name}} está sem atendimento por enquanto. O cardápio volta a aparecer aqui quando ele reabrir.",
+    "closedNotice": "Ver comunicado"
   },
   "onboarding": {
+    "skip": "Pular",
+    "slides": {
+      "intro": {
+        "title": "Boas-vindas ao Nossa UFSC",
+        "subtitle": "Veja horários, cardápio do RU, mapa, faltas, salas das matérias, fórum e eventos."
+      },
+      "schedule": {
+        "title": "Veja suas aulas",
+        "subtitle": "Com o idUFSC a grade vem sozinha, com horário e sala."
+      },
+      "menu": {
+        "title": "Cardápio do RU todo dia",
+        "subtitle": "Almoço e jantar do seu campus, do site oficial. Tem opção vegetariana e aviso de glúten e lactose."
+      },
+      "widgets": {
+        "title": "Aulas e RU sem abrir o app",
+        "subtitle": "Widgets pra tela inicial e tela bloqueada, mostrando as aulas do dia ou o cardápio do RU."
+      },
+      "map": {
+        "title": "Mapa 3D do campus",
+        "subtitle": "Mostra a rota a pé até o prédio e quantos minutos leva. Também diz quando o ônibus passa no ponto."
+      },
+      "absences": {
+        "title": "Controle de faltas",
+        "subtitle": "Você anota as faltas e o app calcula o limite de 25% da matéria. Quando chegar perto, ele avisa."
+      },
+      "classroom": {
+        "title": "Uma sala pra cada matéria",
+        "subtitle": "Só pra quem é da turma. Dá pra confirmar datas de prova e entrega, além de trocar dúvidas e material."
+      },
+      "community": {
+        "title": "Fórum do campus",
+        "subtitle": "Só pra alunos da UFSC. Tem espaço pra dúvidas, achados e perdidos, caronas, moradia e estágios."
+      },
+      "events": {
+        "title": "Festas e eventos na UFSC",
+        "subtitle": "Festas com lote e preço do ingresso, palestras e eventos da UFSC. Qualquer aluno pode divulgar."
+      },
+      "openSource": {
+        "title": "Código aberto e sem anúncios",
+        "subtitle": "Sem fins lucrativos e no GitHub. Dá pra abrir issue com erros ou ideias e contribuir com código."
+      }
+    },
     "initial": {
-      "title": "Bem-vindo!",
-      "subtitle": "Nossa UFSC é seu companheiro diário para gerenciar sua vida acadêmica. Acompanhe suas faltas, provas e eventos em um só lugar.",
-      "step1Title": "Gerencie seus horários",
-      "step1Description": "Acompanhe e gerencie suas matérias e faltas de forma fácil e organizada.",
-      "step2Title": "Eventos e Festas",
-      "step2Description": "Fique por dentro dos próximos eventos e festas da UFSC para não perder nenhuma diversão.",
-      "step3Title": "Contribua com o Código",
-      "step3Description": "Ajude a melhorar o app contribuindo com código, sugestões ou reportando problemas.",
-      "start": "Começar"
+      "start": "Começar",
+      "github": "Ver o projeto no GitHub"
     },
     "campus": {
-      "title": "Selecione seu Campus",
-      "subtitle": "Escolha o seu Campus para continuar. Essa informação é necessária para sincronizarmos os eventos e o cardápio do R.U.",
+      "title": "Qual é o seu campus?",
+      "subtitle": "Serve pra mostrar o RU e os eventos certos. Dá pra trocar depois nos ajustes.",
       "next": "Próximo"
     },
     "login": {
-      "title": "Entre com o seu ID UFSC",
-      "subtitle": "Use seu login do CAGR para sincronizar suas disciplinas. Seus dados são salvos apenas no seu dispositivo.",
-      "step1Title": "Login Único",
-      "step1Description": "Use suas credenciais do idUFSC para acessar todas as funcionalidades do app.",
-      "step2Title": "Dados Seguros",
-      "step2Description": "Seus dados são salvos apenas no seu dispositivo de forma segura.",
-      "step3Title": "Sincronização Automática",
-      "step3Description": "Suas disciplinas são sincronizadas automaticamente com o CAGR.",
-      "enter": "Entrar",
+      "title": "Entre com seu idUFSC",
+      "subtitle": "O app é só pra alunos da UFSC. A matrícula confirma isso e não aparece no seu perfil.",
+      "mandatoryNotice": "Ao entrar, você concorda com as regras da comunidade",
+      "enter": "Entrar com idUFSC",
+      "devQuickLogin": "Entrar rápido (Dev)",
+      "reviewerTitle": "Acesso de Revisão",
+      "reviewerSubmit": "Entrar",
+      "reviewerSubtitle": "Digite o código fornecido para revisão da loja.",
+      "reviewerPlaceholder": "Código de revisão",
+      "invalidReviewCode": "Código de revisão inválido.",
       "notStudent": "Não é aluno?",
-      "enterAsGuest": "Entrar como visitante"
+      "enterAsGuest": "Entrar como visitante",
+      "point1": "Importamos sua grade e curso do CAGR",
+      "point2": "Liberamos as salas das suas matérias",
+      "point3": "Não vemos nem guardamos sua senha"
+    },
+    "preview": {
+      "week": "Grade da semana",
+      "weekDays": "Seg,Ter,Qua,Qui,Sex",
+      "roomMembers": "34 colegas nesta turma",
+      "replies_one": "{{count}} resposta",
+      "replies_other": "{{count}} respostas",
+      "loadMoreReplies": "Ver mais respostas"
+    },
+    "scenes": {
+      "intro": {
+        "nextClass": "Próxima aula",
+        "toCtc": "Até o CTC",
+        "walk": "6 min a pé",
+        "absences": "Faltas em Cálculo A",
+        "absencesValue": "4 de 18"
+      },
+      "schedule": {
+        "importing": "Importando do CAGR",
+        "imported": "5 matérias",
+        "startsIn": "em 12 min"
+      },
+      "menu": {
+        "today": "Hoje",
+        "lunch": "Almoço",
+        "dinner": "Jantar",
+        "riskDairy": "Contém lácteos",
+        "riskGluten": "Contém glúten",
+        "footer": "Atualizado todo dia do site do RU",
+        "kinds": {
+          "main": "Principal",
+          "veg": "Vegetariano",
+          "salad": "Salada",
+          "dessert": "Sobremesa"
+        }
+      },
+      "map": {
+        "bus": "Linha 185 passa no ponto do CTC às 12:34",
+        "destination": "CTC 107 · Programação OO I",
+        "eta": "6 min a pé · chega 8 min antes"
+      },
+      "absences": {
+        "title": "Faltas",
+        "alertTitle": "Física Geral I perto do limite",
+        "alertBody": "Restam 4 faltas nessa matéria."
+      },
+      "classroom": {
+        "dates": "Próximas datas",
+        "month": "mar",
+        "exam": "Prova 1",
+        "confirmed_one": "{{count}} confirmou",
+        "confirmed_other": "{{count}} confirmaram",
+        "assignment": "Lista 3",
+        "assignmentDetail": "Entrega pelo Moodle até 23:59",
+        "post": "Fiz um resumo pra P1, deixei no anexo. Se encontrarem algum erro, avisem."
+      },
+      "community": {
+        "post1": "Achei uma garrafa azul no 2º andar da BU. Deixei no balcão de empréstimo.",
+        "post2": "Saindo de Joinville sexta 18h pra Floripa, tenho 2 vagas."
+      },
+      "openSource": {
+        "public": "Público",
+        "activity": "Contribuições",
+        "point1": "Sem fins lucrativos e sem anúncios",
+        "point2": "Código aberto pra ler e contribuir",
+        "point3": "Dá pra abrir issue com erros ou ideias"
+      },
+      "widgets": {
+        "weekday": "Qui",
+        "now": "Agora",
+        "lunch": "Almoço",
+        "side": "Arroz, feijão preto e salada",
+        "dinner": "Jantar",
+        "dinnerSide": "Purê de batata e salada"
+      },
+      "events": {
+        "partyWhen": "Sex, 28 nov · 23:00",
+        "partyTitle": "Calourada da Computação",
+        "partyPlace": "Célula Showcase · Trindade",
+        "month": "nov",
+        "talkWhen": "Qui · 14:00",
+        "talkTitle": "IA na pesquisa científica",
+        "talkPlace": "Auditório da Reitoria",
+        "sportWhen": "Sáb · 9:00",
+        "sportTitle": "Torneio de vôlei de areia",
+        "sportPlace": "Centro de Desportos"
+      }
     }
+  },
+  "profile": {
+    "title": "Perfil",
+    "myProfile": "Meu perfil",
+    "viewProfile": "Ver e editar perfil",
+    "editProfile": "Editar perfil",
+    "notFound": "Perfil não encontrado",
+    "notFoundSubtitle": "O link pode estar errado, ou a conta foi removida.",
+    "emptyBioHint": "Adicione uma bio, seu curso e redes sociais para se apresentar à comunidade.",
+    "reportTitle": "Denunciar usuário",
+    "reportMessage": "Deseja denunciar este perfil por violar as regras da comunidade?",
+    "reportAction": "Denunciar perfil",
+    "reportedMessage": "Denúncia registrada. Obrigado por ajudar a manter a comunidade segura.",
+    "alreadyReported": "Você já denunciou este perfil anteriormente.",
+    "blockTitle": "Bloquear usuário",
+    "blockMessage": "Você deixará de ver postagens e comentários deste usuário no fórum e nas salas.",
+    "blockAction": "Bloquear usuário",
+    "unblockTitle": "Desbloquear usuário",
+    "unblockMessage": "Você voltará a ver postagens e comentários deste usuário.",
+    "unblockAction": "Desbloquear usuário",
+    "actionError": "Não foi possível concluir a ação. Tente novamente.",
+    "badges": {
+      "verified_ufsc": "Aluno UFSC",
+      "contributor": "Contribuidor",
+      "pioneer": "Pioneiro v5",
+      "veteran": "Veterano",
+      "reviewer": "Revisor"
+    },
+    "setup": {
+      "title": "Seu Perfil",
+      "headline": "Monte seu perfil na UFSC",
+      "subtitle": "Tudo aqui é opcional e pode ser editado depois. Escolha como quer aparecer no fórum e nas suas matérias.",
+      "skip": "Pular",
+      "continue": "Salvar e continuar"
+    },
+    "editor": {
+      "title": "Editar Perfil",
+      "addPhoto": "Adicionar foto",
+      "changePhoto": "Alterar foto",
+      "basicSection": "Informações públicas",
+      "displayName": "Nome de exibição",
+      "displayNamePlaceholder": "Como a galera te chama",
+      "course": "Curso",
+      "bio": "Bio",
+      "bioPlaceholder": "Conte um pouco sobre você, interesses ou projetos...",
+      "socialsSection": "Redes sociais (opcionais)",
+      "privacySection": "Privacidade",
+      "showSocials": "Mostrar redes sociais",
+      "showSocialsHint": "Exibe seus links para outros alunos no seu perfil.",
+      "showInClassmates": "Aparecer em Colegas de Turma",
+      "showInClassmatesHint": "Permite que alunos das mesmas disciplinas vejam você na lista da turma.",
+      "enrollmentPrivateNotice": "Sua matrícula UFSC é mantida privada no servidor e nunca aparece no seu perfil público.",
+      "nameTooShort": "Digite pelo menos 2 caracteres no nome de exibição.",
+      "saveError": "Não foi possível salvar seu perfil. Tente novamente.",
+      "courseMissing": "Curso não encontrado na matrícula",
+      "courseFromEnrollment": "Vem da sua matrícula no CAGR e não pode ser alterado",
+      "invalidSocial": "Confira suas redes sociais: use só o @ ou o link do próprio perfil.",
+      "notSaved": "Não salvamos seu perfil"
+    },
+    "openSource": {
+      "github": "Código no GitHub",
+      "suggest": "Sugerir ideia ou relatar bug",
+      "footer": "O Nossa UFSC é feito por estudantes e tem código aberto. Contribuições são bem-vindas."
+    },
+    "edit": "Editar",
+    "addBio": "Adicionar uma bio",
+    "socials": "Redes",
+    "moreOptions": "Mais opções",
+    "blockedToast": "Perfil bloqueado",
+    "unblockedToast": "Perfil desbloqueado"
   },
   "cagrLogin": {
     "reauthRequiredTitle": "Login necessário",
     "reauthRequiredMessage": "Sua sessão do CAGR expirou. Você será redirecionado para fazer login novamente e continuar recarregando a grade.",
     "loginAgain": "Fazer login",
     "authCancelled": "Autenticação cancelada pelo usuário.",
-    "authFailed": "Não foi possível autenticar. Tente novamente."
+    "authFailed": "Não foi possível autenticar. Tente novamente.",
+    "loginFailedTitle": "Não deu para entrar",
+    "loginFailedMessage": "Não conseguimos falar com o CAGR agora. Confira sua conexão e tente de novo em instantes."
   },
   "news": {
     "header": "Novidades",
@@ -386,5 +827,231 @@
     "dayOf": "Dia {{n}} de {{total}}",
     "continues": "continua",
     "continuesFromPrev": "(cont.)"
+  },
+  "subjectRoom": {
+    "classTitle": "Turma {{group}}",
+    "classSize_one": "{{count}} colega usa o app",
+    "classSize_other": "{{count}} colegas usam o app",
+    "noClassmates": "Nenhum deles aparece na lista ainda.",
+    "classmatesHint": "Só aparece aqui quem ativou essa opção no perfil.",
+    "showAll": "Ver todos",
+    "showLess": "Ver menos",
+    "postsTitle": "Posts",
+    "audienceAll": "Todas as turmas",
+    "audienceClass": "Só minha turma",
+    "notEnrolled": "Entre com a sua matrícula para ver e participar da sala.",
+    "unavailableTitle": "Sala indisponível",
+    "unavailableSubtitle": "Esta matéria não está na sua grade deste semestre. A sala some quando o semestre termina.",
+    "emptyTitle": "Nada por aqui ainda",
+    "emptySubtitle": "Dúvidas, materiais e avisos da matéria aparecem aqui.",
+    "loadMore": "Carregar mais",
+    "firstInClass": "Você é a primeira pessoa da turma no app.",
+    "title": "Comunidade",
+    "write": "Escrever",
+    "seeAll": "Ver todos os posts",
+    "comments_one": "{{count}} comentário",
+    "comments_other": "{{count}} comentários",
+    "semesterHint": "A sala vale para este semestre. Quando ele termina, os posts e as datas compartilhadas são apagados.",
+    "seeAllClassmates": "Ver todos os {{count}} colegas",
+    "seeAllClassmatesLabel": "Ver todos os colegas",
+    "searchClassmates": "Buscar por nome ou curso",
+    "noClassmatesFound": "Ninguém encontrado.",
+    "emptyFiltered": "Nenhum post com esse filtro."
+  },
+  "subjectActivities": {
+    "mine": "Suas atividades",
+    "add": "Adicionar",
+    "fromClass": "Da turma",
+    "share": "Compartilhar",
+    "noShared": "Ninguém compartilhou datas ainda.",
+    "confirmed_one": "{{count}} confirmou",
+    "confirmed_other": "{{count}} confirmaram",
+    "save": "Salvar na agenda",
+    "saved": "Na agenda",
+    "sharedHint": "Datas compartilhadas por colegas. Confirme as que você também sabe que estão certas.",
+    "confirm": "Confirmar data",
+    "unconfirm": "Remover minha confirmação",
+    "remove": "Apagar data",
+    "removeTitle": "Apagar esta data da turma?",
+    "noUpcoming": "Nenhuma data pela frente.",
+    "seeAll": "Ver todas as datas",
+    "seeAllCount": "Ver todas as {{count}} datas",
+    "listTitle": "Datas da turma",
+    "upcoming": "Próximas",
+    "past": "Passadas",
+    "filter": "Filtrar",
+    "clearFilters": "Limpar",
+    "typeFilter": {
+      "all": "Todos os tipos",
+      "exam": "Provas",
+      "assignment": "Trabalhos",
+      "task": "Lembretes"
+    },
+    "statusFilter": {
+      "all": "Todas",
+      "confirmed": "Confirmei",
+      "unconfirmed": "Falta confirmar",
+      "mine": "Compartilhei"
+    },
+    "emptyPast": "Nenhuma data passada.",
+    "emptyFiltered": "Nenhuma data com esses filtros.",
+    "dates_one": "{{count}} data",
+    "dates_other": "{{count}} datas",
+    "removed": "Data apagada",
+    "savedToast": "Salva na agenda",
+    "byAuthor": "por {{name}}",
+    "confirmShort": "Confirmar",
+    "unconfirmShort": "Remover",
+    "removeShort": "Apagar",
+    "saveShort": "Agenda",
+    "confirmedByMe": "você confirmou"
+  },
+  "shareDeadline": {
+    "title": "Compartilhar data",
+    "submit": "Compartilhar",
+    "destination": "Turma de {{code}}",
+    "titlePlaceholder": "Ex.: Prova 1 — listas e recursão",
+    "date": "Data",
+    "descriptionPlaceholder": "Detalhes (opcional)",
+    "notShared": "Não compartilhamos essa data",
+    "hint": "A data aparece para a sua turma, que pode confirmar e salvar na agenda."
+  },
+  "widgets": {
+    "schedule": {
+      "noClassesToday": "Sem aulas hoje",
+      "doneForToday": "Aulas de hoje encerradas",
+      "noSubjects": "Abra o app para carregar suas aulas",
+      "now": "Agora"
+    },
+    "menu": {
+      "noMenu": "Sem cardápio publicado",
+      "chooseRestaurant": "Escolha seu RU no app",
+      "tomorrow": "amanhã",
+      "vegetarian": "Vegetariano"
+    }
+  },
+  "map": {
+    "search": "Buscar prédio, centro ou ponto",
+    "searchFrom": "De onde?",
+    "searchTo": "Para onde?",
+    "noResults": "Nada encontrado",
+    "filters": {
+      "centers": "Centros",
+      "services": "Serviços",
+      "bus": "Ônibus"
+    },
+    "controls": {
+      "flat": "2D",
+      "tilted": "3D",
+      "north": "N",
+      "locate": "Minha localização"
+    },
+    "kind": {
+      "centro": "Centro de ensino",
+      "depto": "Departamento",
+      "servico": "Serviço",
+      "building": "Prédio",
+      "offCampus": "Fora do campus",
+      "stop": "Ponto de ônibus",
+      "me": "Sua localização"
+    },
+    "unnamedBuilding": "Prédio da UFSC",
+    "walk": "{{minutes}} min a pé · {{distance}} de você",
+    "walkShort": "{{minutes}} min a pé",
+    "goHere": "Ir para cá",
+    "leaveFrom": "Sair daqui",
+    "howToGet": "Como chegar",
+    "seeMenu": "Ver cardápio do RU",
+    "nextClass": "Próxima aula · {{time}}",
+    "classNow": "Aula agora · até {{time}}",
+    "outsideCampus": "Você está fora do campus. Escolha de onde sair.",
+    "locationOff": "Ative a localização para ver o tempo a pé a partir de onde você está.",
+    "route": {
+      "walking": "A pé",
+      "from": "De",
+      "to": "Para",
+      "choose": "Escolher…",
+      "arrives": "{{distance}} · chega {{time}}",
+      "early": "Chega {{minutes}} min antes da aula",
+      "late": "Chega {{minutes}} min atrasado",
+      "stairs": "Inclui escada",
+      "noStairs": "Sem escadas",
+      "pickHint": "Toque num prédio ou ponto no mapa, ou busque acima",
+      "none": "Sem caminho encontrado",
+      "arrive": "Chegue em {{place}}",
+      "landmark": "Referência: {{place}}",
+      "showSteps": "Passo a passo",
+      "hideSteps": "Recolher"
+    },
+    "steps": {
+      "start_f": "Siga pela {{way}}",
+      "start_m": "Siga pelo {{way}}",
+      "start_path": "Siga pelo caminho",
+      "continue_f": "Continue na {{way}}",
+      "continue_m": "Continue no {{way}}",
+      "continue_path": "Continue pelo caminho",
+      "left_f": "Vire à esquerda na {{way}}",
+      "left_m": "Vire à esquerda no {{way}}",
+      "left_path": "Vire à esquerda no caminho",
+      "right_f": "Vire à direita na {{way}}",
+      "right_m": "Vire à direita no {{way}}",
+      "right_path": "Vire à direita no caminho",
+      "stairs": "Use a escada"
+    },
+    "bus": {
+      "title": "Ônibus",
+      "nearby": "Pontos perto de você",
+      "stops": "Pontos do campus",
+      "next": "Próximos ônibus",
+      "now": "agora",
+      "noneSoon": "Nenhum ônibus pela tabela nas próximas 3 horas",
+      "linesHere": "Linhas que param aqui",
+      "tapLine": "Toque numa linha para ver só o trajeto dela",
+      "noLines": "Nenhuma linha cadastrada para este ponto",
+      "source": "Previsto pela tabela oficial · atualizada em {{date}}",
+      "accessible": "Com elevador",
+      "from": "saída {{origin}}",
+      "inTime": "em {{time}}"
+    },
+    "unavailable": {
+      "title": "Mapa do campus chegando",
+      "body": "O mapa 3D de {{campus}} ainda está sendo preparado. Enquanto isso, ele já funciona para Florianópolis."
+    },
+    "error": "Não deu para abrir o mapa 3D neste aparelho.",
+    "errorHint": "Tente de novo; se continuar, feche e abra o app. O resto do app funciona normalmente.",
+    "timeoutTitle": "O mapa está demorando para abrir",
+    "timeoutHint": "Tente de novo. O resto do app funciona normalmente.",
+    "loading": "Montando o campus…",
+    "units": "Unidade"
+  },
+  "semesterTransition": {
+    "eyebrow": "Semestre {{semester}}",
+    "title": "Sua grade nova já saiu",
+    "body": "O resultado das matrículas foi publicado. Entre com o idUFSC para trazer suas matérias — horários, salas e lembretes se ajustam sozinhos.",
+    "enrollmentResult": "Resultado das matrículas",
+    "classesStart": "Início das aulas",
+    "loginHint": "Você vai passar pela tela de login da UFSC.",
+    "syncingHint": "Buscando sua grade no CAGR…",
+    "update": "Atualizar grade",
+    "later": "Agora não",
+    "retry": "Tentar de novo",
+    "close": "Fechar",
+    "doneTitle": "Tudo pronto para {{semester}}",
+    "doneBody_one": "{{count}} matéria importada.",
+    "doneBody_other": "{{count}} matérias importadas.",
+    "andMore_one": "e mais {{count}}",
+    "andMore_other": "e mais {{count}}",
+    "notYetTitle": "Sua grade ainda não apareceu",
+    "notYetBody": "O CAGR ainda mostra o semestre {{current}}. Às vezes leva alguns dias depois do resultado — vamos te lembrar de novo.",
+    "notYetBodyGeneric": "O CAGR ainda não mostra o semestre novo. Às vezes leva alguns dias depois do resultado — vamos te lembrar de novo.",
+    "errorTitle": "Não foi possível atualizar",
+    "errorBody": "Tente de novo daqui a pouco. Você também pode recarregar a grade em Ajustes.",
+    "reminderTitle": "Grade de {{semester}} liberada",
+    "reminderBody": "O resultado das matrículas saiu. Toque para trazer suas matérias novas."
+  },
+  "imageViewer": {
+    "open": "Abrir imagem",
+    "share": "Compartilhar ou salvar imagem",
+    "saveError": "Não foi possível baixar a imagem. Tente de novo."
   }
 }
