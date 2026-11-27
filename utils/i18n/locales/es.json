@@ -103,6 +103,7 @@
     },
     "emptyTitle": "Todavía no hay posts",
     "emptySubtitle": "Sé la primera persona en escribir aquí.",
+    "otherCampusNotice": "Estás viendo el foro de {{campus}}. Puedes leerlo, pero solo publicas y comentas en el de {{home}}.",
     "sessionExpired": {
       "title": "Saliste de la comunidad",
       "message": "Tu sesión terminó. Entra de nuevo con idUFSC para ver y escribir posts.",
@@ -125,7 +126,8 @@
       "BODY_LENGTH": "El texto es demasiado largo.",
       "RATE_LIMITED": "Demasiadas acciones en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
       "NOT_ENROLLED": "Solo quien está matriculado en la materia puede publicar en la sala.",
-      "CAMPUS_REQUIRED": "Elige tu campus en ajustes para publicar.",
+      "CAMPUS_REQUIRED": "No pudimos saber tu campus. Sal y vuelve a entrar con idUFSC.",
+      "OTHER_CAMPUS": "Solo puedes publicar, comentar y votar en el foro de tu campus.",
       "NOT_FOUND": "Este contenido ya no está disponible.",
       "FORBIDDEN": "No puedes hacer eso.",
       "INVALID_FLAIR": "Elige una categoría.",
@@ -176,7 +178,8 @@
       "filesCount_one": "{{count}} archivo",
       "filesCount_other": "{{count}} archivos",
       "unavailableTitle": "Publicación no disponible",
-      "deleted": "Publicación eliminada"
+      "deleted": "Publicación eliminada",
+      "otherCampusReadOnly": "Este post es del foro de {{campus}}. Solo quien es de allí comenta y vota."
     },
     "comment": {
       "reply": "Responder",
@@ -263,6 +266,8 @@
     "weeks_other": "{{count}} semanas",
     "campusTitle": "Campus",
     "campusMessage": "Elige tu campus",
+    "campusViewMessage": "Cambia el RU, el mapa, los buses, los eventos y el foro que ves. Según el CAGR tu campus es {{campus}}, y es ahí donde publicas.",
+    "campusHomeOption": "{{campus}} (tu campus)",
     "notificationDelayTitle": "Antelación de las Notificaciones",
     "notificationDelayMessage": "Elige con cuánta antelación quieres ser notificado de tus clases",
     "minutes_one": "{{count}} minuto",
@@ -657,8 +662,6 @@
       "github": "Ver el proyecto en GitHub"
     },
     "campus": {
-      "title": "¿Cuál es tu campus?",
-      "subtitle": "Sirve para mostrar el RU y los eventos correctos. Puedes cambiarlo después en ajustes.",
       "next": "Siguiente"
     },
     "login": {

@@ -6,7 +6,7 @@ import { useEnvironmentStore } from '@/utils/use-environment-store';
 export const useMyProfile = () => {
   const { isAuthenticated: isConvexAuth, isLoading: isAuthLoading } = useConvexAuth();
   const localUser = useEnvironmentStore((state) => state.user);
-  const localCampus = useEnvironmentStore((state) => state.campus);
+  const localCampus = useEnvironmentStore((state) => state.homeCampus ?? state.campus);
 
   const shouldQuery = isConvexConfigured && isConvexAuth;
   const remoteProfile = useConvexQuery(api.users.me, shouldQuery ? {} : 'skip');

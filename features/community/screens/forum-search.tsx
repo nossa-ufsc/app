@@ -10,6 +10,7 @@ import { Text } from '@/ui/text';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { GroupSeparator } from '@/ui/grouped-list';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
+import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { GroupedPostRow, type FeedPost } from '../components/post-card';
 
 const PAGE_SIZE = 15;
@@ -28,13 +29,14 @@ export const ForumSearchScreen = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  const campus = useEnvironmentStore((state) => state.campus);
   const [text, setText] = useState('');
   const query = useDebounced(text.trim());
   const activeQuery = isAuthenticated && query.length >= 2;
 
   const search = usePaginatedQuery(
     api.posts.searchPaginated,
-    activeQuery ? { text: query, compact: true } : 'skip',
+    activeQuery ? { text: query, compact: true, campus: campus ?? undefined } : 'skip',
     { initialNumItems: PAGE_SIZE }
   );
 
@@ -65,7 +67,7 @@ export const ForumSearchScreen = () => {
     <View className="flex-1 bg-background">
       <Stack.Screen options={{ title: t('community.search.title') }} />
       {/* Campo de busca fora do FlatList para não perder foco nem remontar a cada página. */}
-      <View className="px-4 pb-3 pt-2">
+      <View className="px-4 pt-2 pb-3">
         <View className="h-11 flex-row items-center gap-2 rounded-xl bg-gray-500/10 px-3">
           <Ionicons name="search" size={17} color={colors.grey} />
           <TextInput
@@ -89,7 +91,7 @@ export const ForumSearchScreen = () => {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pb-32 pt-1"
+        contentContainerClassName="px-4 pt-1 pb-32"
         onEndReachedThreshold={0.5}
         onEndReached={handleLoadMore}
         ListEmptyComponent={

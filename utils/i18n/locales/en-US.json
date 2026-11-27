@@ -103,6 +103,7 @@
     },
     "emptyTitle": "No posts here yet",
     "emptySubtitle": "Be the first to write here.",
+    "otherCampusNotice": "You're viewing the {{campus}} forum. You can read it, but you can only post and comment in {{home}}.",
     "sessionExpired": {
       "title": "You're signed out of the community",
       "message": "Your session ended. Sign in again with idUFSC to see and write posts.",
@@ -125,7 +126,8 @@
       "BODY_LENGTH": "The text is too long.",
       "RATE_LIMITED": "Too many actions in a short time. Wait a few minutes and try again.",
       "NOT_ENROLLED": "Only students enrolled in this subject can post in its room.",
-      "CAMPUS_REQUIRED": "Choose your campus in settings to post.",
+      "CAMPUS_REQUIRED": "We couldn't tell your campus. Log out and sign in again with idUFSC.",
+      "OTHER_CAMPUS": "You can only post, comment and vote in your own campus forum.",
       "NOT_FOUND": "This content is no longer available.",
       "FORBIDDEN": "You can't do that.",
       "INVALID_FLAIR": "Choose a category.",
@@ -176,7 +178,8 @@
       "filesCount_one": "{{count}} file",
       "filesCount_other": "{{count}} files",
       "unavailableTitle": "Post unavailable",
-      "deleted": "Post deleted"
+      "deleted": "Post deleted",
+      "otherCampusReadOnly": "This post is from the {{campus}} forum. Only people from there can comment and vote."
     },
     "comment": {
       "reply": "Reply",
@@ -263,6 +266,8 @@
     "weeks_other": "{{count}} weeks",
     "campusTitle": "Campus",
     "campusMessage": "Choose your campus",
+    "campusViewMessage": "Changes the RU menu, map, buses, events and forum you see. According to CAGR your campus is {{campus}}, and that's where you post.",
+    "campusHomeOption": "{{campus}} (your campus)",
     "notificationDelayTitle": "Notification Notice Period",
     "notificationDelayMessage": "Choose how far in advance you want to be notified about your classes",
     "minutes_one": "{{count}} minute",
@@ -657,8 +662,6 @@
       "github": "See the project on GitHub"
     },
     "campus": {
-      "title": "Which campus are you on?",
-      "subtitle": "This sets the right RU menu and local events. You can switch campuses anytime in settings.",
       "next": "Next"
     },
     "login": {

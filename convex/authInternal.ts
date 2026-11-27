@@ -3,6 +3,7 @@ import type { Id } from './_generated/dataModel';
 import { v } from 'convex/values';
 import { campusValidator } from './validators';
 import { formatDefaultDisplayName } from './lib/auth';
+import { DEFAULT_CAMPUS } from './lib/campus';
 import { deleteDevicesForSession, deleteDevicesForUser } from './lib/pushDevices';
 import {
   assertRateLimitTokens,
@@ -46,6 +47,10 @@ export const upsertUserFromAuth = internalMutation({
     fullName: v.string(),
     course: v.optional(v.string()),
     courseCode: v.optional(v.string()),
+    /**
+     * Campus de vínculo vindo do CAGR: sobrescreve o salvo (transferência, troca de curso).
+     * Ausente (idUFSC sem graduação): mantém o salvo ou cai em Florianópolis.
+     */
     campus: v.optional(campusValidator),
     isReviewerDemo: v.optional(v.boolean()),
     /** Chave idUFSC (HMAC do id do CAS): liga a conta à pessoa mesmo sem o CAGR. */
@@ -76,7 +81,8 @@ export const upsertUserFromAuth = internalMutation({
         (existing.course !== args.course || existing.courseCode !== args.courseCode)
           ? coursePatch
           : {}),
-        ...(args.campus && !existing.campus ? { campus: args.campus } : {}),
+        ...(args.campus && existing.campus !== args.campus ? { campus: args.campus } : {}),
+        ...(!args.campus && !existing.campus ? { campus: DEFAULT_CAMPUS } : {}),
       };
       if (Object.keys(changes).length > 0) {
         await ctx.db.patch(existing._id, { ...changes, updatedAt: now });
@@ -86,6 +92,7 @@ export const upsertUserFromAuth = internalMutation({
         displayName: existing.displayName,
         isNewUser: false,
         profileCompleted: !!existing.profileCompletedAt,
+        campus: args.campus ?? existing.campus ?? DEFAULT_CAMPUS,
       };
     }
 
@@ -96,7 +103,7 @@ export const upsertUserFromAuth = internalMutation({
       displayName,
       ...(args.idufscKey ? { idufscKey: args.idufscKey } : {}),
       ...coursePatch,
-      campus: args.campus,
+      campus: args.campus ?? DEFAULT_CAMPUS,
       privacy: {
         showSocials: true,
         showInClassmates: true,
@@ -112,6 +119,7 @@ export const upsertUserFromAuth = internalMutation({
       displayName,
       isNewUser: true,
       profileCompleted: false,
+      campus: args.campus ?? DEFAULT_CAMPUS,
     };
   },
 });
@@ -126,6 +134,8 @@ export const replaceEnrollmentsForSemester = internalMutation({
         code: v.string(),
         name: v.string(),
         classGroup: v.string(),
+        /** Onde a matéria tem aula; sem pista, vale o `campus` geral. */
+        campus: v.optional(campusValidator),
       })
     ),
   },
@@ -134,6 +144,7 @@ export const replaceEnrollmentsForSemester = internalMutation({
       code: subject.code.trim().toUpperCase(),
       name: subject.name.trim(),
       classGroup: subject.classGroup.trim(),
+      campus: subject.campus ?? args.campus,
     }));
     const existing = await ctx.db
       .query('enrollments')
@@ -166,11 +177,20 @@ export const replaceEnrollmentsForSemester = internalMutation({
           subjectCode: subject.code,
           subjectName: subject.name,
           classGroup: subject.classGroup,
-          campus: args.campus,
+          campus: subject.campus,
           updatedAt: now,
         })
       ),
     ]);
+  },
+});
+
+/** Campus de vínculo novo vindo do CAGR (recarga da grade). */
+export const setHomeCampus = internalMutation({
+  args: { userId: v.id('users'), campus: campusValidator },
+  handler: async (ctx, args) => {
+    await ctx.db.patch(args.userId, { campus: args.campus, updatedAt: Date.now() });
+    return args.campus;
   },
 });
 

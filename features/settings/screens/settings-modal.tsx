@@ -27,7 +27,7 @@ import { useRebuildSchedule } from '@/utils/use-rebuild-schedule';
 import { cancelAllLocalReminders, rescheduleAllLocalReminders } from '@/utils/local-reminders';
 import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
-import { useAction, useMutation as useConvexMutation } from 'convex/react';
+import { useMutation as useConvexMutation } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import { isConvexConfigured } from '@/utils/convex';
 import { cn } from '@/utils/cn';
@@ -57,6 +57,7 @@ export const SettingsModal = () => {
     notificationsEnabled,
     setNotificationsEnabled,
     campus,
+    homeCampus,
     setCampus,
     language,
     setLanguage,
@@ -67,7 +68,6 @@ export const SettingsModal = () => {
   const { rebuild } = useRebuildSchedule();
   const semesterPlan = useSemesterPlan();
   const { profile } = useMyProfile();
-  const updateProfile = useAction(api.users.updateProfile);
   const deleteAccount = useConvexMutation(api.users.deleteAccount);
   const setPushPref = useConvexMutation(api.users.setPushPref).withOptimisticUpdate(
     (store, { category, enabled }) => {
@@ -114,19 +114,20 @@ export const SettingsModal = () => {
     });
   };
 
+  // Só muda o que aparece no aparelho. O campus de vínculo vem do CAGR e não se troca aqui.
   const handleCampusChange = () => {
     showActionSheet({
       title: t('settings.campusTitle'),
-      message: t('settings.campusMessage'),
+      message: homeCampus
+        ? t('settings.campusViewMessage', { campus: CAMPUS_LABELS[homeCampus] })
+        : t('settings.campusMessage'),
       actions: Object.values(Campus).map((nextCampus) => ({
-        label: CAMPUS_LABELS[nextCampus],
+        label:
+          nextCampus === homeCampus
+            ? t('settings.campusHomeOption', { campus: CAMPUS_LABELS[nextCampus] })
+            : CAMPUS_LABELS[nextCampus],
         selected: campus === nextCampus,
-        onPress: () => {
-          setCampus(nextCampus);
-          if (isConvexConfigured) {
-            updateProfile({ campus: nextCampus }).catch(() => {});
-          }
-        },
+        onPress: () => setCampus(nextCampus),
       })),
     });
   };
@@ -267,7 +268,7 @@ export const SettingsModal = () => {
                 {profile.displayName}
               </Text>
               <Text variant="footnote" color="tertiary" numberOfLines={1}>
-                {[profile.course, campus ? CAMPUS_LABELS[campus] : null]
+                {[profile.course, profile.campus ? CAMPUS_LABELS[profile.campus as Campus] : null]
                   .filter(Boolean)
                   .join(' · ') || t('profile.viewProfile')}
               </Text>

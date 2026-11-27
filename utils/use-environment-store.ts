@@ -34,7 +34,11 @@ interface EnvironmentState {
   academicCalendar: AcademicCalendar | null;
   notificationDelay: number;
   notificationsEnabled: boolean;
+  // Campus que a pessoa está vendo (mapa, RU, ônibus, eventos, fórum). Livre, só no aparelho.
   campus: Campus | null;
+  // Campus de vínculo, decidido no servidor pelo CAGR. Só nele dá para postar no fórum e
+  // divulgar eventos; também ancora o calendário acadêmico. Null até o primeiro login.
+  homeCampus: Campus | null;
   // Restaurante (RU) escolhido na aba Cardápio — chave da tabela `menus`. Null =
   // padrão do campus (ver features/menu/utils/restaurants.ts). Zerado ao trocar campus.
   menuRestaurant: string | null;
@@ -47,6 +51,8 @@ interface EnvironmentState {
   setNotificationDelay: (delay: number) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
   setCampus: (campus: Campus) => void;
+  /** Novo campus de vínculo; quem estava vendo o antigo passa a ver o novo. */
+  setHomeCampus: (campus: Campus) => void;
   setMenuRestaurant: (key: string | null) => void;
   clearEnvironment: () => void;
   isGuest: boolean;
@@ -80,7 +86,7 @@ const systemStorageZustandAdadpter = {
 
 export const useEnvironmentStore = create<EnvironmentState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
       subjects: null,
       isAuthenticated: false,
@@ -90,6 +96,7 @@ export const useEnvironmentStore = create<EnvironmentState>()(
       notificationDelay: 15,
       notificationsEnabled: true,
       campus: null,
+      homeCampus: null,
       menuRestaurant: null,
 
       setUser: (user) => {
@@ -132,6 +139,18 @@ export const useEnvironmentStore = create<EnvironmentState>()(
         set({ campus, menuRestaurant: null });
       },
 
+      setHomeCampus: (homeCampus) => {
+        const { campus, homeCampus: previous } = get();
+        if (previous === homeCampus && campus) return;
+        const followHome = !campus || campus === previous || !previous;
+        set({
+          homeCampus,
+          ...(followHome && campus !== homeCampus
+            ? { campus: homeCampus, menuRestaurant: null }
+            : {}),
+        });
+      },
+
       setMenuRestaurant: (key) => {
         set({ menuRestaurant: key });
       },
@@ -147,6 +166,7 @@ export const useEnvironmentStore = create<EnvironmentState>()(
           notificationDelay: 15,
           notificationsEnabled: true,
           campus: Campus.FLORIANOPOLIS,
+          homeCampus: null,
           menuRestaurant: null,
           homeEventCategory: 'all',
           isGuest: false,
@@ -191,6 +211,10 @@ export const useEnvironmentStore = create<EnvironmentState>()(
     }
   )
 );
+
+/** Campus do calendário acadêmico: o de vínculo, não o que está sendo visto. */
+export const selectCalendarCampus = (state: Pick<EnvironmentState, 'homeCampus' | 'campus'>) =>
+  state.homeCampus ?? state.campus;
 
 // MMKV-backed persistence hydrates synchronously, so the persisted language
 // preference (if any) is already available right after store creation.

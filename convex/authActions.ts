@@ -3,7 +3,7 @@ import { action } from './_generated/server';
 import { internal } from './_generated/api';
 import { ConvexError, v } from 'convex/values';
 import { DEMO_ROOM_SEMESTER } from './authInternal';
-import { campusValidator } from './validators';
+import { campusFromSchedule, DEFAULT_CAMPUS, inferHomeCampus, type Campus } from './lib/campus';
 import {
   DEMO_REVIEWER_SUBJECTS,
   parseCAGRSubjects,
@@ -83,6 +83,8 @@ export interface AuthExchangeResult {
     enrollmentNumber: string;
     isNewUser: boolean;
     profileCompleted: boolean;
+    /** Campus de vínculo, decidido no servidor. O app começa mostrando este campus. */
+    campus: Campus;
   };
   semester: number | null;
   subjects: ParsedSubject[];
@@ -174,6 +176,8 @@ interface FetchedStudent {
   subjects: ParsedSubject[];
   /** false: a pessoa tem idUFSC mas não é aluno de graduação (pós, por exemplo). Grade manual. */
   cagrLinked: boolean;
+  /** Campus de vínculo pelo centro do curso (ver `lib/campus.ts`); null sem CAGR. */
+  campus: Campus | null;
   /** HMAC do id do CAS (ver `idufscKeyFor`); ausente se o perfil não respondeu. */
   idufscKey?: string;
   /** O nome veio do CAS (ou é o genérico): não sobrescreve o de uma conta que já existe. */
@@ -270,6 +274,7 @@ async function fetchIdUfscAccount(
     semester: null,
     subjects: [],
     cagrLinked: false,
+    campus: null,
   };
 }
 
@@ -332,6 +337,10 @@ async function fetchCagrStudent(
     }
   }
 
+  const courseCenter =
+    typeof infoData.codigoCentro === 'string' ? infoData.codigoCentro.trim() : undefined;
+  const campus = inferHomeCampus(courseCenter, subjects);
+
   return {
     enrollmentNumber,
     fullName,
@@ -340,12 +349,19 @@ async function fetchCagrStudent(
     semester,
     subjects,
     cagrLinked: true,
+    campus,
     idufscKey: profileResult,
   };
 }
 
+/** Cada matéria leva o campus onde tem aula (pode ser outro que o do curso). */
 const toEnrollmentRows = (subjects: ParsedSubject[]) =>
-  subjects.map((s) => ({ code: s.code, name: s.name, classGroup: s.classGroup }));
+  subjects.map((s) => ({
+    code: s.code,
+    name: s.name,
+    classGroup: s.classGroup,
+    campus: campusFromSchedule([s]) ?? undefined,
+  }));
 
 export const exchangeCagrCode = action({
   args: {
@@ -353,7 +369,6 @@ export const exchangeCagrCode = action({
     redirectUri: v.string(),
     /** PKCE: o app manda o verifier do pedido; o CAS confere se suportar. */
     codeVerifier: v.optional(v.string()),
-    campus: v.optional(campusValidator),
   },
   handler: async (ctx, args): Promise<AuthExchangeResult> => {
     const clientId = process.env.CAGR_CLIENT_ID;
@@ -401,6 +416,7 @@ export const exchangeCagrCode = action({
       semester,
       subjects,
       cagrLinked,
+      campus,
       idufscKey,
       nameIsFallback,
     } = await fetchCagrStudent(cagrAccessToken, (key) =>
@@ -412,7 +428,7 @@ export const exchangeCagrCode = action({
       fullName,
       course,
       courseCode,
-      campus: args.campus,
+      campus: campus ?? undefined,
       idufscKey,
       keepExistingName: nameIsFallback,
     });
@@ -421,7 +437,7 @@ export const exchangeCagrCode = action({
       await ctx.runMutation(internal.authInternal.replaceEnrollmentsForSemester, {
         userId: upserted.userId,
         semester,
-        campus: args.campus,
+        campus: upserted.campus,
         subjects: toEnrollmentRows(subjects),
       });
     }
@@ -449,6 +465,7 @@ export const exchangeCagrCode = action({
         enrollmentNumber,
         isNewUser: upserted.isNewUser,
         profileCompleted: upserted.profileCompleted,
+        campus: upserted.campus,
       },
       semester,
       subjects,
@@ -464,7 +481,6 @@ export const exchangeCagrCode = action({
 export const loginDemoReviewer = action({
   args: {
     reviewCode: v.string(),
-    campus: v.optional(campusValidator),
   },
   handler: async (ctx, args): Promise<AuthExchangeResult> => {
     const expectedCode = process.env.APP_STORE_REVIEW_CODE;
@@ -497,7 +513,7 @@ export const loginDemoReviewer = action({
       fullName,
       course: 'Ciência da Computação',
       courseCode: '208',
-      campus: args.campus ?? 'florianopolis',
+      campus: DEFAULT_CAMPUS,
       isReviewerDemo: true,
     });
 
@@ -505,7 +521,7 @@ export const loginDemoReviewer = action({
     await ctx.runMutation(internal.authInternal.replaceEnrollmentsForSemester, {
       userId: upserted.userId,
       semester: DEMO_ROOM_SEMESTER,
-      campus: args.campus ?? 'florianopolis',
+      campus: upserted.campus,
       subjects: toEnrollmentRows(DEMO_REVIEWER_SUBJECTS),
     });
 
@@ -532,6 +548,7 @@ export const loginDemoReviewer = action({
         enrollmentNumber,
         isNewUser: upserted.isNewUser,
         profileCompleted: upserted.profileCompleted,
+        campus: upserted.campus,
       },
       semester,
       subjects: DEMO_REVIEWER_SUBJECTS,
@@ -549,7 +566,12 @@ export const syncEnrollmentsFromCagr = action({
   handler: async (
     ctx,
     args
-  ): Promise<{ semester: number | null; subjects: ParsedSubject[]; cagrLinked: boolean }> => {
+  ): Promise<{
+    semester: number | null;
+    subjects: ParsedSubject[];
+    cagrLinked: boolean;
+    campus: Campus;
+  }> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error('UNAUTHENTICATED');
     const userId = identity.subject as Id<'users'>;
@@ -571,11 +593,20 @@ export const syncEnrollmentsFromCagr = action({
       throw new ConvexError({ code: 'CAGR_ACCOUNT_MISMATCH' });
     }
 
+    // Mudança de curso ou transferência de campus aparece aqui também, sem novo login.
+    const campus =
+      student.campus && student.campus !== user.campus
+        ? await ctx.runMutation(internal.authInternal.setHomeCampus, {
+            userId,
+            campus: student.campus,
+          })
+        : (user.campus ?? DEFAULT_CAMPUS);
+
     if (student.semester !== null && student.subjects.length > 0) {
       await ctx.runMutation(internal.authInternal.replaceEnrollmentsForSemester, {
         userId,
         semester: student.semester,
-        campus: user.campus,
+        campus,
         subjects: toEnrollmentRows(student.subjects),
       });
     }
@@ -583,6 +614,7 @@ export const syncEnrollmentsFromCagr = action({
       semester: student.semester,
       subjects: student.subjects,
       cagrLinked: student.cagrLinked,
+      campus,
     };
   },
 });

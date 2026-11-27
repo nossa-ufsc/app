@@ -17,7 +17,7 @@ import { generateUploadUrl } from './uploads';
 import { revokeAllSessions } from './authInternal';
 import { removeAttendee } from './lib/attendance';
 import { loadStoredImage, moderateImage, moderateText, type ModerationResult } from './moderation';
-import { campusValidator, socialLinksValidator, userPrivacyValidator } from './validators';
+import { socialLinksValidator, userPrivacyValidator } from './validators';
 
 export const me = query({
   args: {},
@@ -133,7 +133,6 @@ function normalizeSocialLinks(links: SocialLinks) {
 const profileArgs = {
   displayName: v.optional(v.string()),
   bio: v.optional(v.string()),
-  campus: v.optional(campusValidator),
   avatarStorageId: v.optional(v.id('_storage')),
   /** Miniatura do avatar novo (`AVATAR_THUMB_SIDE`), feita no app. */
   avatarThumbStorageId: v.optional(v.id('_storage')),
@@ -156,7 +155,6 @@ export const beginProfileUpdate = internalMutation({
     const patch: {
       displayName?: string;
       bio?: string;
-      campus?: Doc<'users'>['campus'];
       socialLinks?: SocialLinks;
       privacy?: Doc<'users'>['privacy'];
       profileCompletedAt?: number;
@@ -176,7 +174,6 @@ export const beginProfileUpdate = internalMutation({
       if (bio !== (user.bio ?? '')) patch.bio = bio;
     }
 
-    if (args.campus !== undefined) patch.campus = args.campus;
     if (args.socialLinks !== undefined) patch.socialLinks = normalizeSocialLinks(args.socialLinks);
     if (args.privacy !== undefined) patch.privacy = args.privacy;
     if (args.markProfileCompleted && !user.profileCompletedAt)
@@ -205,7 +202,6 @@ export const beginProfileUpdate = internalMutation({
 const profilePatchValidator = v.object({
   displayName: v.optional(v.string()),
   bio: v.optional(v.string()),
-  campus: v.optional(campusValidator),
   socialLinks: v.optional(socialLinksValidator),
   privacy: v.optional(userPrivacyValidator),
   profileCompletedAt: v.optional(v.number()),

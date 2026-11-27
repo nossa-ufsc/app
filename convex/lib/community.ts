@@ -178,20 +178,39 @@ export function assertCanPublish(user: Doc<'users'>) {
 }
 
 /**
- * Quem pode ver (e interagir com) um post: fórum geral só do próprio campus; sala de
- * matéria só de quem está matriculado nela naquele semestre.
+ * Quem pode ver um post: fórum geral de qualquer campus (só leitura fora do próprio);
+ * sala de matéria só de quem está matriculado nela naquele semestre.
  */
 export async function canAccessPost(ctx: DbCtx, viewer: Doc<'users'>, post: Doc<'posts'>) {
   if (post.status !== 'active') return false;
-  if (post.scope === 'general') return post.campus === 'all' || post.campus === viewer.campus;
+  if (post.scope === 'general') return true;
   if (!post.subjectCode || post.semester === undefined) return false;
   return !!(await getEnrollment(ctx, viewer._id, post.subjectCode, post.semester));
 }
 
-/** Carrega o post e garante acesso; `NOT_FOUND` em qualquer outro caso (não revela se existe). */
-export async function requirePostAccess(ctx: DbCtx, viewer: Doc<'users'>, postId: Id<'posts'>) {
+/** Postar, comentar e votar no fórum geral: só no campus de vínculo (vem do CAGR). */
+export function canParticipateInCampus(viewer: Doc<'users'>, campus: Doc<'posts'>['campus']) {
+  return campus === 'all' || (!!viewer.campus && campus === viewer.campus);
+}
+
+/**
+ * Carrega o post e garante acesso; `NOT_FOUND` em qualquer outro caso (não revela se existe).
+ * `participate`: comentário ou voto, que no fórum geral exigem ser do campus do post.
+ */
+export async function requirePostAccess(
+  ctx: DbCtx,
+  viewer: Doc<'users'>,
+  postId: Id<'posts'>,
+  mode: 'read' | 'participate' = 'participate'
+) {
   const post = await ctx.db.get(postId);
   if (!post || !(await canAccessPost(ctx, viewer, post))) return fail('NOT_FOUND');
+  if (
+    mode === 'participate' &&
+    post.scope === 'general' &&
+    !canParticipateInCampus(viewer, post.campus)
+  )
+    return fail('OTHER_CAMPUS');
   return post;
 }
 

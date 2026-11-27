@@ -174,7 +174,6 @@ async function recoverDevSession(): Promise<void> {
     const result = await withTimeout(
       convexHttp.action(api.authActions.loginDemoReviewer, {
         reviewCode: 'dev',
-        campus: env.campus ?? undefined,
       }),
       DEV_RECOVERY_TIMEOUT_MS,
       'Dev session recovery'

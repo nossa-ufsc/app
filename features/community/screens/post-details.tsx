@@ -1,4 +1,13 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -39,11 +48,16 @@ import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
 import { VoteButton } from '../components/post-card';
 import { PostSkeleton } from '../components/post-skeleton';
 import { communityErrorMessage, formatBytes, moderationMessage, timeAgo } from '../utils/community';
+import { CAMPUS_LABELS } from '@/features/settings/utils/const';
+import type { Campus } from '@/types';
 import { openAttachment } from '../utils/open-attachment';
 import { LinkifiedText, LinkPreviewCard } from '../components/linkified-text';
 import { isReduceMotionEnabled } from '@/utils/reduce-motion';
 
 type RootComment = FunctionReturnType<typeof api.comments.listRootPaginated>['page'][number];
+
+/** Post do fórum de outro campus: dá para ler, mas não comentar nem votar. */
+const ReadOnlyPostContext = createContext(false);
 type Comment = Omit<RootComment, 'replies' | 'hasMoreReplies'>;
 type Post = NonNullable<FunctionReturnType<typeof api.posts.get>>;
 
@@ -80,7 +94,7 @@ const PostImages = memo(function PostImages({
       <Image
         source={{ uri }}
         style={{ width: itemWidth }}
-        className="bg-foreground/5 h-64 rounded-xl"
+        className="h-64 rounded-xl bg-foreground/5"
         contentFit="cover"
       />
     </Pressable>
@@ -141,7 +155,7 @@ const PostFiles = memo(function PostFiles({ files }: { files: Post['files'] }) {
             onPress={() => open(file)}
             disabled={opening !== null}
             className={cn(
-              'active:bg-foreground/5 min-h-14 flex-row items-center gap-3 px-4 py-2',
+              'min-h-14 flex-row items-center gap-3 px-4 py-2 active:bg-foreground/5',
               index > 0 && 'border-t border-border'
             )}>
             <Ionicons name="document-text-outline" size={22} color={brand.ink} />
@@ -217,6 +231,7 @@ const CommentRow = memo(function CommentRow({
 }) {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
+  const readOnly = useContext(ReadOnlyPostContext);
   const toggleVote = useMutation(api.comments.toggleVote);
 
   const handleVote = useCallback(
@@ -229,7 +244,7 @@ const CommentRow = memo(function CommentRow({
       className={cn(
         'flex-row gap-3 py-3',
         isReply && 'pl-11',
-        highlighted && 'bg-primary/10 -mx-2 rounded-xl px-2'
+        highlighted && '-mx-2 rounded-xl bg-primary/10 px-2'
       )}>
       {comment.author ? (
         <Pressable
@@ -243,7 +258,7 @@ const CommentRow = memo(function CommentRow({
           />
         </Pressable>
       ) : (
-        <View className="bg-foreground/10 h-8 w-8 rounded-full" />
+        <View className="h-8 w-8 rounded-full bg-foreground/10" />
       )}
       <View className="flex-1">
         {/* Nome e curso encolhem (cortando no fim); a hora fica sempre visível. */}
@@ -273,15 +288,18 @@ const CommentRow = memo(function CommentRow({
               voted={comment.hasVoted}
               count={comment.upvotesCount}
               onPress={handleVote}
+              disabled={readOnly}
             />
-            <Pressable
-              hitSlop={8}
-              onPress={() => onReply(comment)}
-              className="h-8 justify-center active:opacity-50">
-              <Text className="text-[13px] text-muted-foreground">
-                {t('community.comment.reply')}
-              </Text>
-            </Pressable>
+            {readOnly ? null : (
+              <Pressable
+                hitSlop={8}
+                onPress={() => onReply(comment)}
+                className="h-8 justify-center active:opacity-50">
+                <Text className="text-[13px] text-muted-foreground">
+                  {t('community.comment.reply')}
+                </Text>
+              </Pressable>
+            )}
             <DropdownMenu.Root>
               <DropdownMenu.Trigger>
                 <Pressable hitSlop={8} className="h-8 justify-center active:opacity-50">
@@ -526,7 +544,7 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
           {t(`community.flairs.${post.flair}`)} · {timeAgo(t, post.createdAt)}
         </Text>
       </View>
-      <Text className="mt-2 text-[22px] font-semibold leading-7">{post.title}</Text>
+      <Text className="mt-2 text-[22px] leading-7 font-semibold">{post.title}</Text>
 
       {post.author ? (
         <Pressable
@@ -537,7 +555,7 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
           <UserAvatar name={post.author.displayName} avatarUrl={post.author.avatarUrl} size={32} />
           {/* Nome e curso numa linha cada: nomes de até 60 caracteres cortam, não empurram. */}
           <View className="shrink">
-            <Text className="text-[15px] font-medium leading-5" numberOfLines={1}>
+            <Text className="text-[15px] leading-5 font-medium" numberOfLines={1}>
               {post.author.displayName}
             </Text>
             {post.author.course ? (
@@ -565,7 +583,12 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
       <PostFiles files={post.files} />
 
       <View className="mt-3 flex-row items-center gap-5 border-b border-border pb-3">
-        <VoteButton voted={post.hasVoted} count={post.upvotesCount} onPress={onVote} />
+        <VoteButton
+          voted={post.hasVoted}
+          count={post.upvotesCount}
+          onPress={onVote}
+          disabled={post.canParticipate === false}
+        />
         <Pressable
           hitSlop={8}
           onPress={handleSave}
@@ -775,6 +798,7 @@ export const PostDetailsScreen = () => {
     resetKey: postId,
   });
 
+  const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<RootComment>>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const focusedRef = useRef<string | null>(null);
@@ -975,89 +999,103 @@ export const PostDetailsScreen = () => {
   }
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={100}>
-      <Stack.Screen
-        options={{
-          title: '',
-          headerRight: () => (
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger>
-                <Pressable hitSlop={10} className="h-9 w-9 items-center justify-center">
-                  <Ionicons name="ellipsis-horizontal" size={20} color={colors.foreground} />
-                </Pressable>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Content>
-                {post.isMine ? (
-                  <DropdownMenu.Item key="delete" destructive onSelect={deletePost}>
-                    <DropdownMenu.ItemTitle>{t('community.post.delete')}</DropdownMenu.ItemTitle>
-                  </DropdownMenu.Item>
-                ) : (
-                  moderationMenuItems(
-                    t,
-                    (reason) => sendReport('post', postId, reason),
-                    post.author ? () => confirmBlock(post.author!._id, true) : undefined
-                  )
-                )}
-              </DropdownMenu.Content>
-            </DropdownMenu.Root>
-          ),
-        }}
-      />
+    <ReadOnlyPostContext.Provider value={post.canParticipate === false}>
+      <KeyboardAvoidingView
+        className="flex-1 bg-background"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={100}>
+        <Stack.Screen
+          options={{
+            title: '',
+            headerRight: () => (
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger>
+                  <Pressable hitSlop={10} className="h-9 w-9 items-center justify-center">
+                    <Ionicons name="ellipsis-horizontal" size={20} color={colors.foreground} />
+                  </Pressable>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Content>
+                  {post.isMine ? (
+                    <DropdownMenu.Item key="delete" destructive onSelect={deletePost}>
+                      <DropdownMenu.ItemTitle>{t('community.post.delete')}</DropdownMenu.ItemTitle>
+                    </DropdownMenu.Item>
+                  ) : (
+                    moderationMenuItems(
+                      t,
+                      (reason) => sendReport('post', postId, reason),
+                      post.author ? () => confirmBlock(post.author!._id, true) : undefined
+                    )
+                  )}
+                </DropdownMenu.Content>
+              </DropdownMenu.Root>
+            ),
+          }}
+        />
 
-      <FlatList
-        {...LIST_PERF_PROPS}
-        ref={listRef}
-        data={roots}
-        onScrollToIndexFailed={({ index, averageItemLength }) => {
-          // Item ainda não medido: chega perto e tenta de novo.
-          listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
-          setTimeout(
-            () =>
-              listRef.current?.scrollToIndex({
-                index,
-                viewPosition: 0.3,
-                animated: !isReduceMotionEnabled(),
-              }),
-            100
-          );
-        }}
-        keyExtractor={rootKeyExtractor}
-        ListHeaderComponent={header}
-        renderItem={renderItem}
-        onEndReachedThreshold={0.5}
-        onEndReached={handleLoadMore}
-        ListEmptyComponent={
-          comments.status === 'LoadingFirstPage' ? (
-            <View className="h-16 items-center justify-center">
-              <ActivityIndicator color={colors.grey} />
-            </View>
-          ) : (
-            <Text className="py-4 text-[15px] text-muted-foreground">
-              {t('community.comment.empty')}
+        <FlatList
+          {...LIST_PERF_PROPS}
+          ref={listRef}
+          data={roots}
+          onScrollToIndexFailed={({ index, averageItemLength }) => {
+            // Item ainda não medido: chega perto e tenta de novo.
+            listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+            setTimeout(
+              () =>
+                listRef.current?.scrollToIndex({
+                  index,
+                  viewPosition: 0.3,
+                  animated: !isReduceMotionEnabled(),
+                }),
+              100
+            );
+          }}
+          keyExtractor={rootKeyExtractor}
+          ListHeaderComponent={header}
+          renderItem={renderItem}
+          onEndReachedThreshold={0.5}
+          onEndReached={handleLoadMore}
+          ListEmptyComponent={
+            comments.status === 'LoadingFirstPage' ? (
+              <View className="h-16 items-center justify-center">
+                <ActivityIndicator color={colors.grey} />
+              </View>
+            ) : (
+              <Text className="py-4 text-[15px] text-muted-foreground">
+                {t('community.comment.empty')}
+              </Text>
+            )
+          }
+          ListFooterComponent={
+            comments.status === 'LoadingMore' ? (
+              <View className="h-16 items-center justify-center">
+                <ActivityIndicator color={colors.grey} />
+              </View>
+            ) : undefined
+          }
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerClassName="px-4 pt-2 pb-6"
+          keyboardShouldPersistTaps="handled"
+        />
+
+        {post.canParticipate === false ? (
+          <View
+            className="border-t border-border px-4 pt-3"
+            style={{ paddingBottom: Math.max(insets.bottom, 12) }}>
+            <Text className="text-center text-[15px] leading-5 text-muted-foreground">
+              {t('community.post.otherCampusReadOnly', {
+                campus: CAMPUS_LABELS[post.campus as Campus] ?? '',
+              })}
             </Text>
-          )
-        }
-        ListFooterComponent={
-          comments.status === 'LoadingMore' ? (
-            <View className="h-16 items-center justify-center">
-              <ActivityIndicator color={colors.grey} />
-            </View>
-          ) : undefined
-        }
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pb-6 pt-2"
-        keyboardShouldPersistTaps="handled"
-      />
-
-      <CommentComposer
-        postId={postId}
-        replyTo={replyTo}
-        onClearReply={handleClearReply}
-        onReplySent={handleReplySent}
-      />
-    </KeyboardAvoidingView>
+          </View>
+        ) : (
+          <CommentComposer
+            postId={postId}
+            replyTo={replyTo}
+            onClearReply={handleClearReply}
+            onReplySent={handleReplySent}
+          />
+        )}
+      </KeyboardAvoidingView>
+    </ReadOnlyPostContext.Provider>
   );
 };

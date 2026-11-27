@@ -283,7 +283,6 @@ export const createUserEvent = mutation({
     location: v.string(),
     startDate: v.string(),
     endDate: v.string(),
-    campus: campusValidator,
     imageStorageId: v.id('_storage'),
     ticketUrl: v.optional(v.union(v.string(), v.null())),
     description: v.optional(v.union(v.string(), v.null())),
@@ -292,6 +291,8 @@ export const createUserEvent = mutation({
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx);
     const now = Date.now();
+    // O evento vai para o campus de vínculo (vem do CAGR), não para o que está sendo visto.
+    if (!user.campus) fail('CAMPUS_REQUIRED');
 
     const name = requireText(args.name, EVENT_LIMITS.name);
     const location = requireText(args.location, EVENT_LIMITS.location);
@@ -325,7 +326,7 @@ export const createUserEvent = mutation({
       location,
       startDate: args.startDate,
       endDate: args.endDate,
-      campus: args.campus,
+      campus: user.campus!,
       imageStorageId: args.imageStorageId,
       createdByUserId: user._id,
       createdBy: {

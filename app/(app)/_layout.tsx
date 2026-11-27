@@ -9,10 +9,12 @@ import { useNotificationNavigation } from '@/features/notifications/use-notifica
 import { OfflineNotice } from '@/ui/offline-notice';
 import { useStackAnimation } from '@/utils/reduce-motion';
 import { useLocalRemindersTopUp } from '@/utils/local-reminders';
+import { useHomeCampusSync } from '@/utils/use-home-campus-sync';
 
 export default function AppLayout() {
   const { isAuthenticated } = useEnvironmentStore();
   const { t } = useTranslation();
+  useHomeCampusSync();
   useSyncAcademicCalendar();
   useWidgetSync();
   usePushRegistration();

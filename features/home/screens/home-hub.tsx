@@ -69,7 +69,7 @@ export const HomeHub = () => {
         className="flex-row items-center justify-between gap-4 px-5 pt-2">
         <View className="flex-1">
           <Text
-            className="text-[34px] font-semibold leading-[40px]"
+            className="text-[34px] leading-[40px] font-semibold"
             style={{ letterSpacing: -0.6 }}>
             {weekday}
           </Text>
@@ -137,7 +137,7 @@ const RuFeature = ({ now }: { now: Date }) => {
       ) : ru.status === 'dishes' && ru.main ? (
         <Animated.View entering={reveal}>
           <Text
-            className="text-[28px] font-semibold leading-[34px]"
+            className="text-[28px] leading-[34px] font-semibold"
             style={{ letterSpacing: -0.4 }}>
             {noOrphan(ru.main)}
           </Text>
@@ -151,7 +151,7 @@ const RuFeature = ({ now }: { now: Date }) => {
               <Text className="text-[13px] leading-4 text-muted-foreground">
                 {t('homeHub.vegetarianOption')}
               </Text>
-              <Text className="mt-1 text-[15px] font-medium leading-5">{ru.vegetarian}</Text>
+              <Text className="mt-1 text-[15px] leading-5 font-medium">{ru.vegetarian}</Text>
             </View>
           ) : null}
         </Animated.View>
@@ -228,7 +228,7 @@ const EventCarousel = () => {
                 accessibilityValue={{ text: selectedLabel }}
                 className="flex-row items-center gap-1 active:opacity-60">
                 <RNText
-                  className="shrink text-[17px] font-semibold leading-[22px] text-foreground"
+                  className="shrink text-[17px] leading-[22px] font-semibold text-foreground"
                   numberOfLines={1}>
                   {t('homeHub.onCampus')}
                   <RNText className="font-normal text-muted-foreground">
@@ -343,7 +343,7 @@ const EventCover = ({ event }: { event: Event }) => {
       <Image
         source={eventImageSource(failed ? null : event.image_url)}
         onError={() => setFailed(true)}
-        className="bg-foreground/5 rounded-2xl"
+        className="rounded-2xl bg-foreground/5"
         style={{
           width: COVER,
           height: COVER,
@@ -357,7 +357,7 @@ const EventCover = ({ event }: { event: Event }) => {
       <Text className="mt-3 text-[13px] leading-4 text-muted-foreground" style={tabular}>
         {when}
       </Text>
-      <Text className="mt-1 text-[16px] font-semibold leading-[21px]" numberOfLines={2}>
+      <Text className="mt-1 text-[16px] leading-[21px] font-semibold" numberOfLines={2}>
         {event.name}
       </Text>
       {event.location ? (
@@ -372,9 +372,10 @@ const EventCover = ({ event }: { event: Event }) => {
 const Trending = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
+  const campus = useEnvironmentStore((s) => s.campus);
   const posts = useQuery(
     api.posts.listTopWeek,
-    isConvexConfigured ? { limit: 3, compact: true } : 'skip'
+    isConvexConfigured ? { limit: 3, compact: true, campus: campus ?? undefined } : 'skip'
   ) as FeedPost[] | undefined;
   const isLoading = isConvexConfigured && posts === undefined;
   const top = (posts ?? []).slice(0, 3);
@@ -398,13 +399,13 @@ const Trending = () => {
               haptic();
               router.push({ pathname: '/post/[id]', params: { id: post._id } });
             }}
-            className={cn('active:bg-foreground/5 px-4 py-3', idx > 0 && 'border-t border-border')}>
+            className={cn('px-4 py-3 active:bg-foreground/5', idx > 0 && 'border-t border-border')}>
             <Text className="text-[13px] leading-4 text-muted-foreground">
               {[post.subjectCode, t(`community.flairs.${post.flair}`), timeAgo(t, post.createdAt)]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
-            <Text className="mt-1 text-[16px] font-semibold leading-[21px]" numberOfLines={2}>
+            <Text className="mt-1 text-[16px] leading-[21px] font-semibold" numberOfLines={2}>
               {post.title}
             </Text>
             <View className="mt-2 flex-row items-center gap-4">

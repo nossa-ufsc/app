@@ -57,7 +57,8 @@ export const NewPostScreen = () => {
   const brand = useBrand();
   const params = useLocalSearchParams<{ scope?: string; subjectCode?: string }>();
   const scope = params.scope === 'subject' && params.subjectCode ? 'subject' : 'general';
-  const campus = useEnvironmentStore((state) => state.campus);
+  // O post vai sempre para o fórum do campus de vínculo (o servidor decide).
+  const campus = useEnvironmentStore((state) => state.homeCampus ?? state.campus);
   const { profile } = useMyProfile();
   const createPost = useAction(api.posts.create);
   const acceptGuidelines = useMutation(api.users.acceptGuidelines);
@@ -287,7 +288,7 @@ export const NewPostScreen = () => {
 
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pb-16 pt-4"
+        contentContainerClassName="px-4 pt-4 pb-16"
         keyboardShouldPersistTaps="handled">
         <Text className="px-4 text-[13px] text-muted-foreground">{destination}</Text>
 
@@ -331,7 +332,7 @@ export const NewPostScreen = () => {
                   hitSlop={6}
                   disabled={isSubmitting}
                   onPress={() => setImages((current) => current.filter((_, i) => i !== index))}
-                  className="absolute right-1 top-1 h-6 w-6 items-center justify-center rounded-full bg-black/60">
+                  className="absolute top-1 right-1 h-6 w-6 items-center justify-center rounded-full bg-black/60">
                   <Ionicons name="close" size={14} color="#fff" />
                 </Pressable>
               </View>
@@ -345,7 +346,7 @@ export const NewPostScreen = () => {
               <View
                 key={`${file.uri}-${index}`}
                 className={cn(
-                  'h-14 flex-row items-center gap-3 pl-4 pr-2',
+                  'h-14 flex-row items-center gap-3 pr-2 pl-4',
                   index > 0 && 'border-t border-border'
                 )}>
                 <Ionicons name="document-text-outline" size={20} color={colors.grey} />
@@ -377,7 +378,7 @@ export const NewPostScreen = () => {
             onPress={pickImages}
             disabled={imagesLeft <= 0 || isSubmitting}
             className={cn(
-              'active:bg-foreground/5 h-11 flex-row items-center gap-2 px-4',
+              'h-11 flex-row items-center gap-2 px-4 active:bg-foreground/5',
               imagesLeft <= 0 && 'opacity-40'
             )}>
             <Ionicons name="image-outline" size={18} color={brand.ink} />
@@ -393,7 +394,7 @@ export const NewPostScreen = () => {
               onPress={pickFiles}
               disabled={filesLeft <= 0 || isSubmitting}
               className={cn(
-                'active:bg-foreground/5 h-11 flex-row items-center gap-2 border-t border-border px-4',
+                'h-11 flex-row items-center gap-2 border-t border-border px-4 active:bg-foreground/5',
                 filesLeft <= 0 && 'opacity-40'
               )}>
               <Ionicons name="attach-outline" size={18} color={brand.ink} />

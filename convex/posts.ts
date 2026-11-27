@@ -7,6 +7,7 @@ import { getCurrentUser, requireCurrentUser } from './lib/auth';
 import {
   assertCanPublish,
   canAccessPost,
+  canParticipateInCampus,
   clampPage,
   computeHotScore,
   createAuthorLoader,
@@ -113,9 +114,10 @@ async function presentAttachments(
 async function presentPosts(
   ctx: QueryCtx,
   posts: Doc<'posts'>[],
-  viewerId: Id<'users'>,
+  viewer: Doc<'users'>,
   { preview = true, compact = false }: { preview?: boolean; compact?: boolean } = {}
 ) {
+  const viewerId = viewer._id;
   const loadAuthor = createAuthorLoader(ctx);
   const blocked = await getBlockedIds(ctx, viewerId);
 
@@ -159,6 +161,8 @@ async function presentPosts(
         isMine: post.authorId === viewerId,
         hasVoted: voted,
         isSaved: saved,
+        /** false: fórum de outro campus, só leitura (sem comentar nem votar). */
+        canParticipate: post.scope !== 'general' || canParticipateInCampus(viewer, post.campus),
       };
     })
   );
@@ -171,11 +175,13 @@ const emptyPage = { page: [], isDone: true, continueCursor: '' };
 // ------------------------------------------------------------------ leitura
 
 /**
- * Fórum geral do campus de quem lê, em alta ou recentes. O campus vem do perfil e pode
- * ser trocado pela pessoa: separa os feeds, não é barreira de acesso.
+ * Fórum geral de um campus, em alta ou recentes. Qualquer campus pode ser lido; postar,
+ * comentar e votar só no de vínculo (ver `canParticipateInCampus`).
  */
 export const listGeneral = query({
   args: {
+    /** Campus que a pessoa está vendo; sem ele, o de vínculo. Ler é livre, postar não. */
+    campus: v.optional(campusValidator),
     sort: sortValidator,
     flair: v.optional(v.string()),
     paginationOpts: paginationOptsValidator,
@@ -183,7 +189,7 @@ export const listGeneral = query({
   },
   handler: async (ctx, args) => {
     const viewer = await getCurrentUser(ctx);
-    const campus = viewer?.campus;
+    const campus = args.campus ?? viewer?.campus;
     if (!viewer || !campus) return emptyPage;
 
     const flair = args.flair;
@@ -211,7 +217,7 @@ export const listGeneral = query({
       .paginate(clampPage(args.paginationOpts));
     return {
       ...result,
-      page: await presentPosts(ctx, result.page, viewer._id, { compact: args.compact }),
+      page: await presentPosts(ctx, result.page, viewer, { compact: args.compact }),
     };
   },
 });
@@ -222,13 +228,15 @@ export const listGeneral = query({
  */
 export const listTopWeek = query({
   args: {
+    /** Campus que a pessoa está vendo; sem ele, o de vínculo. Ler é livre, postar não. */
+    campus: v.optional(campusValidator),
     flair: v.optional(v.string()),
     limit: v.optional(v.number()),
     compact: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const viewer = await getCurrentUser(ctx);
-    const campus = viewer?.campus;
+    const campus = args.campus ?? viewer?.campus;
     if (!viewer || !campus) return [];
 
     const trending = await ctx.db
@@ -247,7 +255,7 @@ export const listTopWeek = query({
           post?.status === 'active' && (!args.flair || post.flair === args.flair)
       )
       .slice(0, limit);
-    return presentPosts(ctx, posts, viewer._id, { compact: args.compact });
+    return presentPosts(ctx, posts, viewer, { compact: args.compact });
   },
 });
 
@@ -257,13 +265,15 @@ export const listTopWeek = query({
  */
 export const listTopWeekPaginated = query({
   args: {
+    /** Campus que a pessoa está vendo; sem ele, o de vínculo. Ler é livre, postar não. */
+    campus: v.optional(campusValidator),
     flair: v.optional(v.string()),
     paginationOpts: paginationOptsValidator,
     compact: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const viewer = await getCurrentUser(ctx);
-    const campus = viewer?.campus;
+    const campus = args.campus ?? viewer?.campus;
     if (!viewer || !campus) return emptyPage;
 
     const trending = await ctx.db
@@ -295,7 +305,7 @@ export const listTopWeekPaginated = query({
 
     const isDone = cursorIndex >= trending.postIds.length;
     return {
-      page: await presentPosts(ctx, matched, viewer._id, { compact: args.compact ?? true }),
+      page: await presentPosts(ctx, matched, viewer, { compact: args.compact ?? true }),
       isDone,
       continueCursor: isDone ? '' : String(cursorIndex),
     };
@@ -380,7 +390,7 @@ export const listSubject = query({
       .paginate(clampPage(args.paginationOpts));
     return {
       ...result,
-      page: await presentPosts(ctx, result.page, viewer._id, { compact: args.compact }),
+      page: await presentPosts(ctx, result.page, viewer, { compact: args.compact }),
     };
   },
 });
@@ -406,16 +416,21 @@ export const listSubjectPreview = query({
       )
       .order('desc')
       .take(limit + 5);
-    const presented = await presentPosts(ctx, rows, viewer._id, { compact: true });
+    const presented = await presentPosts(ctx, rows, viewer, { compact: true });
     return presented.slice(0, limit);
   },
 });
 
 export const search = query({
-  args: { text: v.string(), compact: v.optional(v.boolean()) },
+  args: {
+    /** Campus que a pessoa está vendo; sem ele, o de vínculo. Ler é livre, postar não. */
+    campus: v.optional(campusValidator),
+    text: v.string(),
+    compact: v.optional(v.boolean()),
+  },
   handler: async (ctx, args) => {
     const viewer = await getCurrentUser(ctx);
-    const campus = viewer?.campus;
+    const campus = args.campus ?? viewer?.campus;
     const text = args.text.trim().slice(0, 100);
     if (!viewer || !campus || text.length < 2) return [];
     const results = await ctx.db
@@ -424,20 +439,22 @@ export const search = query({
         q.search('title', text).eq('scope', 'general').eq('status', 'active').eq('campus', campus)
       )
       .take(30);
-    return presentPosts(ctx, results, viewer._id, { compact: args.compact });
+    return presentPosts(ctx, results, viewer, { compact: args.compact });
   },
 });
 
 /** Busca paginada no fórum geral do campus (full-text pelo título). */
 export const searchPaginated = query({
   args: {
+    /** Campus que a pessoa está vendo; sem ele, o de vínculo. Ler é livre, postar não. */
+    campus: v.optional(campusValidator),
     text: v.string(),
     paginationOpts: paginationOptsValidator,
     compact: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const viewer = await getCurrentUser(ctx);
-    const campus = viewer?.campus;
+    const campus = args.campus ?? viewer?.campus;
     const text = args.text.trim().slice(0, 100);
     if (!viewer || !campus || text.length < 2) return emptyPage;
     const result = await ctx.db
@@ -448,7 +465,7 @@ export const searchPaginated = query({
       .paginate(clampPage(args.paginationOpts));
     return {
       ...result,
-      page: await presentPosts(ctx, result.page, viewer._id, { compact: args.compact ?? true }),
+      page: await presentPosts(ctx, result.page, viewer, { compact: args.compact ?? true }),
     };
   },
 });
@@ -463,7 +480,7 @@ export const get = query({
     const postId = ctx.db.normalizeId('posts', args.postId);
     const post = postId ? await ctx.db.get(postId) : null;
     if (!post || !(await canAccessPost(ctx, viewer, post))) return null;
-    const [presented] = await presentPosts(ctx, [post], viewer._id, { preview: false });
+    const [presented] = await presentPosts(ctx, [post], viewer, { preview: false });
     return presented ?? null;
   },
 });
@@ -482,7 +499,7 @@ export const listSaved = query({
       .paginate(clampPage(args.paginationOpts));
     const loaded = await Promise.all(
       result.page.map(async (row) => {
-        // Quem saiu da matéria (ou do campus) deixa de ver o post, mesmo salvo.
+        // Quem saiu da matéria deixa de ver o post, mesmo salvo.
         const post = await ctx.db.get(row.postId);
         return post && (await canAccessPost(ctx, viewer, post)) ? post : null;
       })
@@ -490,7 +507,7 @@ export const listSaved = query({
     const posts = loaded.filter((post): post is Doc<'posts'> => post !== null);
     return {
       ...result,
-      page: await presentPosts(ctx, posts, viewer._id, { compact: args.compact }),
+      page: await presentPosts(ctx, posts, viewer, { compact: args.compact }),
     };
   },
 });
@@ -852,7 +869,7 @@ export const toggleSave = mutation({
       await ctx.db.delete(existing._id);
       return { saved: false };
     }
-    await requirePostAccess(ctx, user, args.postId);
+    await requirePostAccess(ctx, user, args.postId, 'read');
     await ctx.db.insert('savedPosts', {
       userId: user._id,
       postId: args.postId,

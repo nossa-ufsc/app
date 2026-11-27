@@ -34,7 +34,9 @@ const nextFullHour = () => {
 export const NewEvent = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
-  const { user, campus, isGuest } = useEnvironmentStore();
+  const { user, homeCampus, campus: viewingCampus, isGuest } = useEnvironmentStore();
+  // Evento só se divulga no campus de vínculo, mesmo vendo outro (o servidor confere).
+  const campus = homeCampus ?? viewingCampus;
   const createUserEvent = useConvexMutation(api.events.createUserEvent);
 
   const [name, setName] = useState('');
@@ -124,7 +126,6 @@ export const NewEvent = () => {
         location: location.trim(),
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
-        campus: campus!,
         imageStorageId,
         ticketUrl: normalizeUrl(ticketLink),
       });
@@ -189,14 +190,14 @@ export const NewEvent = () => {
           }}
         />
         <Container scrollable className="px-4" contentClassName="pb-10">
-          <Text variant="subhead" color="tertiary" className="mb-4 mt-2">
+          <Text variant="subhead" color="tertiary" className="mt-2 mb-4">
             {t('events.previewDisclaimer')}
           </Text>
           <EventCard event={previewData} />
           <Text
             variant="subhead"
             color="primary"
-            className="bg-destructive/20 mt-2 rounded-lg px-4 py-2">
+            className="mt-2 rounded-lg bg-destructive/20 px-4 py-2">
             {user!.cagrLinked === false
               ? t('events.publishDisclaimerNoEnrollment', { name: user!.name })
               : t('events.publishDisclaimer', {
@@ -317,7 +318,7 @@ export const NewEvent = () => {
                   className="aspect-video w-full"
                   cachePolicy="none"
                 />
-                <View className="absolute bottom-0 left-0 right-0 bg-black/50 px-4 py-2">
+                <View className="absolute right-0 bottom-0 left-0 bg-black/50 px-4 py-2">
                   <Text className="text-center text-[15px] text-white">
                     {t('events.tapToChangeImage')}
                   </Text>

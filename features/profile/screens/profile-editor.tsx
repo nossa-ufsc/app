@@ -42,7 +42,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const { profile, isLoading, isAuthLoading, isRemote } = useMyProfile();
-  const { user, setUser, campus } = useEnvironmentStore();
+  const { user, setUser } = useEnvironmentStore();
   const updateProfile = useAction(api.users.updateProfile);
 
   const [displayName, setDisplayName] = useState('');
@@ -187,7 +187,6 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
         const result = await updateProfile({
           displayName: trimmedName,
           bio: bio.trim(),
-          campus: campus ?? undefined,
           ...avatar,
           clearAvatar: removeAvatar && !localAvatarUri ? true : undefined,
           socialLinks: socialLinks as { [K in keyof typeof socialLinks]?: string },

@@ -4,7 +4,7 @@ import { useQueries } from '@tanstack/react-query';
 import * as Notifications from 'expo-notifications';
 import { useTranslation } from 'react-i18next';
 import type { AcademicCalendar } from '@/types';
-import { useEnvironmentStore } from '@/utils/use-environment-store';
+import { selectCalendarCampus, useEnvironmentStore } from '@/utils/use-environment-store';
 import { getBundledAcademicCalendar } from '@/features/calendar/utils/academic-calendar';
 import { fetchAcademicCalendar } from '@/features/calendar/utils/fetch-academic-calendar';
 import {
@@ -22,7 +22,7 @@ import { SEMESTER_REMINDER_PREFIX } from '@/utils/local-reminders';
  */
 export const useSemesterTransition = () => {
   const semester = useEnvironmentStore((state) => state.semester);
-  const campus = useEnvironmentStore((state) => state.campus);
+  const campus = useEnvironmentStore(selectCalendarCampus);
   const isAuthenticated = useEnvironmentStore((state) => state.isAuthenticated);
   const isGuest = useEnvironmentStore((state) => state.isGuest);
   const cagrLinked = useEnvironmentStore((state) => state.user?.cagrLinked !== false);

@@ -28,6 +28,7 @@ import { cn } from '@/utils/cn';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
 import { GroupedPostRow, type FeedPost } from '../components/post-card';
 import { GENERAL_FLAIRS } from '../utils/community';
+import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import { animateNextLayout } from '@/utils/reduce-motion';
 import { useCommunitySessionMissing } from '@/utils/convex-auth';
 import { CommunitySessionExpired } from '../components/community-session-expired';
@@ -56,15 +57,21 @@ export const CommunityHome = () => {
 
   const [sort, setSort] = useState<Sort>('hot');
   const [flair, setFlair] = useState<string | undefined>(undefined);
+  const viewingCampus = useEnvironmentStore((state) => state.campus) ?? undefined;
+  const homeCampus = useEnvironmentStore((state) => state.homeCampus);
+  // Fórum de outro campus: só leitura (o servidor recusa post, comentário e voto).
+  const readOnlyCampus = !!homeCampus && !!viewingCampus && viewingCampus !== homeCampus;
 
   const general = usePaginatedQuery(
     api.posts.listGeneral,
-    isAuthenticated && sort !== 'top' ? { sort, flair, compact: true } : 'skip',
+    isAuthenticated && sort !== 'top'
+      ? { sort, flair, compact: true, campus: viewingCampus }
+      : 'skip',
     { initialNumItems: PAGE_SIZE }
   );
   const top = usePaginatedQuery(
     api.posts.listTopWeekPaginated,
-    isAuthenticated && sort === 'top' ? { flair, compact: true } : 'skip',
+    isAuthenticated && sort === 'top' ? { flair, compact: true, campus: viewingCampus } : 'skip',
     { initialNumItems: PAGE_SIZE }
   );
 
@@ -78,7 +85,7 @@ export const CommunityHome = () => {
     loadMore: feed.loadMore,
     visibleCount: list.length,
     pageSize: PAGE_SIZE,
-    resetKey: `${sort}:${flair ?? ''}`,
+    resetKey: `${sort}:${flair ?? ''}:${viewingCampus ?? ''}`,
   });
 
   const handleLoadMore = useCallback(() => {
@@ -215,10 +222,30 @@ export const CommunityHome = () => {
               </DropdownMenu.Content>
             </DropdownMenu.Root>
           </View>
+          {readOnlyCampus ? (
+            <Text className="px-1 text-[15px] leading-5 text-muted-foreground">
+              {t('community.otherCampusNotice', {
+                campus: CAMPUS_LABELS[viewingCampus!],
+                home: CAMPUS_LABELS[homeCampus!],
+              })}
+            </Text>
+          ) : null}
         </View>
       </View>
     ),
-    [activeSubjects, brand.ink, colors.grey, flair, roomsCollapsed, setRoomsCollapsed, sort, t]
+    [
+      activeSubjects,
+      brand.ink,
+      colors.grey,
+      flair,
+      homeCampus,
+      readOnlyCampus,
+      roomsCollapsed,
+      setRoomsCollapsed,
+      sort,
+      t,
+      viewingCampus,
+    ]
   );
 
   return (
@@ -231,7 +258,7 @@ export const CommunityHome = () => {
         ItemSeparatorComponent={GroupSeparator}
         ListHeaderComponent={header}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pb-32 pt-2"
+        contentContainerClassName="px-4 pt-2 pb-32"
         onEndReachedThreshold={0.5}
         onEndReached={handleLoadMore}
         ListEmptyComponent={

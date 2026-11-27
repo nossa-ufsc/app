@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useEnvironmentStore } from '@/utils/use-environment-store';
+import { selectCalendarCampus, useEnvironmentStore } from '@/utils/use-environment-store';
 import { useRebuildSchedule } from '@/utils/use-rebuild-schedule';
 import {
   getBundledAcademicCalendar,
@@ -23,7 +23,7 @@ import { getSemesterPlan } from './use-semester-plan';
  */
 export const useSyncAcademicCalendar = () => {
   const semester = useEnvironmentStore((state) => state.semester);
-  const campus = useEnvironmentStore((state) => state.campus);
+  const campus = useEnvironmentStore(selectCalendarCampus);
   const isAuthenticated = useEnvironmentStore((state) => state.isAuthenticated);
   const { rebuild } = useRebuildSchedule();
   const rebuilding = useRef(false);

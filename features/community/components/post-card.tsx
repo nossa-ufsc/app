@@ -28,10 +28,13 @@ export const VoteButton = memo(function VoteButton({
   voted,
   count,
   onPress,
+  disabled = false,
 }: {
   voted: boolean;
   count: number;
   onPress: () => Promise<unknown> | void;
+  /** Fórum de outro campus: mostra a contagem, mas não deixa votar. */
+  disabled?: boolean;
 }) {
   const brand = useBrand();
   const { colors } = useColorScheme();
@@ -50,14 +53,15 @@ export const VoteButton = memo(function VoteButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      accessibilityState={{ selected: active, disabled }}
       accessibilityLabel={t('community.upvote')}
+      disabled={disabled}
       hitSlop={10}
       onPress={() => {
         Haptics.selectionAsync();
         toggle();
       }}
-      className="h-8 flex-row items-center gap-1 active:opacity-50">
+      className={cn('h-8 flex-row items-center gap-1', !disabled && 'active:opacity-50')}>
       <Ionicons name="arrow-up" size={16} color={active ? brand.ink : colors.grey} />
       <Text
         className={cn('text-[13px]', active ? 'font-semibold' : 'text-muted-foreground')}
@@ -106,13 +110,13 @@ export const PostCard = memo(function PostCard({
   if (pendingRemoval) return null;
 
   return (
-    <Pressable onPress={open} className="active:bg-foreground/5 px-4 pb-1 pt-3">
+    <Pressable onPress={open} className="px-4 pt-3 pb-1 active:bg-foreground/5">
       <View className="flex-row gap-3">
         <View className="flex-1">
           <Text className="text-[13px] leading-4 text-muted-foreground" numberOfLines={1}>
             {meta}
           </Text>
-          <Text className="mt-1 text-[17px] font-semibold leading-[22px]" numberOfLines={3}>
+          <Text className="mt-1 text-[17px] leading-[22px] font-semibold" numberOfLines={3}>
             {post.title}
           </Text>
           {post.body ? (
@@ -133,12 +137,12 @@ export const PostCard = memo(function PostCard({
           <View className="mt-1 self-start">
             <Image
               source={{ uri: post.thumbnail }}
-              className="bg-foreground/5 h-16 w-16 rounded-lg"
+              className="h-16 w-16 rounded-lg bg-foreground/5"
               contentFit="cover"
               recyclingKey={post.thumbnail}
             />
             {imagesCount > 1 ? (
-              <View className="absolute bottom-1 right-1 rounded-md bg-black/60 px-1.5 py-0.5">
+              <View className="absolute right-1 bottom-1 rounded-md bg-black/60 px-1.5 py-0.5">
                 <Text className="text-[11px] font-semibold text-white" style={tabular}>
                   +{imagesCount - 1}
                 </Text>
@@ -149,7 +153,12 @@ export const PostCard = memo(function PostCard({
       </View>
 
       <View className="mt-1 flex-row items-center gap-4">
-        <VoteButton voted={post.hasVoted} count={post.upvotesCount} onPress={handleVote} />
+        <VoteButton
+          voted={post.hasVoted}
+          count={post.upvotesCount}
+          onPress={handleVote}
+          disabled={post.canParticipate === false}
+        />
         <View className="h-8 flex-row items-center gap-1">
           <Ionicons name="chatbubble-outline" size={14} color={colors.grey} />
           <Text className="text-[13px] text-muted-foreground" style={tabular}>

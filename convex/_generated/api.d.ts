@@ -25,6 +25,7 @@ import type * as lib_attachmentRules from "../lib/attachmentRules.js";
 import type * as lib_attendance from "../lib/attendance.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_cagr from "../lib/cagr.js";
+import type * as lib_campus from "../lib/campus.js";
 import type * as lib_community from "../lib/community.js";
 import type * as lib_linkSafety from "../lib/linkSafety.js";
 import type * as lib_links from "../lib/links.js";
@@ -70,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   "lib/attendance": typeof lib_attendance;
   "lib/auth": typeof lib_auth;
   "lib/cagr": typeof lib_cagr;
+  "lib/campus": typeof lib_campus;
   "lib/community": typeof lib_community;
   "lib/linkSafety": typeof lib_linkSafety;
   "lib/links": typeof lib_links;

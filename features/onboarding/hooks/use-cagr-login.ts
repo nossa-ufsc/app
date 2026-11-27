@@ -2,7 +2,7 @@ import * as AuthSession from 'expo-auth-session';
 import { useEffect, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
-import { Subject, User } from '@/types';
+import { Campus, Subject, User } from '@/types';
 import { useEnvironmentStore } from '../../../utils/use-environment-store';
 import { generateSemesterCalendarFromPlan } from '../../../features/calendar/utils/generate-semester-calendar';
 import { getSemesterPlan } from '../../../features/calendar/hooks/use-semester-plan';
@@ -195,6 +195,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
         name: string;
         displayName: string;
         enrollmentNumber: string;
+        /** Campus de vínculo, decidido no servidor pelo CAGR. */
+        campus: string;
       };
       semester: number | null;
       subjects: Subject[];
@@ -220,6 +222,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       cagrLinked: payload.cagrLinked,
     };
 
+    // Antes da grade: o calendário acadêmico das aulas sai do campus de vínculo.
+    useEnvironmentStore.getState().setHomeCampus(payload.user.campus as Campus);
     setUser(user);
     // Na recarga da grade quem decide se aplica é o `reloadSubjects` (ver `minSemester`).
     // Sem CAGR a grade é a que a pessoa montou à mão: não mexe.
@@ -237,10 +241,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       if (isConvexConfigured) {
         // Sem fallback para o mock aqui: sem sessão Convex a Comunidade e o perfil ficam
         // vazios/carregando. Se o login de dev falhar, a tela mostra o erro.
-        const campus = useEnvironmentStore.getState().campus ?? undefined;
         const result = await convexHttp.action(api.authActions.loginDemoReviewer, {
           reviewCode: 'dev',
-          campus,
         });
         await applyAuthenticatedPayload(result);
         const calendarItems = generateSemesterCalendarFromPlan(result.subjects, getSemesterPlan());
@@ -270,10 +272,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       if (!isConvexConfigured) {
         throw new Error('Convex não configurado.');
       }
-      const campus = useEnvironmentStore.getState().campus ?? undefined;
       const result = await convexHttp.action(api.authActions.loginDemoReviewer, {
         reviewCode: reviewCode.trim(),
-        campus,
       });
       await applyAuthenticatedPayload(result);
       const calendarItems = generateSemesterCalendarFromPlan(result.subjects, getSemesterPlan());
@@ -418,15 +418,13 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       confirmLabel: t('cagrLogin.loginAgain'),
     });
 
-  const exchangeCode = (code: string, codeVerifier?: string) => {
-    const campus = useEnvironmentStore.getState().campus ?? undefined;
-    return convexHttp.action(api.authActions.exchangeCagrCode, {
+  // O campus de vínculo vem do CAGR, no servidor: o app não manda o campus.
+  const exchangeCode = (code: string, codeVerifier?: string) =>
+    convexHttp.action(api.authActions.exchangeCagrCode, {
       code,
       redirectUri: REDIRECT_URI,
       codeVerifier,
-      campus,
     });
-  };
 
   const waitForDeepLink = (deepLink: Promise<{ code: string; codeVerifier?: string }>) =>
     Promise.race([
@@ -507,9 +505,11 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       if (token && isConvexConfigured) {
         try {
           // O servidor lê a grade no CAGR e atualiza as matrículas (salas de matéria).
-          fetched = await convex.action(api.authActions.syncEnrollmentsFromCagr, {
+          const synced = await convex.action(api.authActions.syncEnrollmentsFromCagr, {
             cagrAccessToken: token,
           });
+          useEnvironmentStore.getState().setHomeCampus(synced.campus as Campus);
+          fetched = synced;
         } catch {
           // Token expirado — reautentica no CAS via Convex Action.
         }
