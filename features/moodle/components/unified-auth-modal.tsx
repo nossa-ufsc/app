@@ -57,6 +57,8 @@ interface UnifiedAuthModalProps {
   authorizationUrl: string | null;
   /** Redirect URI esperado do CAGR (ex.: `nossa-ufsc://...`). */
   redirectUri: string;
+  /** Disparado assim que o CAS devolve `?code=...`, antes da etapa silenciosa do Moodle. */
+  onAuthCode?: (code: string, state: string | null) => void;
   onComplete: (result: UnifiedAuthResult) => void;
   onCancel: () => void;
 }
@@ -72,6 +74,7 @@ export function UnifiedAuthModal({
   visible,
   authorizationUrl,
   redirectUri,
+  onAuthCode,
   onComplete,
   onCancel,
 }: UnifiedAuthModalProps) {
@@ -124,17 +127,15 @@ export function UnifiedAuthModal({
       const url = request.url;
 
       // Intercepta o retorno OAuth do CAGR (`redirectUri?code=...&state=...`).
-      if (
-        stage === 'cas' &&
-        !authCodeRef.current &&
-        url.startsWith(redirectUri)
-      ) {
+      if (stage === 'cas' && !authCodeRef.current && url.startsWith(redirectUri)) {
         try {
           const parsed = new URL(url);
           const code = parsed.searchParams.get('code');
           const state = parsed.searchParams.get('state');
           if (code) {
             authCodeRef.current = { code, state };
+            // Já dispara a troca do código no Convex enquanto a WebView busca o token do Moodle.
+            onAuthCode?.(code, state);
             Keyboard.dismiss();
             setStage('moodle');
             // Aproveita a sessão recém-criada do CAS para abrir o Moodle sem pedir senha.
@@ -156,7 +157,7 @@ export function UnifiedAuthModal({
 
       return true;
     },
-    [stage, redirectUri, finish]
+    [stage, redirectUri, finish, onAuthCode]
   );
 
   const handleNavChange = useCallback(
@@ -287,10 +288,7 @@ export function UnifiedAuthModal({
                   color: colors.grey,
                   textAlign: 'center',
                 }}>
-                {t(
-                  'moodle.connectingSubtitle',
-                  'Sincronizando CAGR e Moodle automaticamente.'
-                )}
+                {t('moodle.connectingSubtitle', 'Sincronizando CAGR e Moodle automaticamente.')}
               </Text>
             </View>
           ) : null}

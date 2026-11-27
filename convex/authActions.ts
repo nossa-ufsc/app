@@ -198,10 +198,18 @@ function pickAttribute(attributes: Record<string, unknown>, names: string[]): st
  * Perfil OAuth do CAS (`/oauth2.0/profile`). Vale para qualquer idUFSC, inclusive quem
  * não está no CAGR. Os atributos podem vir como objeto ou como lista de `{ chave: valor }`.
  */
-async function fetchCasProfile(cagrAccessToken: string) {
-  const res = await fetch(`${UFSC_CAS}/oauth2.0/profile`, {
-    headers: { Authorization: `Bearer ${cagrAccessToken}` },
-  });
+async function fetchCasProfile(cagrAccessToken: string, timeoutMs?: number) {
+  const controller = timeoutMs ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  let res: Response;
+  try {
+    res = await fetch(`${UFSC_CAS}/oauth2.0/profile`, {
+      headers: { Authorization: `Bearer ${cagrAccessToken}` },
+      signal: controller?.signal,
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   if (res.status === 401 || res.status === 403) {
     throw new ConvexError({ code: 'CAGR_TOKEN_EXPIRED' });
   }
@@ -294,7 +302,8 @@ async function fetchCagrStudent(
     fetch(`${CAGR_API_URL}getInformacaoAluno`, { headers: authHeaders }),
     fetch(`${CAGR_API_URL}getGradeHorarioAluno`, { headers: authHeaders }),
     // Melhor esforço: sem o perfil o login do CAGR segue, só não grava a chave.
-    fetchCasProfile(cagrAccessToken)
+    // Timeout curto para o CAS lento não segurar o login inteiro quando o CAGR já respondeu.
+    fetchCasProfile(cagrAccessToken, 4_000)
       .then((profile) => idufscKeyFor(profile.id))
       .catch((error: unknown) => {
         console.warn('Perfil do CAS indisponível no login do CAGR:', String(error));

@@ -115,6 +115,7 @@ export interface UseCAGRLoginResult {
     visible: boolean;
     authorizationUrl: string | null;
     redirectUri: string;
+    onAuthCode: (code: string, state: string | null) => void;
     onComplete: (result: UnifiedAuthResult) => void;
     onCancel: () => void;
   };
@@ -142,6 +143,11 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   }>({ visible: false, authorizationUrl: null });
   /** Reautenticação esperando o modal unificado (`null` = cancelou). */
   const unifiedAuthWaiter = useRef<((result: UnifiedAuthResult | null) => void) | null>(null);
+  /** Troca do `code` no Convex já disparada em paralelo com a etapa silenciosa do Moodle. */
+  const prefetchedExchangeRef = useRef<{
+    code: string;
+    promise: ReturnType<typeof exchangeCode>;
+  } | null>(null);
 
   const saveAccessToken = async (token: string | null) => {
     try {
@@ -171,6 +177,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     if (!request) {
       throw new Error('Auth request not ready');
     }
+    prefetchedExchangeRef.current = null;
     const authorizationUrl = await request.makeAuthUrlAsync(discovery);
     await savePendingLogin(request);
     setUnifiedAuthState({ visible: true, authorizationUrl });
@@ -304,7 +311,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   const handleAuthentication = async (code: string, codeVerifier?: string) => {
     setIsLoading(true);
     try {
-      const result = await exchangeCode(code, codeVerifier);
+      const result = await consumeOrExchangeCode(code, codeVerifier);
 
       await applyAuthenticatedPayload(result);
       posthog.capture('login_completed', {
@@ -374,6 +381,15 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     await handleAuthentication(code, pending.codeVerifier);
   };
 
+  const handleUnifiedAuthCode = (code: string, state: string | null) => {
+    if (request?.state && state && state !== request.state) return;
+    if (prefetchedExchangeRef.current?.code === code) return;
+    const promise = exchangeCode(code, request?.codeVerifier);
+    // Evita unhandled rejection se a pessoa cancelar o modal antes da troca terminar.
+    promise.catch(() => {});
+    prefetchedExchangeRef.current = { code, promise };
+  };
+
   const handleUnifiedAuthComplete = async (result: UnifiedAuthResult) => {
     setUnifiedAuthState({ visible: false, authorizationUrl: null });
     SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
@@ -384,6 +400,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       return;
     }
     if (request?.state && result.state && result.state !== request.state) {
+      prefetchedExchangeRef.current = null;
       setIsLoading(false);
       Alert.alert(t('cagrLogin.loginFailedTitle'), t('cagrLogin.loginFailedMessage'));
       return;
@@ -392,6 +409,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   };
 
   const handleUnifiedAuthCancel = () => {
+    prefetchedExchangeRef.current = null;
     setUnifiedAuthState({ visible: false, authorizationUrl: null });
     SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
     const waiter = unifiedAuthWaiter.current;
@@ -444,6 +462,13 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       codeVerifier,
     });
 
+  const consumeOrExchangeCode = (code: string, codeVerifier?: string) => {
+    const prefetched = prefetchedExchangeRef.current;
+    prefetchedExchangeRef.current = null;
+    if (prefetched?.code === code) return prefetched.promise;
+    return exchangeCode(code, codeVerifier);
+  };
+
   /** Mesmo modal do onboarding: renova a sessão do CAGR e, de quebra, o token do Moodle. */
   const reauthenticateViaConvex = async (skipConfirm = false) => {
     const confirmed = skipConfirm || (await confirmReauthentication());
@@ -464,10 +489,11 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       throw Object.assign(new Error(t('cagrLogin.authCancelled')), { cancelledByUser: true });
     }
     if (request?.state && result.state && result.state !== request.state) {
+      prefetchedExchangeRef.current = null;
       throw new Error(t('cagrLogin.authFailed'));
     }
 
-    const exchanged = await exchangeCode(result.code, request?.codeVerifier);
+    const exchanged = await consumeOrExchangeCode(result.code, request?.codeVerifier);
     await applyAuthenticatedPayload(exchanged, { applySchedule: false });
     return {
       semester: exchanged.semester,
@@ -550,6 +576,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       visible: unifiedAuthState.visible,
       authorizationUrl: unifiedAuthState.authorizationUrl,
       redirectUri: REDIRECT_URI,
+      onAuthCode: handleUnifiedAuthCode,
       onComplete: handleUnifiedAuthComplete,
       onCancel: handleUnifiedAuthCancel,
     },

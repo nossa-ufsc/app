@@ -9,6 +9,7 @@ import {
   convexHttp,
   convexRefreshHttp,
   isConvexConfigured,
+  wakeConvexWebSocket,
 } from './convex';
 import { useEnvironmentStore } from './use-environment-store';
 import { withTimeout } from './with-timeout';
@@ -132,6 +133,11 @@ async function persistSession(session: ConvexAuthSession | null) {
 
 export async function setConvexSession(session: ConvexAuthSession | null) {
   resetAuthRetry();
+  if (session) {
+    // Acorda um WebSocket que ficou em backoff ou half-open durante o onboarding/login
+    // antes de o provider enviar o `Authenticate` e as telas assinarem queries.
+    wakeConvexWebSocket({ reason: 'AuthLogin', forceIfIdleMs: 35_000 });
+  }
   useConvexAuthStore.getState().setSession(session);
   await persistSession(session);
 }
@@ -313,9 +319,24 @@ export function useConvexCustomAuth() {
   }, []);
 
   // WebSocket reconectado = rede de volta: tenta sem esperar o próximo passo da espera.
+  // Também acorda o WebSocket ao voltar do segundo plano (o Convex escuta `window.online`,
+  // que não existe no React Native, e pode ficar preso em backoff de até 24s ou TCP morto).
   useEffect(() => {
+    let backgroundedAt: number | null = null;
     const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active') retryAuthOnTrigger();
+      if (state === 'background') {
+        backgroundedAt = Date.now();
+        return;
+      }
+      if (state === 'active') {
+        const awayMs = backgroundedAt ? Date.now() - backgroundedAt : 0;
+        backgroundedAt = null;
+        wakeConvexWebSocket({
+          reason: 'AppForeground',
+          forceIfIdleMs: awayMs >= 10_000 ? 15_000 : undefined,
+        });
+        retryAuthOnTrigger();
+      }
     });
     let wasConnected = convex.connectionState().isWebSocketConnected;
     const unsubscribe = convex.subscribeToConnectionState((state) => {

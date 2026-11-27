@@ -21,6 +21,7 @@ const convexUrl = configuredUrl || 'https://dev-placeholder.convex.cloud';
  */
 const WS_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000, 30_000];
 let consecutiveConnectTimeouts = 0;
+let lastSocketActivityAt = 0;
 
 // Só define a classe onde existe `WebSocket` (o render estático da web roda sem ele).
 const TimedWebSocket =
@@ -69,6 +70,10 @@ const TimedWebSocket =
             settled = true;
             clearTimeout(timer);
             consecutiveConnectTimeouts = 0;
+            lastSocketActivityAt = Date.now();
+          });
+          this.addEventListener('message', () => {
+            lastSocketActivityAt = Date.now();
           });
           this.addEventListener('close', () => {
             settled = true;
@@ -88,6 +93,56 @@ export const convex = new ConvexReactClient(convexUrl, {
   // termina com o JWT atual valendo.
   authRefreshTokenLeewaySeconds: 120,
 });
+
+interface InternalWebSocketManager {
+  socket?: { state?: string; paused?: string };
+  retries?: number;
+  tryReconnectImmediately?: () => void;
+  closeAndReconnect?: (reason: string) => void;
+}
+
+function getWebSocketManager(): InternalWebSocketManager | undefined {
+  const internal = convex as unknown as {
+    cachedSync?: { webSocketManager?: InternalWebSocketManager };
+  };
+  return internal.cachedSync?.webSocketManager;
+}
+
+/**
+ * Acorda o WebSocket do Convex no React Native (onde `window.addEventListener('online')`
+ * não existe). Cancela esperas longas de backoff (até 24s) e, opcionalmente, recicla um
+ * socket silencioso demais (TCP half-open depois de segundo plano ou onboarding longo).
+ */
+export function wakeConvexWebSocket({
+  reason,
+  forceIfIdleMs,
+}: {
+  reason: string;
+  forceIfIdleMs?: number;
+}) {
+  if (!isConvexConfigured) return;
+  consecutiveConnectTimeouts = 0;
+  const wsManager = getWebSocketManager();
+  if (!wsManager) return;
+
+  const state = wsManager.socket?.state;
+  if (state === 'disconnected') {
+    if (typeof wsManager.retries === 'number') wsManager.retries = 0;
+    wsManager.tryReconnectImmediately?.();
+    return;
+  }
+
+  if (
+    forceIfIdleMs !== undefined &&
+    state === 'ready' &&
+    wsManager.socket?.paused === 'no' &&
+    lastSocketActivityAt > 0 &&
+    Date.now() - lastSocketActivityAt >= forceIfIdleMs
+  ) {
+    if (typeof wsManager.retries === 'number') wsManager.retries = 0;
+    wsManager.closeAndReconnect?.(reason);
+  }
+}
 
 /**
  * Cliente HTTP sem WebSocket para ações de autenticação (`refreshSession`, login,
