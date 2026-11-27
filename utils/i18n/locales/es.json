@@ -33,6 +33,8 @@
     ],
     "back": "Volver",
     "close": "Cerrar",
+    "date": "Fecha",
+    "time": "Hora",
     "undo": "Deshacer",
     "errorTitle": "Algo salió mal",
     "errorSubtitle": "No pudimos cargar esto ahora. Revisa tu conexión e inténtalo de nuevo.",

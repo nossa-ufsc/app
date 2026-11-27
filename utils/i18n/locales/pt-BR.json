@@ -41,6 +41,8 @@
     ],
     "back": "Voltar",
     "close": "Fechar",
+    "date": "Data",
+    "time": "Horário",
     "undo": "Desfazer",
     "errorTitle": "Algo deu errado",
     "errorSubtitle": "Não conseguimos carregar agora. Confira sua conexão e tente de novo.",
