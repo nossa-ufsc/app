@@ -143,12 +143,15 @@ export const EventDetails = () => {
   const { data: event, isLoading } = useEvent(id);
   const { data: tickets } = useCheersTickets(event?.ticket_url);
   const [imageOpen, setImageOpen] = useState(false);
+  // Guarda a URL que falhou: se o evento trocar de imagem, a nova tenta de novo.
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<{ id: number; label: string } | null>(null);
   const { saveEvent, unsaveEvent, isEventSaved, getSavedEvent, setSavedEventColor } = useCalendar();
   const palette = useCalendarColors();
   const colorName = useColorName();
   const [colorOpen, setColorOpen] = useState(false);
-  const attendance = useEventAttendance(event?.id);
+  // `id` da rota, não `event?.id`: o resumo não precisa esperar o evento chegar.
+  const attendance = useEventAttendance(id);
   const actionSheet = useActionSheet();
   // Momento "Presença confirmada" em destaque antes da barra voltar ao normal.
   const [celebrating, setCelebrating] = useState(false);
@@ -339,6 +342,7 @@ export const EventDetails = () => {
   const attending = !!attendance.summary?.attending;
   const showBar = hasTickets || canAttend;
   const bottomBarHeight = showBar ? CTA_HEIGHT + 12 + Math.max(bottom, 12) : Math.max(bottom, 16);
+  const imageSource = eventImageSource(event.image_url === failedImageUrl ? null : event.image_url);
   const description = event.description?.trim();
   // Tags vêm em pt-BR cru da fonte; compara com o id da categoria e com o rótulo pt-BR
   // (não com o rótulo traduzido, senão em en/es o badge "Talk" vem junto do chip "palestra").
@@ -374,7 +378,8 @@ export const EventDetails = () => {
           accessibilityLabel={event.name}
           className="active:opacity-90">
           <Image
-            source={eventImageSource(event.image_url)}
+            source={imageSource}
+            onError={() => setFailedImageUrl(event.image_url)}
             className="w-full bg-muted"
             style={{ aspectRatio: 16 / 10 }}
             contentFit="cover"
@@ -387,7 +392,7 @@ export const EventDetails = () => {
           </View>
         </Pressable>
         <ImageViewer
-          source={eventImageSource(event.image_url)}
+          source={imageSource}
           visible={imageOpen}
           onClose={() => setImageOpen(false)}
           accessibilityLabel={event.name}

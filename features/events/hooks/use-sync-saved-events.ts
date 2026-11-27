@@ -4,6 +4,7 @@ import { api } from '@/convex/_generated/api';
 import type { Event } from '@/types';
 import { isConvexConfigured } from '@/utils/convex';
 import { useCalendar, useSavedEventsList } from '@/features/calendar/hooks/use-calendar';
+import { rememberEvents } from '../utils/event-cache';
 
 /**
  * Mantém os snapshots dos eventos salvos na agenda atualizados consultando apenas
@@ -28,6 +29,7 @@ export const useSyncSavedEvents = () => {
 
   useEffect(() => {
     if (!fresh?.length) return;
+    rememberEvents(fresh);
     refreshSavedEvents(fresh);
     // `refreshSavedEvents` é recriado a cada render; só os dados frescos importam.
     // eslint-disable-next-line react-hooks/exhaustive-deps

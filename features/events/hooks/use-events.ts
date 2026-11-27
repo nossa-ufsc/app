@@ -6,6 +6,7 @@ import { isConvexConfigured } from '@/utils/convex';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import type { Event, EventCategory } from '@/types';
 import type { EventCategoryFilter } from '../utils/event-list';
+import { rememberEvents } from '../utils/event-cache';
 
 export const EVENTS_PAGE_SIZE = 15;
 /** Teto de `limit` em `events.listPreview`. */
@@ -68,6 +69,9 @@ export const useEventsPreview = (limit = 8, category: EventCategoryFilter = 'all
       : 'skip'
   );
 
+  // O detalhe abre com estes enquanto o `getById` não chega.
+  useEffect(() => rememberEvents(result as Event[] | undefined), [result]);
+
   const categories = useConvexQuery(
     api.events.listAvailableCategories,
     shouldQuery ? { campus: campus!, minEndDateIso: cutoff } : 'skip'
@@ -111,6 +115,8 @@ export const usePaginatedEvents = (category: EventCategoryFilter) => {
     api.events.listAvailableCategories,
     shouldQuery ? { campus: campus!, minEndDateIso: cutoff } : 'skip'
   );
+
+  useEffect(() => rememberEvents(paginated.results as Event[] | undefined), [paginated.results]);
 
   // O servidor corta na meia-noite; o que já acabou hoje sai aqui.
   const results = useMemo(
