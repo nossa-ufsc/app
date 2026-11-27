@@ -1,194 +1,26 @@
-import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
-import { MMKV } from 'react-native-mmkv';
-import {
-  CalendarClassItem,
-  CalendarColor,
-  CalendarItem,
-  Event,
-  SavedEvent,
-  Subject,
-} from '@/types';
+import { CalendarColor, CalendarItem, Event, SavedEvent } from '@/types';
 import { useCalendarNotifications } from './use-calendar-notifications';
 import { generateRandomId } from '@/utils/generate-random-id';
-import { expandSavedEvent } from '../utils/expand-saved-event';
 import {
   getDefaultReminderDate,
   snapshotChanged,
   timesChanged,
   toSnapshot,
 } from '../utils/saved-event';
+import { getSavedEvents, useCalendarStore } from './calendar-store';
+import { withScheduleLock } from '@/utils/local-reminders';
 
-const persistedCalendarStorage = new MMKV({
-  id: 'calendar-storage',
-});
+export {
+  getCalendarItems,
+  getClassItems,
+  getSavedEvents,
+  removeCalendarItemsWithoutNotification,
+  useCalendarItemsList,
+  useSavedEventsList,
+} from './calendar-store';
 
-interface CalendarState {
-  items: CalendarItem[];
-  classItems: CalendarClassItem[];
-  savedEvents: SavedEvent[];
-  addItemWithoutNotification: (item: CalendarItem) => void;
-  addClassItem: (item: CalendarClassItem) => void;
-  setClassItems: (items: CalendarClassItem[]) => void;
-  getItemsByDate: (date: Date) => CalendarItem[];
-  getClassItemsByDate: (date: Date) => CalendarClassItem[];
-  getItemsByDateAndSubject: (date: Date, subject: Subject) => CalendarItem[] | undefined;
-  getItemsBySubject: (subject: Subject) => CalendarItem[];
-  removeItemWithoutNotification: (id: string) => void;
-  removeItemsWithoutNotification: (ids: string[]) => void;
-  updateItemWithoutNotification: (id: string, item: Partial<CalendarItem>) => void;
-  clearCalendarWithoutNotification: () => void;
-  saveEventWithoutNotification: (saved: SavedEvent) => void;
-  removeSavedEventWithoutNotification: (eventId: string) => void;
-  updateSavedEventWithoutNotification: (eventId: string, saved: Partial<SavedEvent>) => void;
-  getSavedEvent: (eventId: string) => SavedEvent | undefined;
-  getSavedEventsByDate: (day: Date) => SavedEvent[];
-}
-
-const systemStorageZustandAdapter = {
-  getItem: (name: string) => {
-    const value = persistedCalendarStorage.getString(name);
-    return value ?? null;
-  },
-  setItem: (name: string, value: string) => {
-    persistedCalendarStorage.set(name, value);
-  },
-  removeItem: (name: string) => {
-    persistedCalendarStorage.delete(name);
-  },
-};
-
-const isSameDay = (date1: Date, date2: Date) => {
-  return (
-    date1.getFullYear() === date2.getFullYear() &&
-    date1.getMonth() === date2.getMonth() &&
-    date1.getDate() === date2.getDate()
-  );
-};
-
-const useCalendarStore = create<CalendarState>()(
-  persist(
-    (set, get) => ({
-      items: [],
-      classItems: [],
-      savedEvents: [],
-
-      addItemWithoutNotification: (newItem) => {
-        set((state) => ({
-          items: [...state.items, newItem],
-        }));
-      },
-
-      addClassItem: (newItem) => {
-        set((state) => ({
-          classItems: [...state.classItems, newItem],
-        }));
-      },
-
-      setClassItems: (newItems) => {
-        set(() => ({
-          classItems: newItems,
-        }));
-      },
-
-      getItemsByDate: (date) => {
-        return get().items.filter((item) => isSameDay(new Date(item.date), date));
-      },
-
-      getClassItemsByDate: (date) => {
-        return get().classItems.filter((item) => isSameDay(new Date(item.date), date));
-      },
-
-      getItemsByDateAndSubject: (date: Date, subject: Subject) => {
-        return get().items.filter(
-          (item) => isSameDay(new Date(item.date), date) && item.subject.id === subject.id
-        );
-      },
-
-      getItemsBySubject: (subject: Subject) => {
-        return get().items.filter((item) => item.subject.id === subject.id);
-      },
-
-      removeItemWithoutNotification: (id) => {
-        set((state) => ({
-          items: state.items.filter((item) => item.id !== id),
-        }));
-      },
-
-      removeItemsWithoutNotification: (ids) => {
-        set((state) => ({
-          items: state.items.filter((item) => !ids.includes(item.id)),
-        }));
-      },
-
-      updateItemWithoutNotification: (id, updatedItem) => {
-        set((state) => ({
-          items: state.items.map((item) => (item.id === id ? { ...item, ...updatedItem } : item)),
-        }));
-      },
-
-      clearCalendarWithoutNotification: () => {
-        set({ items: [], classItems: [] });
-      },
-
-      saveEventWithoutNotification: (saved) => {
-        set((state) => ({
-          savedEvents: [...state.savedEvents.filter((e) => e.eventId !== saved.eventId), saved],
-        }));
-      },
-
-      removeSavedEventWithoutNotification: (eventId) => {
-        set((state) => ({
-          savedEvents: state.savedEvents.filter((saved) => saved.eventId !== eventId),
-        }));
-      },
-
-      updateSavedEventWithoutNotification: (eventId, updated) => {
-        set((state) => ({
-          savedEvents: state.savedEvents.map((saved) =>
-            saved.eventId === eventId ? { ...saved, ...updated } : saved
-          ),
-        }));
-      },
-
-      getSavedEvent: (eventId) => get().savedEvents.find((saved) => saved.eventId === eventId),
-
-      // Consulta por faixa (não por igualdade de dia): eventos podem durar vários dias
-      // ou atravessar a meia-noite.
-      getSavedEventsByDate: (day) => {
-        const now = Date.now();
-        return get().savedEvents.filter((saved) => expandSavedEvent(saved, day, now) !== null);
-      },
-    }),
-    {
-      name: 'calendar-storage-v2',
-      version: 1,
-      // v0 não tinha `savedEvents`; o resto do estado é preservado como está.
-      migrate: (persisted, version) => {
-        const state = persisted as Partial<CalendarState>;
-        if (version < 1) {
-          return { ...state, savedEvents: state?.savedEvents ?? [] } as CalendarState;
-        }
-        return state as CalendarState;
-      },
-      storage: createJSONStorage(() => systemStorageZustandAdapter),
-    }
-  )
-);
-
-export const getCalendarItems = (): CalendarItem[] => useCalendarStore.getState().items;
-
-export const removeCalendarItemsWithoutNotification = (ids: string[]) =>
-  useCalendarStore.getState().removeItemsWithoutNotification(ids);
-
-export const getSavedEvents = (): SavedEvent[] => useCalendarStore.getState().savedEvents;
-
-/** Assinaturas enxutas pros marcadores do seletor de mês (sem montar o `useCalendar`). */
-export const useSavedEventsList = () => useCalendarStore((state) => state.savedEvents);
 /** Eventos com salvamento em andamento (trava de duplo toque). */
 const savingEvents = new Set<string>();
-
-export const useCalendarItemsList = () => useCalendarStore((state) => state.items);
 
 export const useCalendar = () => {
   const {
@@ -210,6 +42,7 @@ export const useCalendar = () => {
     removeItemWithoutNotification,
     updateItemWithoutNotification,
     clearCalendarWithoutNotification,
+    clearSavedEventsWithoutNotification,
   } = useCalendarStore();
 
   const { scheduleNotification, scheduleEventNotification, cancelItemNotification } =
@@ -231,7 +64,12 @@ export const useCalendar = () => {
   };
 
   /** Devolve `{ reminderFailed }` para a tela avisar quando o lembrete não foi agendado. */
-  const addItem = async (newItem: Omit<CalendarItem, 'id'>) => {
+  // Agendar e gravar o id ficam no mesmo lock do reagendamento geral: senão uma edição
+  // no meio dele deixaria lembrete duplicado ou órfão.
+  const addItem = (newItem: Omit<CalendarItem, 'id'>) =>
+    withScheduleLock(() => addItemNow(newItem));
+
+  const addItemNow = async (newItem: Omit<CalendarItem, 'id'>) => {
     const id = generateRandomId();
     const { notificationId, failed } = newItem.notificationEnabled
       ? await trySchedule(() => scheduleNotification({ ...newItem, id } as CalendarItem))
@@ -248,27 +86,32 @@ export const useCalendar = () => {
     return { reminderFailed: failed };
   };
 
-  const removeItem = async (id: string) => {
-    const item = items.find((item) => item.id === id);
+  const removeItem = (id: string) =>
+    withScheduleLock(async () => {
+      const item = useCalendarStore.getState().items.find((current) => current.id === id);
 
-    if (item?.notificationId) {
-      await cancelItemNotification(item.notificationId);
-    }
+      if (item?.notificationId) {
+        await cancelItemNotification(item.notificationId);
+      }
 
-    removeItemWithoutNotification(id);
-  };
+      removeItemWithoutNotification(id);
+    });
 
   /** Devolve um item apagado (o "Desfazer"), com o mesmo id e o lembrete reagendado. */
-  const restoreItem = async (item: CalendarItem) => {
-    addItemWithoutNotification({ ...item, date: new Date(item.date), notificationId: undefined });
-    if (item.notificationEnabled && item.notificationDate) {
-      const notificationId = await scheduleNotification(item);
-      if (notificationId) updateItemWithoutNotification(item.id, { notificationId });
-    }
-  };
+  const restoreItem = (item: CalendarItem) =>
+    withScheduleLock(async () => {
+      addItemWithoutNotification({ ...item, date: new Date(item.date), notificationId: undefined });
+      if (item.notificationEnabled && item.notificationDate) {
+        const notificationId = await scheduleNotification(item);
+        if (notificationId) updateItemWithoutNotification(item.id, { notificationId });
+      }
+    });
 
-  const updateItem = async (id: string, updatedItem: Partial<CalendarItem>) => {
-    const currentItem = items.find((item) => item.id === id);
+  const updateItem = (id: string, updatedItem: Partial<CalendarItem>) =>
+    withScheduleLock(() => updateItemNow(id, updatedItem));
+
+  const updateItemNow = async (id: string, updatedItem: Partial<CalendarItem>) => {
+    const currentItem = useCalendarStore.getState().items.find((item) => item.id === id);
 
     if (currentItem?.notificationId) {
       await cancelItemNotification(currentItem.notificationId).catch(() => {});
@@ -283,14 +126,16 @@ export const useCalendar = () => {
     return { reminderFailed: failed };
   };
 
+  /** Logout: apaga itens, aulas e eventos salvos (senão passam para a próxima conta). */
   const clearCalendar = async () => {
-    await Promise.all(
-      items
-        .filter((item) => item.notificationId)
-        .map((item) => cancelItemNotification(item.notificationId!))
-    );
+    const notificationIds = [
+      ...items.map((item) => item.notificationId),
+      ...getSavedEvents().map((saved) => saved.notificationId),
+    ].filter((id): id is string => !!id);
+    await Promise.allSettled(notificationIds.map((id) => cancelItemNotification(id)));
 
     clearCalendarWithoutNotification();
+    clearSavedEventsWithoutNotification();
   };
 
   /** Salva o evento no calendário do app e agenda o lembrete padrão. Idempotente. */
@@ -300,7 +145,7 @@ export const useCalendar = () => {
     if (getSavedEvent(event.id) || savingEvents.has(event.id)) return { reminderFailed: false };
     savingEvents.add(event.id);
     try {
-      return await saveEventNow(event);
+      return await withScheduleLock(() => saveEventNow(event));
     } finally {
       savingEvents.delete(event.id);
     }
@@ -323,15 +168,16 @@ export const useCalendar = () => {
     return { reminderFailed: failed };
   };
 
-  const unsaveEvent = async (eventId: string) => {
-    const saved = getSavedEvent(eventId);
+  const unsaveEvent = (eventId: string) =>
+    withScheduleLock(async () => {
+      const saved = getSavedEvent(eventId);
 
-    if (saved?.notificationId) {
-      await cancelItemNotification(saved.notificationId);
-    }
+      if (saved?.notificationId) {
+        await cancelItemNotification(saved.notificationId);
+      }
 
-    removeSavedEventWithoutNotification(eventId);
-  };
+      removeSavedEventWithoutNotification(eventId);
+    });
 
   const isEventSaved = (eventId: string) => savedEvents.some((saved) => saved.eventId === eventId);
 
@@ -342,7 +188,10 @@ export const useCalendar = () => {
    * Reconcilia os snapshots com a lista fresca do servidor. Eventos ausentes da lista
    * são mantidos (a query só traz futuros do campus atual) — nunca apaga sozinho.
    */
-  const refreshSavedEvents = async (events: Event[]) => {
+  const refreshSavedEvents = (events: Event[]) =>
+    withScheduleLock(() => refreshSavedEventsNow(events));
+
+  const refreshSavedEventsNow = async (events: Event[]) => {
     const freshById = new Map(events.map((event) => [event.id, event]));
 
     for (const saved of getSavedEvents()) {
@@ -357,10 +206,8 @@ export const useCalendar = () => {
         continue;
       }
 
-      // Mudou início/fim: reagenda o lembrete a partir das novas datas.
-      if (saved.notificationId) {
-        await cancelItemNotification(saved.notificationId);
-      }
+      // Mudou início/fim: reagenda o lembrete a partir das novas datas. Uma falha
+      // num evento não pode impedir os outros de atualizarem.
       const reminderDate = saved.notificationEnabled ? getDefaultReminderDate(snapshot) : null;
       const next: SavedEvent = {
         ...saved,
@@ -368,21 +215,15 @@ export const useCalendar = () => {
         notificationDate: reminderDate?.toISOString(),
         notificationId: undefined,
       };
-      next.notificationId = await scheduleEventNotification(next);
-      updateSavedEventWithoutNotification(saved.eventId, next);
-    }
-  };
-
-  /** Usado depois de `cancelAllNotifications()` no rebuild do semestre. */
-  const rescheduleSavedEventNotifications = async () => {
-    for (const saved of getSavedEvents()) {
-      if (!saved.notificationEnabled || !saved.notificationDate) continue;
       try {
-        const notificationId = await scheduleEventNotification(saved);
-        updateSavedEventWithoutNotification(saved.eventId, { notificationId });
+        if (saved.notificationId) {
+          await cancelItemNotification(saved.notificationId).catch(() => {});
+        }
+        next.notificationId = await scheduleEventNotification(next);
       } catch (error) {
-        console.error('Error rescheduling saved event notification:', error);
+        console.warn('Lembrete do evento salvo não reagendado:', error);
       }
+      updateSavedEventWithoutNotification(saved.eventId, next);
     }
   };
 
@@ -409,6 +250,5 @@ export const useCalendar = () => {
     getSavedEvent,
     getSavedEventsByDate,
     refreshSavedEvents,
-    rescheduleSavedEventNotifications,
   };
 };

@@ -6,9 +6,9 @@ import { Subject, User } from '@/types';
 import { useEnvironmentStore } from '../../../utils/use-environment-store';
 import { generateSemesterCalendarFromPlan } from '../../../features/calendar/utils/generate-semester-calendar';
 import { getSemesterPlan } from '../../../features/calendar/hooks/use-semester-plan';
-import { withScheduleLock } from '../../../utils/use-rebuild-schedule';
+import { rebuildSchedule as rebuildLocalSchedule } from '../../../utils/use-rebuild-schedule';
 import { useCalendar } from '../../../features/calendar/hooks/use-calendar';
-import { useNotifications } from '@/utils/use-notifications';
+import { cancelAllLocalReminders } from '@/utils/local-reminders';
 import { convex, convexHttp, isConvexConfigured } from '@/utils/convex';
 import { clearConvexSession, setConvexSession } from '@/utils/convex-auth';
 import { api } from '@/convex/_generated/api';
@@ -16,7 +16,7 @@ import { mockFetchSubjects, mockFetchUserInformation } from '../mocks/cagr-api';
 import { usePostHog } from 'posthog-react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useActionSheet } from '@/ui/action-sheet';
 
 // Temporarily disabled so the real CAGR OAuth flow runs in dev builds (instead of
@@ -45,14 +45,25 @@ const ACCESS_TOKEN_KEY = 'nossa_ufsc_access_token';
 const PENDING_LOGIN_KEY = 'nossa_ufsc_pending_oauth';
 const PENDING_LOGIN_MAX_AGE_MS = 10 * 60 * 1000;
 
-type PendingLogin = { state: string; codeVerifier?: string; createdAt: number };
+type PendingLogin = {
+  state: string;
+  codeVerifier?: string;
+  createdAt: number;
+  /** `community`: só recria a sessão da comunidade, sem tocar na grade. */
+  purpose?: 'login' | 'reload' | 'community';
+  minSemester?: number;
+};
 
-const savePendingLogin = async (request: AuthSession.AuthRequest | null) => {
+const savePendingLogin = async (
+  request: AuthSession.AuthRequest | null,
+  extra: Pick<PendingLogin, 'purpose' | 'minSemester'> = {}
+) => {
   if (!request?.state) return;
   const pending: PendingLogin = {
     state: request.state,
     codeVerifier: request.codeVerifier,
     createdAt: Date.now(),
+    ...extra,
   };
   await SecureStore.setItemAsync(PENDING_LOGIN_KEY, JSON.stringify(pending)).catch(() => {});
 };
@@ -71,6 +82,21 @@ const takePendingLogin = async (state: string | undefined): Promise<PendingLogin
   }
 };
 
+/**
+ * No Android o retorno do CAS chega por deep link e o `promptAsync` pode resolver como
+ * `dismiss`: o `handleForcedAuthentication` entrega o código aqui.
+ */
+let reauthWaiter: {
+  state: string;
+  resolve: (value: { code: string; codeVerifier?: string }) => void;
+} | null = null;
+
+/** Curto: fechar a aba do CAS sem logar também cai na espera e deixaria o spinner girando. */
+const DEEP_LINK_WAIT_MS = 4 * 1000;
+
+const semesterReached = (semester: number | null, minSemester?: number) =>
+  minSemester === undefined || (semester !== null && semester >= minSemester);
+
 const discovery = {
   authorizationEndpoint: `${UFSC_CAS}/oauth2.0/authorize`,
   tokenEndpoint: `${UFSC_CAS}/oauth2.0/accessToken`,
@@ -88,10 +114,14 @@ export interface UseCAGRLoginResult {
    * Recarrega a grade do CAGR. `skipConfirm`: quem chama já pediu confirmação (ex.: o
    * aviso de semestre novo), então vai direto ao login do CAS se o token expirou.
    */
+  /** `minSemester`: só aplica a grade se o CAGR já devolver esse semestre ou posterior. */
   reloadSubjects: (options?: {
     skipConfirm?: boolean;
-  }) => Promise<{ semester: number | null; subjects: Subject[] }>;
+    minSemester?: number;
+  }) => Promise<{ semester: number | null; subjects: Subject[]; applied: boolean }>;
   handleForcedAuthentication: (code: string, state: string | undefined) => Promise<void>;
+  /** Sessão da comunidade acabou: entra de novo no idUFSC só para recriá-la. */
+  reconnectCommunitySession: () => Promise<void>;
 }
 
 export const useCAGRLogin = (): UseCAGRLoginResult => {
@@ -103,8 +133,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     setIsAuthenticated,
     setSemester,
   } = useEnvironmentStore();
-  const { clearCalendar, addClassItem, clearCalendarWithoutNotification } = useCalendar();
-  const { cancelAllNotifications, generateClassesNotifications } = useNotifications();
+  const { clearCalendar, addClassItem } = useCalendar();
   const posthog = usePostHog();
   const router = useRouter();
   const { t } = useTranslation();
@@ -135,8 +164,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   );
 
   /** Abre o CAS guardando o pedido, para o retorno por deep link (Android) ser validado. */
-  const startCasLogin = async () => {
-    await savePendingLogin(request);
+  const startCasLogin = async (extra?: Pick<PendingLogin, 'purpose' | 'minSemester'>) => {
+    await savePendingLogin(request, extra);
     return promptAsync();
   };
 
@@ -153,21 +182,24 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response]);
 
-  const applyAuthenticatedPayload = async (payload: {
-    jwt: string;
-    refreshToken: string;
-    expiresAt: number;
-    cagrAccessToken: string | null;
-    user: {
-      id: string;
-      convexUserId: string;
-      name: string;
-      displayName: string;
-      enrollmentNumber: string;
-    };
-    semester: number | null;
-    subjects: Subject[];
-  }) => {
+  const applyAuthenticatedPayload = async (
+    payload: {
+      jwt: string;
+      refreshToken: string;
+      expiresAt: number;
+      cagrAccessToken: string | null;
+      user: {
+        id: string;
+        convexUserId: string;
+        name: string;
+        displayName: string;
+        enrollmentNumber: string;
+      };
+      semester: number | null;
+      subjects: Subject[];
+    },
+    { applySchedule = true }: { applySchedule?: boolean } = {}
+  ) => {
     await setConvexSession({
       jwt: payload.jwt,
       refreshToken: payload.refreshToken,
@@ -186,11 +218,14 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       enrollmentNumber: payload.user.enrollmentNumber,
     };
 
-    if (payload.semester !== null) {
-      setSemester(payload.semester);
-    }
     setUser(user);
-    setSubjects(payload.subjects);
+    // Na recarga da grade quem decide se aplica é o `reloadSubjects` (ver `minSemester`).
+    if (applySchedule) {
+      if (payload.semester !== null) {
+        setSemester(payload.semester);
+      }
+      setSubjects(payload.subjects);
+    }
   };
 
   const handleDevLogin = async () => {
@@ -283,13 +318,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   const handleAuthentication = async (code: string, codeVerifier?: string) => {
     setIsLoading(true);
     try {
-      const campus = useEnvironmentStore.getState().campus ?? undefined;
-      const result = await convexHttp.action(api.authActions.exchangeCagrCode, {
-        code,
-        redirectUri: REDIRECT_URI,
-        codeVerifier,
-        campus,
-      });
+      const result = await exchangeCode(code, codeVerifier);
 
       await applyAuthenticatedPayload(result);
 
@@ -318,6 +347,11 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     }
   };
 
+  const leaveDeepLinkRoute = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(app)/(tabs)/(home)');
+  };
+
   /** Retorno do CAS por deep link (Android): só vale para um login aberto pelo app. */
   const handleForcedAuthentication = async (code: string, state: string | undefined) => {
     const pending = await takePendingLogin(state);
@@ -325,15 +359,48 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       console.warn('Retorno OAuth ignorado: nenhum login pendente com esse state.');
       return;
     }
+
+    // Recarga da grade em andamento nesta sessão: entrega o código a quem pediu.
+    if (reauthWaiter && reauthWaiter.state === pending.state) {
+      reauthWaiter.resolve({ code, codeVerifier: pending.codeVerifier });
+      reauthWaiter = null;
+      leaveDeepLinkRoute();
+      return;
+    }
+
+    // Reautenticação pedida antes de o Android matar o app: termina ela aqui, sem
+    // refazer o onboarding (que levaria a "Editar disciplinas" sem regenerar a grade).
+    const isReauth = pending.purpose === 'reload' || pending.purpose === 'community';
+    if (isReauth && useEnvironmentStore.getState().isAuthenticated) {
+      setIsLoading(true);
+      try {
+        const exchanged = await exchangeCode(code, pending.codeVerifier);
+        await applyAuthenticatedPayload(exchanged, { applySchedule: false });
+        if (
+          pending.purpose === 'reload' &&
+          semesterReached(exchanged.semester, pending.minSemester)
+        ) {
+          await applySchedule(exchanged.semester, exchanged.subjects);
+        }
+      } catch (error) {
+        console.error('Error finishing schedule reload from deep link:', error);
+        Alert.alert(t('common.error'), t('settings.reloadErrorMessage'));
+      } finally {
+        setIsLoading(false);
+        leaveDeepLinkRoute();
+      }
+      return;
+    }
+
     await handleAuthentication(code, pending.codeVerifier);
   };
 
   const handleLogout = async () => {
     await saveAccessToken(null);
-    await cancelAllNotifications();
+    await cancelAllLocalReminders();
     await clearConvexSession();
     clearEnvironment();
-    clearCalendar();
+    await clearCalendar();
   };
 
   const confirmReauthentication = (): Promise<boolean> =>
@@ -343,67 +410,123 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       confirmLabel: t('cagrLogin.loginAgain'),
     });
 
-  const reauthenticateViaConvex = async (skipConfirm = false) => {
+  const exchangeCode = (code: string, codeVerifier?: string) => {
+    const campus = useEnvironmentStore.getState().campus ?? undefined;
+    return convexHttp.action(api.authActions.exchangeCagrCode, {
+      code,
+      redirectUri: REDIRECT_URI,
+      codeVerifier,
+      campus,
+    });
+  };
+
+  const waitForDeepLink = (deepLink: Promise<{ code: string; codeVerifier?: string }>) =>
+    Promise.race([
+      deepLink,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), DEEP_LINK_WAIT_MS)),
+    ]);
+
+  const reauthenticateViaConvex = async (
+    skipConfirm = false,
+    { purpose = 'reload', minSemester }: Pick<PendingLogin, 'purpose' | 'minSemester'> = {}
+  ) => {
     const confirmed = skipConfirm || (await confirmReauthentication());
     if (!confirmed) {
       throw Object.assign(new Error(t('cagrLogin.authCancelled')), { cancelledByUser: true });
     }
-    const result = await startCasLogin();
-    if (!result || result.type !== 'success') {
-      throw new Error(t('cagrLogin.authFailed'));
-    }
-    SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
-    const { code } = result.params;
-    const campus = useEnvironmentStore.getState().campus ?? undefined;
-    const exchanged = await convexHttp.action(api.authActions.exchangeCagrCode, {
-      code,
-      redirectUri: REDIRECT_URI,
-      codeVerifier: request?.codeVerifier,
-      campus,
+
+    const state = request?.state;
+    let delivered = false;
+    const deepLink = new Promise<{ code: string; codeVerifier?: string }>((resolve) => {
+      reauthWaiter = state
+        ? {
+            state,
+            resolve: (value) => {
+              delivered = true;
+              resolve(value);
+            },
+          }
+        : null;
     });
-    await applyAuthenticatedPayload(exchanged);
-    return { semester: exchanged.semester, subjects: exchanged.subjects };
+
+    try {
+      const result = await startCasLogin({ purpose, minSemester });
+      let auth: { code: string; codeVerifier?: string } | null = null;
+      if (result?.type === 'success') {
+        SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+        auth = { code: result.params.code, codeVerifier: request?.codeVerifier };
+      } else if (
+        Platform.OS === 'android' &&
+        (result?.type === 'dismiss' || result?.type === 'cancel') &&
+        (reauthWaiter || delivered)
+      ) {
+        auth = await waitForDeepLink(deepLink);
+      }
+      if (!auth) {
+        throw new Error(t('cagrLogin.authFailed'));
+      }
+
+      const exchanged = await exchangeCode(auth.code, auth.codeVerifier);
+      await applyAuthenticatedPayload(exchanged, { applySchedule: false });
+      return { semester: exchanged.semester, subjects: exchanged.subjects };
+    } finally {
+      reauthWaiter = null;
+      // Um deep link tardio fica sem pedido pendente e é ignorado (só o app morto mantém).
+      SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+    }
   };
 
-  const rebuildSchedule = async (semester: number | null, userSubjects: Subject[]) => {
+  const applySchedule = async (semester: number | null, userSubjects: Subject[]) => {
     if (semester !== null) setSemester(semester);
     setSubjects(userSubjects);
-
-    await withScheduleLock(async () => {
-      clearCalendarWithoutNotification();
-      await cancelAllNotifications();
-
-      const calendarItems = generateSemesterCalendarFromPlan(userSubjects, getSemesterPlan());
-      calendarItems.forEach((item) => addClassItem(item));
-      await generateClassesNotifications(calendarItems);
-    });
+    await rebuildLocalSchedule(userSubjects);
   };
 
-  const reloadSubjects = async ({ skipConfirm = false }: { skipConfirm?: boolean } = {}) => {
+  const reloadSubjects = async ({
+    skipConfirm = false,
+    minSemester,
+  }: { skipConfirm?: boolean; minSemester?: number } = {}) => {
     setIsLoading(true);
     try {
       const token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
 
+      let fetched: { semester: number | null; subjects: Subject[] } | null = null;
       if (token && isConvexConfigured) {
         try {
           // O servidor lê a grade no CAGR e atualiza as matrículas (salas de matéria).
-          const { semester, subjects } = await convex.action(
-            api.authActions.syncEnrollmentsFromCagr,
-            { cagrAccessToken: token }
-          );
-          await rebuildSchedule(semester, subjects);
-          return { semester, subjects };
+          fetched = await convex.action(api.authActions.syncEnrollmentsFromCagr, {
+            cagrAccessToken: token,
+          });
         } catch {
           // Token expirado — reautentica no CAS via Convex Action.
         }
       }
 
-      const { semester, subjects } = await reauthenticateViaConvex(skipConfirm);
-      await rebuildSchedule(semester, subjects);
-      return { semester, subjects };
+      if (!fetched) {
+        fetched = await reauthenticateViaConvex(skipConfirm, { purpose: 'reload', minSemester });
+      }
+
+      // Fora do try acima: um erro aqui não deve abrir o login do CAS à toa.
+      const applied = semesterReached(fetched.semester, minSemester);
+      if (applied) {
+        await applySchedule(fetched.semester, fetched.subjects);
+      }
+      return { ...fetched, applied };
     } catch (error) {
       console.error('Error reloading subjects:', error);
       throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const reconnectCommunitySession = async () => {
+    setIsLoading(true);
+    try {
+      await reauthenticateViaConvex(true, { purpose: 'community' });
+    } catch (error) {
+      console.error('Error reconnecting community session:', error);
+      Alert.alert(t('cagrLogin.loginFailedTitle'), t('cagrLogin.loginFailedMessage'));
     } finally {
       setIsLoading(false);
     }
@@ -417,5 +540,6 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     handleLogout,
     reloadSubjects,
     handleForcedAuthentication,
+    reconnectCommunitySession,
   };
 };

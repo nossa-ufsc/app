@@ -8,6 +8,7 @@ import { usePushRegistration } from '@/features/notifications/use-push-registrat
 import { useNotificationNavigation } from '@/features/notifications/use-notification-navigation';
 import { OfflineNotice } from '@/ui/offline-notice';
 import { useStackAnimation } from '@/utils/reduce-motion';
+import { useLocalRemindersTopUp } from '@/utils/local-reminders';
 
 export default function AppLayout() {
   const { isAuthenticated } = useEnvironmentStore();
@@ -16,6 +17,7 @@ export default function AppLayout() {
   useWidgetSync();
   usePushRegistration();
   useNotificationNavigation(isAuthenticated);
+  useLocalRemindersTopUp();
   const pushAnimation = useStackAnimation('ios_from_right'); // for android
   const modalAnimation = useStackAnimation('fade_from_bottom'); // for android
 

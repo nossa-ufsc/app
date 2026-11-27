@@ -261,7 +261,7 @@
     "reloadSchedule": "Recargar horario",
     "reloadingSchedule": "Recargando horario...",
     "reloadScheduleTitle": "Recargar Horario",
-    "reloadScheduleMessage": "Al recargar el horario, perderás tus personalizaciones (aulas, horarios y asignaturas ocultas), todos los elementos del calendario y las faltas registradas. ¿Deseas continuar?",
+    "reloadScheduleMessage": "Al recargar el horario, perderás tus personalizaciones (aulas, horarios y asignaturas ocultas) y las faltas registradas. Las tareas y pruebas de las asignaturas que sigan en tu horario se mantienen. ¿Deseas continuar?",
     "reload": "Recargar",
     "reloadSuccessMessage": "¡Horario recargado con éxito!",
     "reloadErrorMessage": "No se pudo recargar el horario. Verifica tu conexión e inténtalo de nuevo.",

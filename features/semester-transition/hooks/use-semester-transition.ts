@@ -14,8 +14,7 @@ import {
   pickUpcomingTarget,
 } from '../utils/semester-transition';
 import { useSemesterTransitionStore } from './use-semester-transition-store';
-
-const REMINDER_ID_PREFIX = 'semester-transition-';
+import { SEMESTER_REMINDER_PREFIX } from '@/utils/local-reminders';
 
 /**
  * Descobre se a grade de um semestre novo já pode ser importada (para o aviso na
@@ -65,11 +64,11 @@ export const useSemesterTransition = () => {
 
   const isSnoozed = target ? (snoozedUntil[target.semester] ?? 0) > Date.now() : false;
 
-  // Lembrete local no dia do resultado. `cancelAllNotifications` (rebuild da grade)
-  // apaga tudo, então reagenda sempre que o app volta ao primeiro plano.
+  // Lembrete local no dia do resultado. Desligar notificações ou sair da conta apagam
+  // tudo, então confere de novo sempre que o app volta ao primeiro plano.
   useEffect(() => {
     if (!upcoming || !notificationsEnabled) return;
-    const identifier = `${REMINDER_ID_PREFIX}${upcoming.semester}`;
+    const identifier = `${SEMESTER_REMINDER_PREFIX}${upcoming.semester}`;
 
     const ensureReminder = async () => {
       try {

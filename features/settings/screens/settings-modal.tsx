@@ -20,11 +20,11 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { SupportedLanguage } from '@/utils/i18n';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { useNotifications } from '@/utils/use-notifications';
 import { Campus } from '@/types';
 import { CAMPUS_LABELS } from '../utils/const';
 import { useSemesterPlan } from '@/features/calendar/hooks/use-semester-plan';
-import { useRebuildSchedule, withScheduleLock } from '@/utils/use-rebuild-schedule';
+import { useRebuildSchedule } from '@/utils/use-rebuild-schedule';
+import { cancelAllLocalReminders, rescheduleAllLocalReminders } from '@/utils/local-reminders';
 import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
 import { useAction, useMutation as useConvexMutation } from 'convex/react';
@@ -62,7 +62,6 @@ export const SettingsModal = () => {
     setLanguage,
     isGuest,
   } = useEnvironmentStore();
-  const { cancelAllNotifications, generateClassesNotifications } = useNotifications();
   const permission = useNotificationPermission();
   const { rebuild } = useRebuildSchedule();
   const semesterPlan = useSemesterPlan();
@@ -141,12 +140,8 @@ export const SettingsModal = () => {
         selected: notificationDelay === minutes,
         onPress: async () => {
           setNotificationDelay(minutes);
-          // Só reagenda os lembretes locais — não precisa consultar o CAGR (e
-          // abrir o login do CAS se o token tiver expirado).
-          await withScheduleLock(async () => {
-            await cancelAllNotifications();
-            await generateClassesNotifications();
-          });
+          // Só os lembretes locais: não precisa consultar o CAGR nem abrir o login do CAS.
+          await rescheduleAllLocalReminders();
         },
       })),
     });
@@ -170,14 +165,12 @@ export const SettingsModal = () => {
   };
 
   const handleNotificationsToggle = async (value: boolean) => {
-    if (!value) {
-      await cancelAllNotifications();
-    }
     setNotificationsEnabled(value);
+    // Os agendadores leem o store: o set precisa vir antes.
     if (value) {
-      setTimeout(async () => {
-        await generateClassesNotifications();
-      }, 1000);
+      await rescheduleAllLocalReminders();
+    } else {
+      await cancelAllLocalReminders();
     }
   };
 

@@ -269,7 +269,7 @@
     "reloadSchedule": "Recarregar grade",
     "reloadingSchedule": "Recarregando grade...",
     "reloadScheduleTitle": "Recarregar Grade",
-    "reloadScheduleMessage": "Ao recarregar a grade, você perderá suas personalizações (salas, horários e disciplinas ocultas), todos os itens do calendário e as faltas registradas. Deseja continuar?",
+    "reloadScheduleMessage": "Ao recarregar a grade, você perde suas personalizações (salas, horários e disciplinas ocultas) e as faltas registradas. Tarefas e provas das disciplinas que continuarem na grade ficam salvas. Deseja continuar?",
     "reload": "Recarregar",
     "reloadSuccessMessage": "Grade recarregada com sucesso!",
     "reloadErrorMessage": "Não foi possível recarregar a grade. Verifique sua conexão e tente novamente.",

@@ -66,8 +66,12 @@ export const SemesterTransitionSheet = () => {
   const handleUpdate = async () => {
     setPhase('syncing');
     try {
-      const result = await reloadSubjects({ skipConfirm: true });
-      if (result.semester !== null && result.semester >= semesterKeyToNumber(shown.semester)) {
+      // No "ainda não" a grade e as personalizações atuais ficam como estão.
+      const result = await reloadSubjects({
+        skipConfirm: true,
+        minSemester: semesterKeyToNumber(shown.semester),
+      });
+      if (result.applied) {
         setImported(result.subjects);
         setPhase('done');
         posthog.capture('semester_transition_synced', {
@@ -111,7 +115,7 @@ export const SemesterTransitionSheet = () => {
       enablePanDownToClose={phase !== 'syncing'}
       onDismiss={handleDismiss}>
       <BottomSheetView>
-        <View className="px-6 pb-8 pt-2">
+        <View className="px-6 pt-2 pb-8">
           {phase === 'intro' || phase === 'syncing' ? (
             <IntroContent calendar={shown} syncing={phase === 'syncing'} />
           ) : phase === 'done' ? (

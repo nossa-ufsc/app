@@ -261,7 +261,7 @@
     "reloadSchedule": "Reload schedule",
     "reloadingSchedule": "Reloading schedule...",
     "reloadScheduleTitle": "Reload Schedule",
-    "reloadScheduleMessage": "Reloading the schedule will erase your customizations (rooms, times and hidden subjects), all calendar items and recorded absences. Do you want to continue?",
+    "reloadScheduleMessage": "Reloading the schedule will erase your customizations (rooms, times and hidden subjects) and recorded absences. Tasks and exams from subjects still in your schedule are kept. Do you want to continue?",
     "reload": "Reload",
     "reloadSuccessMessage": "Schedule reloaded successfully!",
     "reloadErrorMessage": "Couldn't reload the schedule. Check your connection and try again.",
