@@ -128,5 +128,30 @@ export interface MapReadyInfo {
 export interface MapSelectInfo {
   id: string | null;
   /** Caminhada a partir de `origin` (quando informado e houver caminho). */
-  walk?: { lengthM: number; minutes: number } | null;
+  walk?: WalkEta | null;
 }
+
+/** Caminhada até um lugar, calculada pelo mapa. */
+export interface WalkEta {
+  lengthM: number;
+  minutes: number;
+}
+
+// ---------------------------------------------------------------------------
+// Estado da tela nativa
+// ---------------------------------------------------------------------------
+
+export type RouteField = 'from' | 'to';
+
+/** O que a tela mostra: nada selecionado, um lugar aberto ou a rota entre dois lugares. */
+export type MapMode =
+  | { kind: 'home' }
+  | { kind: 'place'; place: MapPlace }
+  | { kind: 'route'; from: MapPlace | null; to: MapPlace | null };
+
+/** Comando de câmera sem o `nonce` (quem envia gera o nonce). */
+export type CameraCommandInput = CameraCommand extends infer C
+  ? C extends CameraCommand
+    ? Omit<C, 'nonce'>
+    : never
+  : never;

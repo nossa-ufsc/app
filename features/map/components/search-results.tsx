@@ -5,23 +5,9 @@ import { Text } from '@/ui/text';
 import { useColorScheme } from '@/utils/use-color-scheme';
 
 import type { MapPlace } from '../types';
+import { placeKindLabel } from '../utils/labels';
 
-const norm = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-/** Resultados: sem texto, só os lugares em destaque; com texto, tudo que casa com sigla ou nome. */
-export function searchPlaces(places: MapPlace[], query: string, extra: MapPlace[] = []) {
-  const q = norm(query.trim());
-  const pool = [...extra, ...places];
-  const list = q
-    ? pool.filter((p) => norm(`${p.short ?? ''} ${p.name}`).includes(q))
-    : pool.filter((p) => p.kind === 'me' || (p.category && !p.parent));
-  return list.slice(0, 40);
-}
-
+/** Lista da busca, logo abaixo da barra de cima. */
 export const SearchResults = ({
   results,
   onPick,
@@ -31,14 +17,6 @@ export const SearchResults = ({
 }) => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
-  const subtitle = (p: MapPlace) =>
-    p.kind === 'me'
-      ? ''
-      : p.kind === 'stop'
-        ? t('map.kind.stop')
-        : p.category
-          ? t(`map.kind.${p.category}`)
-          : t(p.campus === false ? 'map.kind.offCampus' : 'map.kind.building');
   return (
     <View
       className="max-h-[340px] overflow-hidden rounded-xl"
@@ -61,7 +39,9 @@ export const SearchResults = ({
               <Text numberOfLines={1} className="flex-1 text-[15px] font-semibold">
                 {p.short && p.short !== p.name ? `${p.short} · ${p.name}` : p.name}
               </Text>
-              <Text className="text-[13px] text-muted-foreground">{subtitle(p)}</Text>
+              <Text className="text-[13px] text-muted-foreground">
+                {p.kind === 'me' ? '' : placeKindLabel(p, t)}
+              </Text>
             </Pressable>
           ))
         ) : (

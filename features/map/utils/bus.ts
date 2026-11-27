@@ -5,7 +5,7 @@
 import type { FunctionReturnType } from 'convex/server';
 
 import type { api } from '@/convex/_generated/api';
-import type { MapStop, XY } from '../types';
+import type { MapPlace, MapStop, WalkEta, XY } from '../types';
 import { clipToHalf, makeProjection } from './geo';
 
 export type BusNetwork = NonNullable<FunctionReturnType<typeof api.busNetworks.getByCampus>>;
@@ -236,3 +236,44 @@ export function linePolylines(
 }
 
 export const pontoIdOf = (stopPlaceId: string) => stopPlaceId.replace(/^stop:/, '');
+
+export interface NearbyStop {
+  place: MapPlace;
+  lines: string[];
+  eta: WalkEta | undefined;
+  next: Arrival | null;
+}
+
+const NEARBY_STOPS = 5;
+
+/**
+ * Pontos do modo ônibus: os mais perto a pé (ou com mais linhas, sem localização), um por nome,
+ * com a próxima passagem de cada; `soonest` é a passagem mais próxima entre eles.
+ */
+export function nearbyStops(
+  stopPlaces: MapPlace[],
+  stopLines: Map<string, string[]>,
+  etas: Record<string, WalkEta>,
+  network: BusNetwork | null,
+  now: Date
+): { list: NearbyStop[]; soonest: NearbyStop | undefined } {
+  const seen = new Set<string>();
+  const list = stopPlaces
+    .map((place): NearbyStop => {
+      const pid = pontoIdOf(place.id);
+      return {
+        place,
+        lines: stopLines.get(pid) ?? [],
+        eta: etas[place.id],
+        next: network ? (nextArrivals(network, pid, now, 1)[0] ?? null) : null,
+      };
+    })
+    .filter((x) => x.lines.length || !network)
+    .sort((a, b) =>
+      a.eta && b.eta ? a.eta.lengthM - b.eta.lengthM : b.lines.length - a.lines.length
+    )
+    .filter((x) => !seen.has(x.place.name) && !!seen.add(x.place.name))
+    .slice(0, NEARBY_STOPS);
+  const soonest = list.filter((x) => x.next).sort((a, b) => a.next!.at - b.next!.at)[0];
+  return { list, soonest };
+}

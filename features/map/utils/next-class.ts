@@ -54,3 +54,32 @@ export function nextClassToday(
   }
   return null;
 }
+
+/** Centro onde o aluno tem mais aulas (ex.: engenharia → "CTC"): vista inicial do mapa. */
+export function mainCenter(subjects: Subject[] | null | undefined): string | null {
+  const count = new Map<string, number>();
+  for (const s of subjects ?? []) {
+    if (s.ignored) continue;
+    for (const sc of s.schedule ?? []) {
+      const c = (sc.center || '').trim().toUpperCase();
+      if (c) count.set(c, (count.get(c) ?? 0) + (sc.classCount ?? 1));
+    }
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+/**
+ * Folga (min) entre chegar a pé e o início da aula: positiva = chega antes. Só quando a rota é de
+ * "você" até o prédio da próxima aula, que ainda não começou.
+ */
+export function classArrivalSlack(
+  next: NextClass | null,
+  target: MapPlace | null,
+  from: MapPlace | null,
+  to: MapPlace | null,
+  walkMinutes: number,
+  now: Date
+): number | null {
+  if (!next || next.ongoing || !target || to?.id !== target.id || from?.id !== 'me') return null;
+  return next.startMin - (now.getHours() * 60 + now.getMinutes() + walkMinutes);
+}

@@ -23,7 +23,7 @@ import type {
   RouteResult,
   XY,
 } from '../types';
-import { CampusMapEngine } from './engine';
+import { CampusMapEngine } from './engine/campus-map-engine';
 
 /** Métodos chamados pela tela nativa via ref (cada chamada viaja sozinha para a WebView). */
 export interface CampusMap3DHandle {

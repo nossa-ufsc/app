@@ -30,7 +30,7 @@ export const CardTitle = ({
   children: React.ReactNode;
   className?: string;
 }) => (
-  <Text className={cn('mt-0.5 text-[20px] font-bold leading-7 tracking-tight', className)}>
+  <Text className={cn('mt-0.5 text-[20px] leading-7 font-bold tracking-tight', className)}>
     {children}
   </Text>
 );
