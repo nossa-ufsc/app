@@ -1,4 +1,5 @@
-import { Campus } from '@/types';
+import { Campus, Menu } from '@/types';
+import { isMenuOutdated } from './menu';
 
 /**
  * Restaurantes universitários por campus. `key` é o valor da coluna `campus` da
@@ -11,6 +12,12 @@ export interface MenuRestaurant {
   campus: Campus;
   label: string;
   shortLabel: string;
+  /**
+   * RU fechado temporariamente (aviso no site do RU). O app só mostra "fechado"
+   * enquanto não houver cardápio vigente: quando o RU reabrir e o pipeline voltar
+   * a publicar, o cardápio aparece sozinho, sem precisar tirar a flag antes.
+   */
+  closure?: { noticeUrl: string };
 }
 
 export const MENU_RESTAURANTS: MenuRestaurant[] = [
@@ -22,7 +29,14 @@ export const MENU_RESTAURANTS: MenuRestaurant[] = [
   },
   { key: 'cca', campus: Campus.FLORIANOPOLIS, label: 'RU CCA', shortLabel: 'CCA' },
   { key: 'joinville', campus: Campus.JOINVILLE, label: 'RU Joinville', shortLabel: 'Joinville' },
-  { key: 'ararangua', campus: Campus.ARARANGUA, label: 'RU Araranguá', shortLabel: 'Araranguá' },
+  {
+    key: 'ararangua',
+    campus: Campus.ARARANGUA,
+    label: 'RU Araranguá',
+    shortLabel: 'Araranguá',
+    // Fechado desde nov/2026 ("temporariamente fechado", comunicado da PRAE).
+    closure: { noticeUrl: 'https://ara.ufsc.br/ru/' },
+  },
   {
     key: 'curitibanos',
     campus: Campus.CURITIBANOS,
@@ -47,3 +61,10 @@ export const resolveRestaurantKey = (
   if (stored && restaurants.some((r) => r.key === stored)) return stored;
   return restaurants[0]?.key ?? campus;
 };
+
+/** Fechado = marcado como fechado E sem cardápio vigente (ausente ou vencido). */
+export const isRestaurantClosed = (
+  restaurant: MenuRestaurant | null | undefined,
+  menu: Menu | null | undefined
+): restaurant is MenuRestaurant & { closure: { noticeUrl: string } } =>
+  !!restaurant?.closure && (!menu || isMenuOutdated(menu));

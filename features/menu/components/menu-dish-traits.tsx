@@ -25,6 +25,7 @@ interface Trait {
 }
 
 const RISK = { light: '#b45309', dark: '#fbbf24' };
+export const RISK_TEXT_CLASS = 'text-amber-700 dark:text-amber-400';
 const MUTED = { light: 'rgb(142, 142, 147)', dark: 'rgb(142, 142, 147)' };
 
 export const useDishTraits = (dish: MenuDish, category?: MenuCategory): Trait[] => {

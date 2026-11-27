@@ -1,26 +1,27 @@
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/utils/supabase';
-import { Menu } from '@/types';
+import { useCallback } from 'react';
+import { useQuery as useConvexQuery } from 'convex/react';
+import { api } from '@/convex/_generated/api';
+import { isConvexConfigured } from '@/utils/convex';
+import type { Menu } from '@/types';
 import { useMenuRestaurant } from './use-menu-restaurant';
 
 export const useMenu = () => {
   const { selectedKey } = useMenuRestaurant();
+  const shouldQuery = isConvexConfigured && !!selectedKey;
 
-  return useQuery({
-    queryKey: ['menu', selectedKey],
-    enabled: !!selectedKey,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('menus')
-        .select('menu')
-        .eq('campus', selectedKey)
-        .single();
+  const result = useConvexQuery(
+    api.menus.getByRestaurant,
+    shouldQuery ? { restaurantKey: selectedKey! } : 'skip'
+  );
 
-      if (error) throw error;
+  // Convex queries são reativas em tempo real; mantemos `refetch` como no-op
+  // para preservar a interface de pull-to-refresh / foco usada pelas telas.
+  const refetch = useCallback(async () => {}, []);
 
-      return data?.menu as Menu;
-    },
-    staleTime: 1000 * 60 * 5, // 5 minutes
-    gcTime: 1000 * 60 * 30, // 30 minutes
-  });
+  return {
+    data: (result ?? undefined) as Menu | undefined,
+    isLoading: shouldQuery && result === undefined,
+    error: null as Error | null,
+    refetch,
+  };
 };

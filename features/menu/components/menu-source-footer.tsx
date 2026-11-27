@@ -1,10 +1,10 @@
-import { Linking, Pressable, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/ui/text';
-import { useColorScheme } from '@/utils/use-color-scheme';
+import { useBrand } from '@/theme/brand';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
+import { openExternalUrl } from '@/utils/open-external-url';
 
 interface MenuSourceFooterProps {
   sourceUrl?: string;
@@ -13,7 +13,7 @@ interface MenuSourceFooterProps {
 
 export const MenuSourceFooter = ({ sourceUrl, updatedAt }: MenuSourceFooterProps) => {
   const { t } = useTranslation();
-  const { colors } = useColorScheme();
+  const brand = useBrand();
   if (!sourceUrl && !updatedAt) return null;
 
   const updated = updatedAt ? new Date(updatedAt) : null;
@@ -28,27 +28,26 @@ export const MenuSourceFooter = ({ sourceUrl, updatedAt }: MenuSourceFooterProps
       : null;
 
   return (
-    <View className="mt-2 items-center gap-1.5 px-2 pb-2">
-      {sourceUrl && (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => {
-            Haptics.selectionAsync();
-            Linking.openURL(sourceUrl).catch(() => {});
-          }}
-          className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5 active:opacity-60">
-          <Ionicons name="document-text-outline" size={14} color={colors.primary} />
-          <Text variant="footnote" className="font-medium text-primary">
-            {t('menu.openSource')}
-          </Text>
-          <Ionicons name="open-outline" size={12} color={colors.primary} />
-        </Pressable>
-      )}
-      {updatedLabel && (
-        <Text variant="caption2" color="quarternary">
+    <View className="items-center gap-1 px-4">
+      {updatedLabel ? (
+        <Text className="text-center text-[13px] text-muted-foreground">
           {t('menu.updatedAt', { date: updatedLabel })}
         </Text>
-      )}
+      ) : null}
+      {sourceUrl ? (
+        <Pressable
+          accessibilityRole="link"
+          hitSlop={8}
+          onPress={() => {
+            Haptics.selectionAsync();
+            openExternalUrl(sourceUrl);
+          }}
+          className="active:opacity-60">
+          <Text className="text-[13px]" style={{ color: brand.ink }}>
+            {t('menu.openSource')}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 };

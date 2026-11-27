@@ -5,7 +5,9 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { useMenuStore } from '../hooks/use-menu-store';
 import { useMenu } from '../hooks/use-menu';
-import { defaultMeal } from '../utils/menu';
+import { defaultMeal, hasImageMenu } from '../utils/menu';
+import { isRestaurantClosed } from '../utils/restaurants';
+import { useMenuRestaurant } from '../hooks/use-menu-restaurant';
 import { MenuDisplay } from '../components/menu-display';
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
@@ -14,6 +16,9 @@ import * as Haptics from 'expo-haptics';
 export const MenuHome = () => {
   const { selectedDay, setSelectedDay, setSelectedMeal } = useMenuStore();
   const { data: menu, isLoading, error, refetch } = useMenu();
+  const { selected } = useMenuRestaurant();
+  const hideDays =
+    (!!menu && hasImageMenu(menu)) || (!isLoading && isRestaurantClosed(selected, menu));
 
   useFocusEffect(
     useCallback(() => {
@@ -42,15 +47,18 @@ export const MenuHome = () => {
     <Container>
       <GestureDetector gesture={swipeGesture}>
         <View className="flex-1">
-          <WeekDaySelector
-            className="mt-4"
-            showDots={false}
-            selectedDay={selectedDay}
-            onSelectDay={(day) => {
-              Haptics.selectionAsync();
-              setSelectedDay(day);
-            }}
-          />
+          {/* Cardápio em imagem já mostra a semana inteira; RU fechado não tem dias. */}
+          {hideDays ? null : (
+            <WeekDaySelector
+              className="mt-4"
+              showDots={false}
+              selectedDay={selectedDay}
+              onSelectDay={(day) => {
+                Haptics.selectionAsync();
+                setSelectedDay(day);
+              }}
+            />
+          )}
 
           <MenuDisplay menu={menu} isLoading={isLoading} error={error} />
         </View>
