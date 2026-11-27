@@ -134,9 +134,13 @@ async function persistSession(session: ConvexAuthSession | null) {
 export async function setConvexSession(session: ConvexAuthSession | null) {
   resetAuthRetry();
   if (session) {
-    // Acorda um WebSocket que ficou em backoff ou half-open durante o onboarding/login
-    // antes de o provider enviar o `Authenticate` e as telas assinarem queries.
-    wakeConvexWebSocket({ reason: 'AuthLogin', forceIfIdleMs: 35_000 });
+    // Acorda um WebSocket que ficou em backoff, travado em `connecting` ou half-open
+    // durante o onboarding/login antes de o provider enviar o `Authenticate`.
+    wakeConvexWebSocket({
+      reason: 'AuthLogin',
+      forceIfIdleMs: 15_000,
+      forceIfConnectingMs: 2_500,
+    });
   }
   useConvexAuthStore.getState().setSession(session);
   await persistSession(session);
@@ -334,6 +338,7 @@ export function useConvexCustomAuth() {
         wakeConvexWebSocket({
           reason: 'AppForeground',
           forceIfIdleMs: awayMs >= 10_000 ? 15_000 : undefined,
+          forceIfConnectingMs: 2_500,
         });
         retryAuthOnTrigger();
       }

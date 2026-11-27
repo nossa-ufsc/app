@@ -10,11 +10,13 @@ import { useStackAnimation } from '@/utils/reduce-motion';
 import { useLocalRemindersTopUp } from '@/utils/local-reminders';
 import { useHomeCampusSync } from '@/utils/use-home-campus-sync';
 import { useMoodleSync } from '@/features/moodle/hooks/use-moodle-sync';
+import { useMyAttendanceSync } from '@/features/events/hooks/use-event-attendance';
 
 export default function AppLayout() {
   const isAuthenticated = useEnvironmentStore((state) => state.isAuthenticated);
   const { t } = useTranslation();
   useHomeCampusSync();
+  useMyAttendanceSync();
   useSyncAcademicCalendar();
   useWidgetSync();
   usePushRegistration();

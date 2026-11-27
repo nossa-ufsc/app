@@ -22,6 +22,7 @@ const convexUrl = configuredUrl || 'https://dev-placeholder.convex.cloud';
 const WS_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000, 30_000];
 let consecutiveConnectTimeouts = 0;
 let lastSocketActivityAt = 0;
+let connectStartedAt = 0;
 
 // Só define a classe onde existe `WebSocket` (o render estático da web roda sem ele).
 const TimedWebSocket =
@@ -32,6 +33,7 @@ const TimedWebSocket =
           super(url, protocols);
           let settled = false;
           let timedOut = false;
+          connectStartedAt = Date.now();
           const timeoutMs =
             WS_CONNECT_TIMEOUTS_MS[
               Math.min(consecutiveConnectTimeouts, WS_CONNECT_TIMEOUTS_MS.length - 1)
@@ -40,6 +42,7 @@ const TimedWebSocket =
             if (settled || this.readyState !== WebSocket.CONNECTING) return;
             settled = true;
             timedOut = true;
+            connectStartedAt = 0;
             consecutiveConnectTimeouts += 1;
             // Pega o handler atual (o Convex troca o `onclose` quando fecha um socket em
             // "connecting") e solta os outros, para um evento atrasado do nativo não mexer no
@@ -68,6 +71,7 @@ const TimedWebSocket =
               return;
             }
             settled = true;
+            connectStartedAt = 0;
             clearTimeout(timer);
             consecutiveConnectTimeouts = 0;
             lastSocketActivityAt = Date.now();
@@ -77,6 +81,7 @@ const TimedWebSocket =
           });
           this.addEventListener('close', () => {
             settled = true;
+            connectStartedAt = 0;
             clearTimeout(timer);
           });
         }
@@ -116,9 +121,11 @@ function getWebSocketManager(): InternalWebSocketManager | undefined {
 export function wakeConvexWebSocket({
   reason,
   forceIfIdleMs,
+  forceIfConnectingMs,
 }: {
   reason: string;
   forceIfIdleMs?: number;
+  forceIfConnectingMs?: number;
 }) {
   if (!isConvexConfigured) return;
   consecutiveConnectTimeouts = 0;
@@ -129,6 +136,17 @@ export function wakeConvexWebSocket({
   if (state === 'disconnected') {
     if (typeof wsManager.retries === 'number') wsManager.retries = 0;
     wsManager.tryReconnectImmediately?.();
+    return;
+  }
+
+  if (
+    forceIfConnectingMs !== undefined &&
+    state === 'connecting' &&
+    connectStartedAt > 0 &&
+    Date.now() - connectStartedAt >= forceIfConnectingMs
+  ) {
+    if (typeof wsManager.retries === 'number') wsManager.retries = 0;
+    wsManager.closeAndReconnect?.(reason);
     return;
   }
 

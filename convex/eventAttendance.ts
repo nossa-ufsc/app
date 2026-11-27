@@ -30,7 +30,29 @@ import {
 const PREVIEW_LIMIT = 5;
 const PREVIEW_SCAN = 40;
 const PURGE_BATCH = 200;
+const MY_STATUS_LIMIT = 200;
 const emptyPage = { page: [] as AuthorSummary[], isDone: true, continueCursor: '' };
+
+/**
+ * Estado mínimo de presença do usuário logado (IDs de eventos confirmados + se ainda
+ * precisa ver o aviso). Assinada uma vez na raiz do app para que o botão "Confirmar
+ * presença" abra ativo de imediato em qualquer evento, sem esperar `getSummary`.
+ */
+export const getMyStatus = query({
+  args: {},
+  handler: async (ctx) => {
+    const viewer = await getCurrentUser(ctx);
+    if (!viewer) return null;
+    const rows = await ctx.db
+      .query('eventAttendees')
+      .withIndex('by_user', (q) => q.eq('userId', viewer._id))
+      .take(MY_STATUS_LIMIT);
+    return {
+      eventIds: rows.map((row) => row.eventId),
+      needsNotice: !viewer.attendanceNoticeAt,
+    };
+  },
+});
 
 async function loadVisibleEvent(ctx: QueryCtx, rawId: string) {
   const eventId = ctx.db.normalizeId('events', rawId);

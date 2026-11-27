@@ -244,10 +244,9 @@ export const EventDetails = () => {
   };
 
   const handleAttendancePress = () => {
-    const summary = attendance.summary;
-    if (!summary || celebrating) return;
+    if (!attendance.canAct || celebrating) return;
 
-    if (summary.attending) {
+    if (attendance.attending) {
       actionSheet.show({
         title: t('attendance.cancelTitle'),
         message: t('attendance.cancelMessage'),
@@ -270,7 +269,7 @@ export const EventDetails = () => {
       return;
     }
 
-    if (summary.needsNotice) {
+    if (attendance.needsNotice) {
       // Primeira vez: avisa que nome, foto e curso ficam visíveis antes de confirmar.
       actionSheet.show({
         title: t('attendance.noticeTitle'),
@@ -336,10 +335,9 @@ export const EventDetails = () => {
     .join(' · ');
   // `endsAt` do servidor trata datas sem hora como o dia inteiro; sem ele, a data crua.
   const ended = (attendance.summary?.endsAt ?? new Date(event.end_date).getTime()) < Date.now();
-  // O botão já aparece enquanto o resumo carrega (desabilitado), para a barra não pular.
-  const canAttend =
-    !ended && attendance.enabled && (attendance.isLoading || attendance.summary !== null);
-  const attending = !!attendance.summary?.attending;
+  // O botão já aparece ativo assim que `myStatus` (quente na raiz) ou o cache responder.
+  const canAttend = !ended && attendance.enabled && (attendance.canAct || attendance.isLoading);
+  const attending = attendance.attending;
   const showBar = hasTickets || canAttend;
   const bottomBarHeight = showBar ? CTA_HEIGHT + 12 + Math.max(bottom, 12) : Math.max(bottom, 16);
   const imageSource = eventImageSource(event.image_url === failedImageUrl ? null : event.image_url);
@@ -515,7 +513,7 @@ export const EventDetails = () => {
               ? {
                   attending,
                   celebrating,
-                  disabled: !attendance.summary,
+                  disabled: !attendance.canAct,
                   onPress: handleAttendancePress,
                 }
               : null
