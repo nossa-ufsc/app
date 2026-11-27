@@ -14,7 +14,8 @@ import {
   Linking,
   ActivityIndicator,
 } from 'react-native';
-import { useActionSheet } from '@expo/react-native-action-sheet';
+import { useActionSheet } from '@/ui/action-sheet';
+import { useToast } from '@/ui/toast';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { SupportedLanguage } from '@/utils/i18n';
@@ -22,16 +23,31 @@ import { useColorScheme } from '@/utils/use-color-scheme';
 import { useNotifications } from '@/utils/use-notifications';
 import { Campus } from '@/types';
 import { CAMPUS_LABELS } from '../utils/const';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSemesterPlan } from '@/features/calendar/hooks/use-semester-plan';
-import { useRebuildSchedule } from '@/utils/use-rebuild-schedule';
+import { useRebuildSchedule, withScheduleLock } from '@/utils/use-rebuild-schedule';
+import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
+import { UserAvatar } from '@/features/profile/components/user-avatar';
+import { useAction, useMutation as useConvexMutation } from 'convex/react';
+import { api } from '@/convex/_generated/api';
+import { isConvexConfigured } from '@/utils/convex';
+import { cn } from '@/utils/cn';
+import { useNotificationPermission } from '@/utils/use-notification-permission';
+
+const PUSH_CATEGORIES = [
+  { key: 'replies', icon: 'comment-text' },
+  { key: 'votes', icon: 'arrow-up-bold' },
+  { key: 'classroom', icon: 'school' },
+] as const;
+
+const GITHUB_REPO_URL = 'https://github.com/nossa-ufsc/mobile';
+const GITHUB_ISSUES_URL = 'https://github.com/nossa-ufsc/mobile/issues/new/choose';
 
 export const SettingsModal = () => {
   const { t } = useTranslation();
   const { handleLogout, reloadSubjects } = useCAGRLogin();
   const { colors } = useColorScheme();
-  const { showActionSheetWithOptions } = useActionSheet();
-  const { bottom } = useSafeAreaInsets();
+  const { show: showActionSheet, confirm } = useActionSheet();
+  const toast = useToast();
   const {
     semesterDuration,
     setSemesterDuration,
@@ -47,8 +63,26 @@ export const SettingsModal = () => {
     isGuest,
   } = useEnvironmentStore();
   const { cancelAllNotifications, generateClassesNotifications } = useNotifications();
+  const permission = useNotificationPermission();
   const { rebuild } = useRebuildSchedule();
   const semesterPlan = useSemesterPlan();
+  const { profile } = useMyProfile();
+  const updateProfile = useAction(api.users.updateProfile);
+  const deleteAccount = useConvexMutation(api.users.deleteAccount);
+  const setPushPref = useConvexMutation(api.users.setPushPref).withOptimisticUpdate(
+    (store, { category, enabled }) => {
+      const me = store.getQuery(api.users.me, {});
+      if (me)
+        store.setQuery(
+          api.users.me,
+          {},
+          { ...me, pushPrefs: { ...me.pushPrefs, [category]: enabled } }
+        );
+    }
+  );
+  // Só existe no perfil do servidor (convidado e modo offline não têm push da comunidade).
+  const pushPrefs = profile && 'pushPrefs' in profile ? profile.pushPrefs : null;
+  const canDeleteAccount = !isGuest && isConvexConfigured;
   const [isReloading, setIsReloading] = useState(false);
 
   // Com calendário acadêmico oficial para o semestre × campus, a duração vem dele e
@@ -59,112 +93,80 @@ export const SettingsModal = () => {
   const handleSemesterDuration = () => {
     if (isOfficial) return;
     const weekOptions = [15, 16, 17, 18];
-    const options = [
-      ...weekOptions.map((w) => t('settings.weeks', { count: w })),
-      t('common.cancel'),
-    ];
-    const cancelButtonIndex = options.length - 1;
-
-    showActionSheetWithOptions(
-      {
-        options,
-        cancelButtonIndex,
-        title: t('settings.semesterDurationTitle'),
-        message: t('settings.semesterDurationMessage'),
-        containerStyle: {
-          paddingBottom: bottom + 8,
-        },
-      },
-      async (selectedIndex) => {
-        if (selectedIndex === undefined || selectedIndex === cancelButtonIndex) return;
-        setSemesterDuration(weekOptions[selectedIndex]);
-        // A duração mudou: regenera aulas e notificações.
-        if (subjects?.length) {
-          try {
-            await rebuild(subjects);
-          } catch (error) {
-            console.error('Error rebuilding schedule after semester change:', error);
+    showActionSheet({
+      title: t('settings.semesterDurationTitle'),
+      message: t('settings.semesterDurationMessage'),
+      actions: weekOptions.map((weeks) => ({
+        label: t('settings.weeks', { count: weeks }),
+        selected: semesterDuration === weeks,
+        onPress: async () => {
+          setSemesterDuration(weeks);
+          // A duração mudou: regenera aulas e notificações.
+          if (subjects?.length) {
+            try {
+              await rebuild(subjects);
+            } catch (error) {
+              console.error('Error rebuilding schedule after semester change:', error);
+            }
           }
-        }
-      }
-    );
+        },
+      })),
+    });
   };
 
   const handleCampusChange = () => {
-    const campusOptions = Object.values(Campus);
-    const options = [...campusOptions.map((c) => CAMPUS_LABELS[c]), t('common.cancel')];
-    const cancelButtonIndex = options.length - 1;
-
-    showActionSheetWithOptions(
-      {
-        options,
-        cancelButtonIndex,
-        title: t('settings.campusTitle'),
-        message: t('settings.campusMessage'),
-        containerStyle: {
-          paddingBottom: bottom + 8,
+    showActionSheet({
+      title: t('settings.campusTitle'),
+      message: t('settings.campusMessage'),
+      actions: Object.values(Campus).map((nextCampus) => ({
+        label: CAMPUS_LABELS[nextCampus],
+        selected: campus === nextCampus,
+        onPress: () => {
+          setCampus(nextCampus);
+          if (isConvexConfigured) {
+            updateProfile({ campus: nextCampus }).catch(() => {});
+          }
         },
-      },
-      (selectedIndex) => {
-        if (selectedIndex === undefined || selectedIndex === cancelButtonIndex) return;
-        setCampus(campusOptions[selectedIndex]);
-      }
-    );
+      })),
+    });
   };
 
-  const handleNotificationDelay = async () => {
+  const handleNotificationDelay = () => {
     const minuteOptions = [5, 10, 15, 30];
-    const options = [
-      ...minuteOptions.map((m) => t('settings.minutes', { count: m })),
-      t('common.cancel'),
-    ];
-    const cancelButtonIndex = options.length - 1;
-
-    showActionSheetWithOptions(
-      {
-        options,
-        cancelButtonIndex,
-        title: t('settings.notificationDelayTitle'),
-        message: t('settings.notificationDelayMessage'),
-        containerStyle: {
-          paddingBottom: bottom + 8,
+    showActionSheet({
+      title: t('settings.notificationDelayTitle'),
+      message: t('settings.notificationDelayMessage'),
+      actions: minuteOptions.map((minutes) => ({
+        label: t('settings.minutes', { count: minutes }),
+        selected: notificationDelay === minutes,
+        onPress: async () => {
+          setNotificationDelay(minutes);
+          // Só reagenda os lembretes locais — não precisa consultar o CAGR (e
+          // abrir o login do CAS se o token tiver expirado).
+          await withScheduleLock(async () => {
+            await cancelAllNotifications();
+            await generateClassesNotifications();
+          });
         },
-      },
-      async (selectedIndex) => {
-        if (selectedIndex === undefined || selectedIndex === cancelButtonIndex) return;
-
-        await cancelAllNotifications();
-        setNotificationDelay(minuteOptions[selectedIndex]);
-        await reloadSubjects();
-      }
-    );
+      })),
+    });
   };
 
   const handleLanguageChange = () => {
-    const languageOptions: (SupportedLanguage | null)[] = ['pt-BR', 'en-US', 'es', null];
-    const labels = [
-      t('settings.languageOptions.ptBR'),
-      t('settings.languageOptions.enUS'),
-      t('settings.languageOptions.es'),
-      t('settings.languageOptions.system'),
+    const languageOptions: { value: SupportedLanguage | null; label: string }[] = [
+      { value: 'pt-BR', label: t('settings.languageOptions.ptBR') },
+      { value: 'en-US', label: t('settings.languageOptions.enUS') },
+      { value: 'es', label: t('settings.languageOptions.es') },
+      { value: null, label: t('settings.languageOptions.system') },
     ];
-    const options = [...labels, t('common.cancel')];
-    const cancelButtonIndex = options.length - 1;
-
-    showActionSheetWithOptions(
-      {
-        options,
-        cancelButtonIndex,
-        title: t('settings.language'),
-        containerStyle: {
-          paddingBottom: bottom + 8,
-        },
-      },
-      (selectedIndex) => {
-        if (selectedIndex === undefined || selectedIndex === cancelButtonIndex) return;
-        setLanguage(languageOptions[selectedIndex]);
-      }
-    );
+    showActionSheet({
+      title: t('settings.language'),
+      actions: languageOptions.map((option) => ({
+        label: option.label,
+        selected: (language ?? null) === option.value,
+        onPress: () => setLanguage(option.value),
+      })),
+    });
   };
 
   const handleNotificationsToggle = async (value: boolean) => {
@@ -180,77 +182,66 @@ export const SettingsModal = () => {
   };
 
   const handleReloadSchedule = async () => {
-    Alert.alert(
-      t('settings.reloadScheduleTitle'),
-      t('settings.reloadScheduleMessage'),
-      [
-        {
-          text: t('common.cancel'),
-          style: 'cancel',
-        },
-        {
-          text: t('settings.reload'),
-          style: 'destructive',
-          onPress: async () => {
-            setIsReloading(true);
-            try {
-              await reloadSubjects();
-              Alert.alert(t('common.success'), t('settings.reloadSuccessMessage'));
-            } catch (error) {
-              const cancelledByUser =
-                error instanceof Error &&
-                (error as Error & { cancelledByUser?: boolean }).cancelledByUser;
-              if (!cancelledByUser) {
-                Alert.alert(t('common.error'), t('settings.reloadErrorMessage'));
-              }
-            } finally {
-              setIsReloading(false);
-            }
-          },
-        },
-      ],
-      { cancelable: true }
-    );
+    const confirmed = await confirm({
+      title: t('settings.reloadScheduleTitle'),
+      message: t('settings.reloadScheduleMessage'),
+      confirmLabel: t('settings.reload'),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    setIsReloading(true);
+    try {
+      await reloadSubjects();
+      toast.show({ message: t('settings.reloadSuccessMessage'), icon: 'checkmark-circle' });
+    } catch (error) {
+      const cancelledByUser =
+        error instanceof Error && (error as Error & { cancelledByUser?: boolean }).cancelledByUser;
+      if (!cancelledByUser) {
+        Alert.alert(t('common.error'), t('settings.reloadErrorMessage'));
+      }
+    } finally {
+      setIsReloading(false);
+    }
   };
 
   const handleScheduleActions = () => {
-    const options = [t('settings.reloadSchedule'), t('common.cancel')];
-    const cancelButtonIndex = 1;
-
-    showActionSheetWithOptions(
-      {
-        options,
-        cancelButtonIndex,
-        title: t('settings.manageScheduleTitle'),
-        containerStyle: {
-          paddingBottom: bottom + 8,
-        },
-      },
-      async (selectedIndex) => {
-        if (selectedIndex === 0) {
-          handleReloadSchedule();
-        }
-      }
-    );
-  };
-
-  const confirmLogout = () => {
-    Alert.alert(
-      t('settings.logoutTitle'),
-      t('settings.logoutMessage'),
-      [
+    showActionSheet({
+      title: t('settings.manageScheduleTitle'),
+      actions: [
         {
-          text: t('common.cancel'),
-          style: 'cancel',
-        },
-        {
-          text: t('settings.logoutConfirm'),
-          style: 'destructive',
-          onPress: handleLogout,
+          label: t('settings.reloadSchedule'),
+          icon: 'refresh',
+          onPress: handleReloadSchedule,
         },
       ],
-      { cancelable: true }
-    );
+    });
+  };
+
+  const confirmLogout = async () => {
+    const confirmed = await confirm({
+      title: t('settings.logoutTitle'),
+      message: t('settings.logoutMessage'),
+      confirmLabel: t('settings.logoutConfirm'),
+      destructive: true,
+    });
+    if (confirmed) await handleLogout();
+  };
+
+  /** Exclusão definitiva (exigência das lojas): apaga no servidor e sai da conta no aparelho. */
+  const confirmDeleteAccount = async () => {
+    const confirmed = await confirm({
+      title: t('settings.deleteAccountTitle'),
+      message: t('settings.deleteAccountMessage'),
+      confirmLabel: t('settings.deleteAccountConfirm'),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    try {
+      await deleteAccount({});
+      await handleLogout();
+    } catch {
+      Alert.alert(t('common.error'), t('settings.deleteAccountError'));
+    }
   };
 
   return (
@@ -267,6 +258,30 @@ export const SettingsModal = () => {
         </View>
       )}
       <Container scrollable edges={['right', 'left']}>
+        {profile && (
+          <TouchableOpacity
+            onPress={() => router.push('/profile/me')}
+            className="mb-6 flex-row items-center gap-3.5 rounded-2xl bg-card p-4">
+            <UserAvatar
+              name={profile.displayName}
+              avatarUrl={profile.avatarUrl}
+              size={54}
+              verified={profile.badges.includes('verified_ufsc')}
+            />
+            <View className="flex-1">
+              <Text variant="heading" className="font-semibold" numberOfLines={1}>
+                {profile.displayName}
+              </Text>
+              <Text variant="footnote" color="tertiary" numberOfLines={1}>
+                {[profile.course, campus ? CAMPUS_LABELS[campus] : null]
+                  .filter(Boolean)
+                  .join(' · ') || t('profile.viewProfile')}
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={22} color={colors.grey} />
+          </TouchableOpacity>
+        )}
+
         <Text variant="footnote" className="mb-2 px-2 text-gray-500">
           {t('settings.sections.general')}
         </Text>
@@ -305,18 +320,6 @@ export const SettingsModal = () => {
               </Text>
               <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
             </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => router.push('/calendar-colors')}
-            className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
-            <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-purple-400/70 shadow-sm">
-                <MaterialCommunityIcons name="palette" size={24} color="white" />
-              </View>
-              <Text variant="body">{t('settings.calendarColors')}</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -361,10 +364,32 @@ export const SettingsModal = () => {
             />
           </View>
 
+          {notificationsEnabled && permission.blocked ? (
+            <View className="border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
+              <Text variant="subhead" color="tertiary">
+                {t('settings.notificationsBlocked')}
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={permission.fix}
+                hitSlop={8}
+                className="mt-2 self-start">
+                <Text variant="subhead" className="font-semibold text-primary">
+                  {permission.canAskAgain
+                    ? t('settings.notificationsAllow')
+                    : t('settings.notificationsOpenSettings')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
           {notificationsEnabled && (
             <TouchableOpacity
               onPress={handleNotificationDelay}
-              className="flex-row items-center justify-between px-4 py-3">
+              className={cn(
+                'flex-row items-center justify-between px-4 py-3',
+                pushPrefs && 'border-b border-gray-400/20 dark:border-gray-200/10'
+              )}>
               <View className="flex-row items-center gap-3">
                 <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400/80 shadow-sm">
                   <MaterialCommunityIcons name="clock-time-four" size={24} color="white" />
@@ -379,7 +404,40 @@ export const SettingsModal = () => {
               </View>
             </TouchableOpacity>
           )}
+
+          {notificationsEnabled &&
+            pushPrefs &&
+            PUSH_CATEGORIES.map(({ key, icon }, index) => (
+              <View
+                key={key}
+                className={cn(
+                  'flex-row items-center justify-between px-4 py-3',
+                  index < PUSH_CATEGORIES.length - 1 &&
+                    'border-b border-gray-400/20 dark:border-gray-200/10'
+                )}>
+                <View className="flex-row items-center gap-3">
+                  <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400/60 shadow-sm">
+                    <MaterialCommunityIcons name={icon} size={22} color="white" />
+                  </View>
+                  <Text variant="body">{t(`settings.communityPush.${key}`)}</Text>
+                </View>
+                <Switch
+                  value={pushPrefs[key]}
+                  onValueChange={(enabled) => {
+                    setPushPref({ category: key, enabled }).catch((error) =>
+                      console.warn('Failed to update push preference:', error)
+                    );
+                  }}
+                  trackColor={{ false: colors.grey, true: colors.primary }}
+                />
+              </View>
+            ))}
         </View>
+        {notificationsEnabled && pushPrefs ? (
+          <Text variant="footnote" className="-mt-4 mb-6 px-2 text-gray-500">
+            {t('settings.communityPushFooter')}
+          </Text>
+        ) : null}
 
         <Text variant="footnote" className="mb-2 px-2 text-gray-500">
           {t('settings.sections.user')}
@@ -413,7 +471,10 @@ export const SettingsModal = () => {
 
           <TouchableOpacity
             onPress={confirmLogout}
-            className="flex-row items-center justify-between px-4 py-3">
+            className={cn(
+              'flex-row items-center justify-between px-4 py-3',
+              canDeleteAccount && 'border-b border-gray-400/20 dark:border-gray-200/10'
+            )}>
             <View className="flex-row items-center gap-3">
               <View className="h-8 w-8 items-center justify-center rounded-md bg-red-500 shadow-sm">
                 <MaterialCommunityIcons name="logout" size={24} color="white" />
@@ -422,6 +483,22 @@ export const SettingsModal = () => {
             </View>
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
           </TouchableOpacity>
+
+          {canDeleteAccount && (
+            <TouchableOpacity
+              onPress={confirmDeleteAccount}
+              className="flex-row items-center justify-between px-4 py-3">
+              <View className="flex-row items-center gap-3">
+                <View className="h-8 w-8 items-center justify-center rounded-md bg-red-700 shadow-sm">
+                  <MaterialCommunityIcons name="account-remove" size={24} color="white" />
+                </View>
+                <Text variant="body" className="text-destructive">
+                  {t('settings.deleteAccount')}
+                </Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
+            </TouchableOpacity>
+          )}
         </View>
 
         <Text variant="footnote" className="mb-2 px-2 text-gray-500">
@@ -429,16 +506,29 @@ export const SettingsModal = () => {
         </Text>
         <View className="mb-6 rounded-lg bg-card">
           <TouchableOpacity
-            onPress={() => Linking.openURL('https://github.com/nossa-ufsc/mobile')}
-            className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3">
+            onPress={() => Linking.openURL(GITHUB_REPO_URL)}
+            className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-gray-700 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-gray-800 shadow-sm">
                 <MaterialCommunityIcons name="github" size={24} color="white" />
               </View>
-              <Text variant="body">{t('settings.contribute')}</Text>
+              <Text variant="body">{t('profile.openSource.github')}</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
           </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => Linking.openURL(GITHUB_ISSUES_URL)}
+            className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
+            <View className="flex-row items-center gap-3">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-amber-500 shadow-sm">
+                <MaterialCommunityIcons name="lightbulb-on" size={22} color="white" />
+              </View>
+              <Text variant="body">{t('profile.openSource.suggest')}</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
+          </TouchableOpacity>
+
           <TouchableOpacity
             onPress={() =>
               Linking.openURL('mailto:gmedeirosferraz@me.com?subject=Aplicativo%20Nossa%20UFSC')
@@ -453,6 +543,9 @@ export const SettingsModal = () => {
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
           </TouchableOpacity>
         </View>
+        <Text variant="footnote" className="-mt-4 mb-6 px-2 text-gray-500">
+          {t('profile.openSource.footer')}
+        </Text>
       </Container>
     </>
   );
