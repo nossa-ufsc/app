@@ -420,6 +420,8 @@ export interface EngineCallbacks {
   onFirstFrame?: () => void;
   /** O contexto WebGL caiu e não voltou a tempo com o mapa ativo. */
   onContextLost?: () => void;
+  /** Rumo da câmera (rad, 0 = norte) depois de um voo ou gesto: mantém o slider de girar em dia. */
+  onHeading?: (azimuth: number) => void;
 }
 
 export interface EngineOptions {
@@ -664,15 +666,17 @@ export class CampusMapEngine {
     this.controls.maxPolarAngle = 1.2;
     this.controls.minPolarAngle = 0;
     this.controls.zoomToCursor = true;
-    // por padrão só arrasta e dá zoom; girar/inclinar com dois dedos só com o cadeado aberto
+    // gestos só arrastam e dão zoom; girar é pelo slider e inclinar pelo botão 2D/3D
     this.controls.enableRotate = false;
     // vista inicial: em cima do campus, centrada no prédio "de casa" ou nos destaques
     this.homeFocus = opts.homeFocus?.toUpperCase() ?? null;
     this.HOME = this.homeView(this.focusPoint(this.homeFocus));
     this.camera.position.copy(this.HOME.pos);
     this.controls.target.copy(this.HOME.target);
+    queueMicrotask(() => this.reportHeading());
     const [HW, HH] = data.half;
     this.controls.addEventListener('start', () => (this.touched = true));
+    this.controls.addEventListener('end', () => this.reportHeading());
     this.controls.addEventListener('change', () => {
       this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -HW, HW);
       this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -HH, HH);
@@ -761,9 +765,32 @@ export class CampusMapEngine {
     }
   }
 
-  /** Libera girar e inclinar com os gestos (o botão de girar no canto). */
-  setRotate(on: boolean) {
-    this.controls.enableRotate = on;
+  /** Gira a câmera em volta do alvo na hora, sem voo (slider de girar): mantém distância e inclinação. */
+  setHeading(azimuth: number) {
+    const t = this.fly?.toT ?? this.controls.target;
+    if (this.fly) {
+      this.controls.target.copy(t);
+      this.fly = null;
+    }
+    const off = this.camera.position.clone().sub(t);
+    const dist = off.length();
+    // de cima (2D) o rumo ainda precisa de um resto de inclinação para existir
+    const p = Math.max(0.001, Math.acos(THREE.MathUtils.clamp(off.y / dist, -1, 1)));
+    const az = azimuth;
+    this.camera.position
+      .set(Math.sin(p) * Math.sin(az), Math.cos(p), Math.sin(p) * Math.cos(az))
+      .multiplyScalar(dist)
+      .add(t);
+    this.lastHeading = az;
+    this.invalidate();
+  }
+
+  private lastHeading = NaN;
+  private reportHeading() {
+    const az = this.currentAzimuth();
+    if (Math.abs(az - this.lastHeading) < 0.005) return;
+    this.lastHeading = az;
+    this.cb.onHeading?.(az);
   }
 
   setInsets(top: number, bottom: number) {
@@ -2173,6 +2200,7 @@ export class CampusMapEngine {
       this.controls.target.copy(target);
       this.camera.position.copy(pos);
       this.invalidate();
+      this.reportHeading();
       return;
     }
     this.fly = {
@@ -2360,7 +2388,10 @@ export class CampusMapEngine {
       const k = 1 - Math.pow(1 - t, 3);
       this.controls.target.lerpVectors(this.fly.fromT, this.fly.toT, k);
       this.camera.position.lerpVectors(this.fly.fromP, this.fly.toP, k);
-      if (t === 1) this.fly = null;
+      if (t === 1) {
+        this.fly = null;
+        this.reportHeading();
+      }
       moving = true;
     }
     // true enquanto o gesto ou o amortecimento ainda mexem a câmera

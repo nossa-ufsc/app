@@ -33,6 +33,8 @@ export interface CampusMap3DHandle {
   setCorridors: (lines: XY[][]) => void;
   /** Linhas em destaque do ponto selecionado. */
   setHighlight: (lines: XY[][]) => void;
+  /** Rumo da câmera em rad (0 = norte), aplicado na hora (slider de girar). */
+  setHeading: (azimuth: number) => void;
 }
 
 export interface CampusMap3DProps {
@@ -43,8 +45,6 @@ export interface CampusMap3DProps {
   /** "Reduzir movimento" do sistema. */
   reduceMotion: boolean;
   filter: MapFilter;
-  /** Gestos de girar/inclinar liberados; sem isso, só arrastar e zoom. */
-  rotate?: boolean;
   selection: string | null;
   route: { from: string; to: string } | null;
   user: XY | null;
@@ -60,6 +60,8 @@ export interface CampusMap3DProps {
   onRoute: (route: RouteResult | null) => void;
   onEtas: (etas: Record<string, { lengthM: number; minutes: number }>) => void;
   onError: (message: string) => void;
+  /** Rumo atual da câmera (rad) quando um voo ou gesto termina. */
+  onHeading?: (azimuth: number) => void;
   /**
    * O ref já aceita chamadas (também depois de a WebView recarregar): a tela (re)envia os dados
    * grandes. Sem `setStops`, o mapa usa os pontos do OSM que vêm com ele.
@@ -133,6 +135,7 @@ export default function CampusMap3D(props: CampusMap3DProps) {
           pending.current.highlight = lines;
           engineRef.current?.setBusOverlay(pending.current.corridors, lines);
         },
+        setHeading: (az) => engineRef.current?.setHeading(az),
       };
       return handle as unknown as DOMImperativeFactory;
     },
@@ -163,6 +166,7 @@ export default function CampusMap3D(props: CampusMap3DProps) {
             onSelect: (p) => cbs.current.onSelect(p),
             onRoute: (r) => cbs.current.onRoute(r),
             onEtas: (x) => cbs.current.onEtas(x),
+            onHeading: (az) => cbs.current.onHeading?.(az),
             // só o contexto WebGL: a queda da WebView inteira o wrapper do Expo já recarrega
             onContextLost: () => {
               if (cancelled) return;
@@ -234,7 +238,6 @@ export default function CampusMap3D(props: CampusMap3DProps) {
   }, [e]);
   useEffect(() => e?.setUser(ux != null && uy != null ? [ux, uy] : null), [e, ux, uy]);
   useEffect(() => e?.setFilter(props.filter), [e, props.filter]);
-  useEffect(() => e?.setRotate(!!props.rotate), [e, props.rotate]);
   useEffect(
     () => e?.setRoute(routeFrom && routeTo ? { from: routeFrom, to: routeTo } : null),
     [e, routeFrom, routeTo]

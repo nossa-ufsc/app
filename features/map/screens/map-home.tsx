@@ -159,7 +159,8 @@ const CampusMapScreen = ({
   );
   const [filter, setFilter] = useState<MapFilter>('all');
   const [flat, setFlat] = useState(false);
-  const [rotate, setRotate] = useState(false);
+  // rumo da câmera (rad, 0 = norte): o motor avisa depois de cada voo
+  const [heading, setHeading] = useState(0);
   const [command, setCommand] = useState<CameraCommand | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'home' });
   const [picking, setPicking] = useState<'from' | 'to' | null>(null);
@@ -437,6 +438,7 @@ const CampusMapScreen = ({
     return () => clearInterval(timer);
   }, [focused, ready, error]);
   const onBridge = useCallback(() => setBridge((n) => n + 1), []);
+  const onHeading = useCallback((az: number) => setHeading(az), []);
   const domProps = useMemo(
     () => ({
       style: { flex: 1, backgroundColor: 'transparent' },
@@ -688,7 +690,6 @@ const CampusMapScreen = ({
           dark={colorScheme === 'dark'}
           reduceMotion={reduceMotion}
           filter={filter}
-          rotate={rotate}
           selection={selection}
           route={routeReq}
           user={userXY}
@@ -703,6 +704,7 @@ const CampusMapScreen = ({
           onEtas={onEtas}
           onError={onError}
           onBridge={onBridge}
+          onHeading={onHeading}
           ref={mapRef}
           dom={domProps}
         />
@@ -768,14 +770,14 @@ const CampusMapScreen = ({
             pointerEvents="box-none">
             <MapControls
               flat={flat}
-              rotate={rotate}
-              onRotate={() => {
-                Haptics.selectionAsync();
-                setRotate((r) => !r);
-              }}
               onTilt={() => {
                 setFlat((f) => !f);
                 cmd({ type: 'tilt', flat: !flat });
+              }}
+              heading={heading}
+              onHeadingChange={(az) => {
+                setHeading(az);
+                mapRef.current?.setHeading?.(az);
               }}
               onNorth={() => cmd({ type: 'north' })}
               onLocate={() => me && cmd({ type: 'focus', p: me.p })}
