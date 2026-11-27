@@ -186,6 +186,9 @@
       "placeholder": "Write a comment",
       "send": "Send comment",
       "replyingTo": "Replying to {{name}}",
+      "loadMoreReplies": "View more replies",
+      "deleteTitle": "Delete this comment?",
+      "deleted": "Comment deleted",
       "title": "Comments"
     },
     "report": {

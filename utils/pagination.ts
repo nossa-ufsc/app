@@ -61,7 +61,8 @@ export function useAutoFillPagination({
 export function useOptimisticCountToggle(
   serverActive: boolean,
   serverCount: number,
-  onToggle: () => Promise<unknown> | void
+  onToggle: () => Promise<unknown> | void,
+  onError?: (error: unknown) => void
 ) {
   const [optimistic, setOptimistic] = useState<{ active: boolean; count: number } | null>(null);
   const inFlightRef = useRef(false);
@@ -83,13 +84,14 @@ export function useOptimisticCountToggle(
     inFlightRef.current = true;
 
     Promise.resolve(onToggle())
-      .catch(() => {
+      .catch((error) => {
         setOptimistic(null);
+        onError?.(error);
       })
       .finally(() => {
         inFlightRef.current = false;
       });
-  }, [active, count, onToggle]);
+  }, [active, count, onToggle, onError]);
 
   return { active, count, toggle };
 }

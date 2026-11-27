@@ -12,12 +12,12 @@ import type { FunctionReturnType } from 'convex/server';
 import { Text } from '@/ui/text';
 import { useBrand } from '@/theme/brand';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { useIsPendingRemoval } from '@/ui/toast';
+import { useIsPendingRemoval, useToast } from '@/ui/toast';
 import { groupedEdgeClass } from '@/ui/grouped-list';
 import { useOptimisticCountToggle } from '@/utils/pagination';
 import { cn } from '@/utils/cn';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
-import { timeAgo } from '../utils/community';
+import { communityErrorMessage, timeAgo } from '../utils/community';
 
 export type FeedPost = NonNullable<FunctionReturnType<typeof api.posts.get>>;
 
@@ -36,7 +36,16 @@ export const VoteButton = memo(function VoteButton({
   const brand = useBrand();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
-  const { active, count: displayCount, toggle } = useOptimisticCountToggle(voted, count, onPress);
+  const toast = useToast();
+  const onError = useCallback(
+    (error: unknown) => toast.show({ message: communityErrorMessage(t, error) }),
+    [toast, t]
+  );
+  const {
+    active,
+    count: displayCount,
+    toggle,
+  } = useOptimisticCountToggle(voted, count, onPress, onError);
 
   return (
     <Pressable

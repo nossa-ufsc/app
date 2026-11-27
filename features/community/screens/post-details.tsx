@@ -491,8 +491,16 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const brand = useBrand();
+  const toast = useToast();
   const [openImage, setOpenImage] = useState<string | null>(null);
+  // Última imagem aberta: o visor continua nela durante o fade de saída.
+  const [viewerImage, setViewerImage] = useState<string | null>(null);
   const [optimisticSaved, setOptimisticSaved] = useState<boolean | null>(null);
+
+  const handleOpenImage = useCallback((uri: string) => {
+    setViewerImage(uri);
+    setOpenImage(uri);
+  }, []);
 
   useEffect(() => {
     setOptimisticSaved(null);
@@ -504,8 +512,11 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
     Haptics.selectionAsync();
     const next = !saved;
     setOptimisticSaved(next);
-    onToggleSave().catch(() => setOptimisticSaved(null));
-  }, [saved, onToggleSave]);
+    onToggleSave().catch((error) => {
+      setOptimisticSaved(null);
+      toast.show({ message: communityErrorMessage(t, error) });
+    });
+  }, [saved, onToggleSave, toast, t]);
 
   return (
     <View className="pb-2">
@@ -542,10 +553,10 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
         <LinkifiedText className="mt-4 text-[17px] leading-6">{post.body}</LinkifiedText>
       ) : null}
       {post.linkPreview ? <LinkPreviewCard preview={post.linkPreview} /> : null}
-      <PostImages images={post.images} onOpen={setOpenImage} />
+      <PostImages images={post.images} onOpen={handleOpenImage} />
       {post.images.length > 0 ? (
         <ImageViewer
-          source={{ uri: openImage ?? post.images[0] }}
+          source={{ uri: viewerImage ?? post.images[0] }}
           visible={openImage !== null}
           onClose={() => setOpenImage(null)}
           accessibilityLabel={post.title}
@@ -854,11 +865,23 @@ export const PostDetailsScreen = () => {
     (userId: Id<'users'>) => confirmBlock(userId, false),
     [confirmBlock]
   );
+  // Comentário não tem "Desfazer": confirma antes.
   const handleDeleteComment = useCallback(
-    (commentId: Id<'comments'>) => {
-      removeComment({ commentId });
+    async (commentId: Id<'comments'>) => {
+      const confirmed = await confirm({
+        title: t('community.comment.deleteTitle'),
+        confirmLabel: t('community.comment.delete'),
+        destructive: true,
+      });
+      if (!confirmed) return;
+      try {
+        await removeComment({ commentId });
+        toast.show({ message: t('community.comment.deleted'), icon: 'trash-outline' });
+      } catch (error) {
+        Alert.alert(t('common.error'), communityErrorMessage(t, error));
+      }
     },
-    [removeComment]
+    [confirm, removeComment, toast, t]
   );
   const handleExpandRoot = useCallback((rootId: Id<'comments'>) => {
     setExpandedRoots((prev) => ({ ...prev, [rootId]: true }));

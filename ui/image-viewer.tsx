@@ -110,19 +110,22 @@ export const ImageViewer = ({ source, visible, onClose, accessibilityLabel }: Im
   const { width: W, height: H } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const { colors, isDarkColorScheme } = useColorScheme();
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  // O tamanho vale só para a imagem que o mediu: trocar de imagem não herda o da anterior.
+  const sourceKey = typeof source === 'number' ? `asset:${source}` : uri;
+  const [measured, setMeasured] = useState<{ key: string; w: number; h: number } | null>(null);
+  const size = measured?.key === sourceKey ? measured : null;
 
   useEffect(() => {
     if (!visible) return;
     let alive = true;
     // Lê do cache do expo-image (a imagem já apareceu na tela antes de abrir aqui).
     ExpoImage.loadAsync(source as string | number, { maxWidth: W * 2, maxHeight: H * 2 })
-      .then((ref) => alive && setSize({ w: ref.width, h: ref.height }))
-      .catch(() => alive && setSize({ w: W, h: H }));
+      .then((ref) => alive && setMeasured({ key: sourceKey, w: ref.width, h: ref.height }))
+      .catch(() => alive && setMeasured({ key: sourceKey, w: W, h: H }));
     return () => {
       alive = false;
     };
-  }, [source, visible, W, H]);
+  }, [source, sourceKey, visible, W, H]);
 
   // Tamanho da imagem "contida" na tela (o que se vê com zoom 1x).
   const fit = size ? Math.min(W / size.w, H / size.h) : 1;
@@ -360,6 +363,7 @@ export const ImageViewer = ({ source, visible, onClose, accessibilityLabel }: Im
             onPress={onClose}
             hitSlop={10}
             accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
             className="absolute left-4 h-9 w-9 items-center justify-center rounded-full bg-black/45 active:opacity-70"
             style={{ top: top + 12 }}>
             <Ionicons name="close" size={22} color="white" />

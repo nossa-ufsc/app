@@ -194,6 +194,9 @@
       "placeholder": "Escreva um comentário",
       "send": "Enviar comentário",
       "replyingTo": "Respondendo a {{name}}",
+      "loadMoreReplies": "Ver mais respostas",
+      "deleteTitle": "Apagar este comentário?",
+      "deleted": "Comentário apagado",
       "title": "Comentários"
     },
     "report": {

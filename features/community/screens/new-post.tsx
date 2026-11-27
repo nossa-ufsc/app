@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -15,8 +15,12 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAction, useMutation } from 'convex/react';
 import { useTranslation } from 'react-i18next';
+import { ConvexError } from 'convex/values';
 
 import { api } from '@/convex/_generated/api';
+import { extractLinks, LINK_LIMITS } from '@/convex/lib/links';
+import { convex } from '@/utils/convex';
+import { useConfirmDiscard } from '@/utils/use-confirm-discard';
 import { Text } from '@/ui/text';
 import { HeaderTextButton } from '@/ui/header-text-button';
 import { useBrand } from '@/theme/brand';
@@ -44,6 +48,8 @@ import {
 
 const TITLE_MAX = 140;
 const BODY_MAX = 4000;
+/** Abaixo da janela do cron de órfãos, com folga. */
+const UPLOAD_REUSE_MS = 45 * 60 * 1000;
 
 export const NewPostScreen = () => {
   const { t } = useTranslation();
@@ -65,6 +71,20 @@ export const NewPostScreen = () => {
   const [refusedFiles, setRefusedFiles] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Anexos já enviados, para a nova tentativa não reenviar. Zera após o `create`: o
+  // servidor apaga os anexos de publicação recusada.
+  const uploaded = useRef(new Map<string, { storageId: Id<'_storage'>; uploadedAt: number }>());
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    []
+  );
+
+  const hasDraft =
+    title.trim().length > 0 || body.trim().length > 0 || images.length > 0 || files.length > 0;
+  const { cancel, leave } = useConfirmDiscard(hasDraft);
 
   const needsGuidelines = !!profile && !profile.acceptedGuidelinesAt;
   const canSubmit = title.trim().length >= 3 && !isSubmitting;
@@ -128,6 +148,29 @@ export const NewPostScreen = () => {
     setRefusedFiles(refused);
   };
 
+  const uploadOnce = async (key: string, upload: () => Promise<Id<'_storage'>>) => {
+    const cached = uploaded.current.get(key);
+    if (cached && Date.now() - cached.uploadedAt < UPLOAD_REUSE_MS) return cached.storageId;
+    const storageId = await upload();
+    uploaded.current.set(key, { storageId, uploadedAt: Date.now() });
+    return storageId;
+  };
+
+  // Confere antes de subir anexos; limite de envio e suspensão só o servidor sabe.
+  const precheck = async (): Promise<string | null> => {
+    if (extractLinks(`${title.trim()}\n${body.trim()}`).length > LINK_LIMITS.perPost) {
+      return t('community.errors.TOO_MANY_LINKS');
+    }
+    if (scope === 'subject' && params.subjectCode && images.length + files.length > 0) {
+      const classroom = await convex.query(api.classrooms.getClassroomSummary, {
+        subjectCode: params.subjectCode,
+        previewLimit: 0,
+      });
+      if (!classroom) return t('community.errors.NOT_ENROLLED');
+    }
+    return null;
+  };
+
   /** Envia os anexos um por um (arquivos grandes não disputam a conexão). */
   const uploadAttachments = async () => {
     const count = images.length + files.length;
@@ -140,14 +183,20 @@ export const NewPostScreen = () => {
 
     const imageIds: Id<'_storage'>[] = [];
     for (const uri of images) {
-      imageIds.push(await uploadPostImage(uri));
+      imageIds.push(await uploadOnce(`image:${uri}`, () => uploadPostImage(uri)));
       tick();
     }
     // Pequena (~15 KB) e fora da contagem do progresso.
-    const thumbId = images[0] ? await uploadPostThumbnail(images[0]) : undefined;
+    const first = images[0];
+    const thumbId = first
+      ? await uploadOnce(`thumb:${first}`, () => uploadPostThumbnail(first))
+      : undefined;
     const fileRefs: { storageId: Id<'_storage'>; name: string }[] = [];
     for (const file of files) {
-      fileRefs.push({ storageId: await uploadPostFile(file), name: file.name });
+      fileRefs.push({
+        storageId: await uploadOnce(`file:${file.uri}`, () => uploadPostFile(file)),
+        name: file.name,
+      });
       tick();
     }
     return { imageIds, thumbId, fileRefs };
@@ -157,9 +206,17 @@ export const NewPostScreen = () => {
     if (!canSubmit) return;
     setIsSubmitting(true);
     setProblem(null);
+    let sent = false;
     try {
       if (needsGuidelines) await acceptGuidelines({});
+      const refused = await precheck();
+      if (refused) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setProblem(refused);
+        return;
+      }
       const { imageIds, thumbId, fileRefs } = await uploadAttachments();
+      sent = true;
       const result = await createPost({
         scope,
         subjectCode: scope === 'subject' ? params.subjectCode : undefined,
@@ -171,7 +228,9 @@ export const NewPostScreen = () => {
       });
       if (result.ok) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        router.replace({ pathname: '/post/[id]', params: { id: result.postId } });
+        if (mounted.current) {
+          leave(() => router.replace({ pathname: '/post/[id]', params: { id: result.postId } }));
+        }
         return;
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -187,8 +246,13 @@ export const NewPostScreen = () => {
         setProblem(moderationMessage(t, result.moderation));
       }
     } catch (error) {
+      // Algum anexo já não existe no servidor: a próxima tentativa sobe tudo de novo.
+      if (error instanceof ConvexError && error.data?.code === 'NOT_FOUND') {
+        uploaded.current.clear();
+      }
       setProblem(communityErrorMessage(t, error));
     } finally {
+      if (sent) uploaded.current.clear();
       setIsSubmitting(false);
       setUploadProgress(null);
     }
@@ -202,7 +266,11 @@ export const NewPostScreen = () => {
         options={{
           title: t('community.newPost.title'),
           headerLeft: () => (
-            <Pressable hitSlop={10} onPress={() => router.back()}>
+            <Pressable
+              hitSlop={10}
+              onPress={cancel}
+              disabled={isSubmitting}
+              className={cn(isSubmitting && 'opacity-40')}>
               <Text className="text-[17px]">{t('common.cancel')}</Text>
             </Pressable>
           ),
