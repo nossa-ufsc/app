@@ -1,0 +1,494 @@
+import { defineSchema, defineTable } from 'convex/server';
+import { v } from 'convex/values';
+import {
+  academicCalendarDayValidator,
+  academicCalendarSourceValidator,
+  campusValidator,
+  contentStatusValidator,
+  deadlineTypeValidator,
+  eventAgeRatingValidator,
+  eventCategoryValidator,
+  eventSourceValidator,
+  eventStatusValidator,
+  postAttachmentValidator,
+  linkPreviewValidator,
+  menuValidator,
+  busNetworkValidator,
+  notificationKindValidator,
+  postCampusValidator,
+  socialLinksValidator,
+  userPrivacyValidator,
+} from './validators';
+
+export default defineSchema({
+  /**
+   * Usuários autenticados via CAGR OAuth (identidade real vinculada à matrícula).
+   * `enrollmentNumber` é privado e nunca deve ser retornado em perfis públicos.
+   */
+  users: defineTable({
+    enrollmentNumber: v.string(),
+    fullName: v.string(),
+    displayName: v.string(),
+    avatarStorageId: v.optional(v.id('_storage')),
+    /** Avatar em 144px para as listas. Sem ela (contas antigas), as listas usam o avatar. */
+    avatarThumbStorageId: v.optional(v.id('_storage')),
+    bio: v.optional(v.string()),
+    /** Nome do curso vindo do CAGR (`getInformacaoAluno`). Não editável pelo aluno. */
+    course: v.optional(v.string()),
+    /** Código do curso no CAGR — chave das futuras comunidades de curso. */
+    courseCode: v.optional(v.string()),
+    campus: v.optional(campusValidator),
+    socialLinks: v.optional(socialLinksValidator),
+    privacy: userPrivacyValidator,
+    badges: v.array(v.string()),
+    isReviewerDemo: v.optional(v.boolean()),
+    /** Suspensão pela moderação (rota /admin/moderation): bloqueia login, sessão e publicação. */
+    suspendedAt: v.optional(v.number()),
+    acceptedGuidelinesAt: v.optional(v.number()),
+    profileCompletedAt: v.optional(v.number()),
+    /** Categorias de push da comunidade; ausente = ligada. */
+    pushPrefs: v.optional(
+      v.object({
+        replies: v.optional(v.boolean()),
+        votes: v.optional(v.boolean()),
+        classroom: v.optional(v.boolean()),
+      })
+    ),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_enrollment', ['enrollmentNumber'])
+    .index('by_campus', ['campus'])
+    .index('by_course', ['courseCode']),
+
+  /**
+   * Sessões de refresh token do app mobile para emitir novos JWTs RS256 sem
+   * exigir re-login frequente no CAS da UFSC.
+   */
+  authSessions: defineTable({
+    userId: v.id('users'),
+    refreshTokenHash: v.string(),
+    expiresAt: v.number(),
+    revokedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index('by_refresh_token_hash', ['refreshTokenHash'])
+    .index('by_user', ['userId'])
+    .index('by_expires', ['expiresAt']),
+
+  /**
+   * Disciplinas importadas pelo aluno no semestre — alimenta salas de matéria,
+   * colegas de turma (opt-in) e calendário colaborativo.
+   */
+  enrollments: defineTable({
+    userId: v.id('users'),
+    semester: v.number(),
+    subjectCode: v.string(),
+    subjectName: v.string(),
+    classGroup: v.string(),
+    campus: v.optional(campusValidator),
+    updatedAt: v.number(),
+  })
+    .index('by_user_semester', ['userId', 'semester'])
+    .index('by_user_subject_semester', ['userId', 'subjectCode', 'semester'])
+    .index('by_subject_semester_group', ['subjectCode', 'semester', 'classGroup']),
+
+  /**
+   * Cardápios dos Restaurantes Universitários (migrado de Supabase `menus`).
+   */
+  menus: defineTable({
+    restaurantKey: v.string(),
+    menu: menuValidator,
+    updatedAt: v.number(),
+  }).index('by_restaurant_key', ['restaurantKey']),
+
+  /**
+   * Calendários Acadêmicos oficiais do DAE por semestre × campus
+   * (migrado de Supabase `academic_calendars`).
+   */
+  academicCalendars: defineTable({
+    semester: v.string(),
+    campus: campusValidator,
+    startDate: v.string(),
+    endDate: v.string(),
+    weeks: v.number(),
+    recoveryStart: v.union(v.string(), v.null()),
+    recoveryEnd: v.union(v.string(), v.null()),
+    recessStart: v.string(),
+    classDaysByWeekday: v.array(v.number()),
+    totalClassDays: v.number(),
+    holidays: v.array(academicCalendarDayValidator),
+    nonClassDays: v.array(academicCalendarDayValidator),
+    /** Último resultado de ajustes de matrícula (DAE) — a grade nova já está no CAGR. */
+    enrollmentResultDate: v.optional(v.union(v.string(), v.null())),
+    source: academicCalendarSourceValidator,
+    updatedAt: v.number(),
+  }).index('by_semester_campus', ['semester', 'campus']),
+
+  /**
+   * Eventos do campus: cadastrados por alunos, Cheers ou calendário oficial UFSC
+   * (migrado de Supabase `events`).
+   */
+  events: defineTable({
+    externalId: v.optional(v.string()),
+    name: v.string(),
+    startDate: v.string(),
+    endDate: v.string(),
+    location: v.string(),
+    imageUrl: v.optional(v.string()),
+    imageStorageId: v.optional(v.id('_storage')),
+    campus: campusValidator,
+    createdByUserId: v.optional(v.id('users')),
+    createdBy: v.object({
+      name: v.string(),
+      enrollmentNumber: v.optional(v.string()),
+    }),
+    ticketUrl: v.optional(v.union(v.string(), v.null())),
+    status: eventStatusValidator,
+    source: eventSourceValidator,
+    description: v.optional(v.union(v.string(), v.null())),
+    tags: v.optional(v.union(v.array(v.string()), v.null())),
+    category: v.optional(v.union(eventCategoryValidator, v.null())),
+    infoUrl: v.optional(v.union(v.string(), v.null())),
+    isFree: v.optional(v.union(v.boolean(), v.null())),
+    isAllDay: v.optional(v.boolean()),
+    instagramUrl: v.optional(v.union(v.string(), v.null())),
+    ageRating: v.optional(v.union(eventAgeRatingValidator, v.null())),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index('by_campus_status_end', ['campus', 'status', 'endDate'])
+    .index('by_campus_status_category_end', ['campus', 'status', 'category', 'endDate'])
+    .index('by_status_created', ['status', 'createdAt'])
+    .index('by_creator', ['createdByUserId', 'createdAt'])
+    .index('by_external_id', ['externalId']),
+
+  /**
+   * Motor único de postagens: cobre o Fórum Geral (`scope: 'general'`)
+   * e as Salas por Matéria (`scope: 'subject'`).
+   */
+  posts: defineTable({
+    scope: v.union(v.literal('general'), v.literal('subject')),
+    campus: postCampusValidator,
+    subjectCode: v.optional(v.string()),
+    semester: v.optional(v.number()),
+    classGroup: v.optional(v.string()),
+    flair: v.string(),
+    authorId: v.id('users'),
+    title: v.string(),
+    body: v.string(),
+    /** Posts antigos: uma imagem só. Os novos usam `attachments`. */
+    imageStorageId: v.optional(v.id('_storage')),
+    /** Imagens e documentos, na ordem em que aparecem. Regras em `lib/attachmentRules`. */
+    attachments: v.optional(v.array(postAttachmentValidator)),
+    linkPreview: v.optional(linkPreviewValidator),
+    upvotesCount: v.number(),
+    commentsCount: v.number(),
+    hotScore: v.number(),
+    /** Maior marco de votos já avisado ao autor (tirar e repor o voto não avisa de novo). */
+    lastNotifiedMilestone: v.optional(v.number()),
+    status: contentStatusValidator,
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_scope_campus_hot', ['scope', 'campus', 'status', 'hotScore'])
+    .index('by_scope_campus_created', ['scope', 'campus', 'status', 'createdAt'])
+    .index('by_scope_campus_flair_hot', ['scope', 'campus', 'status', 'flair', 'hotScore'])
+    .index('by_scope_campus_flair_created', ['scope', 'campus', 'status', 'flair', 'createdAt'])
+    // Sala da matéria: só existe dentro de um semestre (os posts são apagados no fim dele).
+    .index('by_subject_semester_created', [
+      'scope',
+      'subjectCode',
+      'semester',
+      'status',
+      'createdAt',
+    ])
+    .index('by_subject_semester_hot', ['scope', 'subjectCode', 'semester', 'status', 'hotScore'])
+    .index('by_subject_semester_flair_created', [
+      'scope',
+      'subjectCode',
+      'semester',
+      'status',
+      'flair',
+      'createdAt',
+    ])
+    .index('by_subject_semester_flair_hot', [
+      'scope',
+      'subjectCode',
+      'semester',
+      'status',
+      'flair',
+      'hotScore',
+    ])
+    .index('by_subject_semester_group_created', [
+      'scope',
+      'subjectCode',
+      'semester',
+      'classGroup',
+      'status',
+      'createdAt',
+    ])
+    .index('by_subject_semester_group_hot', [
+      'scope',
+      'subjectCode',
+      'semester',
+      'classGroup',
+      'status',
+      'hotScore',
+    ])
+    .index('by_subject_semester_group_flair_created', [
+      'scope',
+      'subjectCode',
+      'semester',
+      'classGroup',
+      'status',
+      'flair',
+      'createdAt',
+    ])
+    .index('by_subject_semester_group_flair_hot', [
+      'scope',
+      'subjectCode',
+      'semester',
+      'classGroup',
+      'status',
+      'flair',
+      'hotScore',
+    ])
+    .index('by_status_updated', ['status', 'updatedAt'])
+    .index('by_scope_semester', ['scope', 'semester'])
+    .index('by_author', ['authorId', 'createdAt'])
+    .searchIndex('search_posts', {
+      searchField: 'title',
+      filterFields: ['scope', 'campus', 'subjectCode', 'status'],
+    }),
+
+  comments: defineTable({
+    postId: v.id('posts'),
+    parentCommentId: v.optional(v.id('comments')),
+    authorId: v.id('users'),
+    body: v.string(),
+    upvotesCount: v.number(),
+    lastNotifiedMilestone: v.optional(v.number()),
+    status: contentStatusValidator,
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_post_created', ['postId', 'createdAt'])
+    .index('by_post_parent_created', ['postId', 'parentCommentId', 'createdAt'])
+    .index('by_author', ['authorId', 'createdAt'])
+    .index('by_status_updated', ['status', 'updatedAt']),
+
+  votes: defineTable({
+    userId: v.id('users'),
+    targetType: v.union(v.literal('post'), v.literal('comment')),
+    targetId: v.string(),
+    value: v.literal(1),
+    createdAt: v.number(),
+  })
+    .index('by_user_target', ['userId', 'targetType', 'targetId'])
+    .index('by_target', ['targetType', 'targetId']),
+
+  savedPosts: defineTable({
+    userId: v.id('users'),
+    postId: v.id('posts'),
+    savedAt: v.number(),
+  })
+    .index('by_user_saved', ['userId', 'savedAt'])
+    .index('by_user_post', ['userId', 'postId'])
+    .index('by_post', ['postId']),
+
+  reports: defineTable({
+    reporterId: v.id('users'),
+    targetType: v.union(
+      v.literal('post'),
+      v.literal('comment'),
+      v.literal('deadline'),
+      v.literal('user')
+    ),
+    targetId: v.string(),
+    reason: v.string(),
+    details: v.optional(v.string()),
+    /**
+     * Se a denúncia conta para a ocultação automática. Falso para contas novas e para a
+     * conta demo da revisão das lojas (ausente = conta, para denúncias antigas).
+     */
+    countsTowardHide: v.optional(v.boolean()),
+    /** Descartada pela moderação ao restaurar o conteúdo: deixa de contar, mas impede re-denúncia. */
+    dismissedAt: v.optional(v.number()),
+    createdAt: v.number(),
+  })
+    .index('by_target', ['targetType', 'targetId'])
+    .index('by_reporter_target', ['reporterId', 'targetType', 'targetId']),
+
+  blocks: defineTable({
+    blockerId: v.id('users'),
+    blockedUserId: v.id('users'),
+    createdAt: v.number(),
+  }).index('by_pair', ['blockerId', 'blockedUserId']),
+
+  /**
+   * Calendário colaborativo da turma: alunos compartilham datas de provas/trabalhos
+   * e colegas confirmam ou salvam com 1 toque na própria agenda.
+   */
+  sharedDeadlines: defineTable({
+    subjectCode: v.string(),
+    semester: v.number(),
+    classGroup: v.optional(v.string()),
+    title: v.string(),
+    type: deadlineTypeValidator,
+    date: v.string(),
+    description: v.optional(v.string()),
+    createdBy: v.id('users'),
+    confirmationsCount: v.number(),
+    /** Quando a turma foi avisada por push (uma vez, ao chegar a 2 confirmações). */
+    classNotifiedAt: v.optional(v.number()),
+    status: contentStatusValidator,
+    createdAt: v.number(),
+  })
+    .index('by_subject_semester_status_date', ['subjectCode', 'semester', 'status', 'date'])
+    .index('by_subject_semester_status_type_date', [
+      'subjectCode',
+      'semester',
+      'status',
+      'type',
+      'date',
+    ])
+    .index('by_subject_semester_status_creator_date', [
+      'subjectCode',
+      'semester',
+      'status',
+      'createdBy',
+      'date',
+    ])
+    .index('by_creator', ['createdBy', 'createdAt'])
+    .index('by_status_created', ['status', 'createdAt'])
+    .index('by_semester', ['semester']),
+
+  sharedDeadlineConfirmations: defineTable({
+    deadlineId: v.id('sharedDeadlines'),
+    userId: v.id('users'),
+    createdAt: v.number(),
+  })
+    .index('by_deadline_user', ['deadlineId', 'userId'])
+    .index('by_user', ['userId']),
+
+  /**
+   * Linhas de ônibus que passam por cada campus (pipeline nossa-ufsc/onibus-ufsc, um documento
+   * por campus, substituído a cada coleta diária).
+   */
+  busNetworks: defineTable({
+    campus: campusValidator,
+    network: busNetworkValidator,
+    updatedAt: v.number(),
+  }).index('by_campus', ['campus']),
+
+  /**
+   * Arquivos do storage já vinculados a algo (post, avatar, evento), com dono. Só se anexa
+   * um arquivo que ninguém reivindicou, e o que fica sem vínculo é apagado pelo cron.
+   */
+  uploads: defineTable({
+    storageId: v.id('_storage'),
+    ownerId: v.id('users'),
+    /**
+     * `post` é imagem de post; `postThumb`, a miniatura dela na lista; `avatarThumb`, o
+     * avatar em tamanho de lista; `postFile`, documento anexado na sala da matéria.
+     */
+    kind: v.union(
+      v.literal('post'),
+      v.literal('postThumb'),
+      v.literal('avatar'),
+      v.literal('avatarThumb'),
+      v.literal('event'),
+      v.literal('postFile')
+    ),
+    createdAt: v.number(),
+  })
+    .index('by_storage', ['storageId'])
+    .index('by_owner', ['ownerId']),
+
+  /**
+   * Aparelhos que recebem push (Expo Push Service). Um por instalação do app: a mesma pessoa
+   * pode ter vários, e um token nunca fica em duas contas. Preso à sessão de login: revogar a
+   * sessão (logout, suspensão, exclusão) apaga o aparelho junto.
+   */
+  pushDevices: defineTable({
+    userId: v.id('users'),
+    /** `ExponentPushToken[...]`. */
+    token: v.string(),
+    /** Id aleatório gerado pelo app na instalação (sobrevive a troca de conta no aparelho). */
+    installationId: v.string(),
+    /** Sessão do JWT (`sid`) que registrou o aparelho; ausente em JWTs antigos. */
+    sessionId: v.optional(v.id('authSessions')),
+    platform: v.union(v.literal('ios'), v.literal('android')),
+    /** Idioma do app, para montar o texto do push no servidor. */
+    locale: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_user', ['userId'])
+    .index('by_token', ['token'])
+    .index('by_installation', ['installationId'])
+    .index('by_session', ['sessionId']),
+
+  /**
+   * Tickets do Expo Push aguardando o recibo de entrega (`push.checkReceipts`), que diz se o
+   * aparelho ainda existe. Só guarda ids, nunca o texto do push.
+   */
+  pushTickets: defineTable({
+    ticketId: v.string(),
+    deviceId: v.id('pushDevices'),
+    token: v.string(),
+    createdAt: v.number(),
+  }).index('by_created', ['createdAt']),
+
+  /**
+   * Atividade da comunidade para uma pessoa (base dos pushes e da futura tela de Atividade).
+   * Atividades do mesmo tipo no mesmo alvo, dentro da janela de envio, viram uma linha só
+   * ("Ana e mais 2 comentaram"). Guarda ids, nunca texto: o texto é montado no envio.
+   */
+  notifications: defineTable({
+    recipientId: v.id('users'),
+    kind: notificationKindValidator,
+    /** Alvo do agrupamento: post, comentário, data ou `alvo:marco`. */
+    targetKey: v.string(),
+    postId: v.optional(v.id('posts')),
+    /** Comentário mais recente (o push abre nele). */
+    commentId: v.optional(v.id('comments')),
+    deadlineId: v.optional(v.id('sharedDeadlines')),
+    /** Últimas pessoas que agiram (mais recente primeiro), no máximo 5. */
+    actorIds: v.array(v.id('users')),
+    actorCount: v.number(),
+    milestone: v.optional(v.number()),
+    /** Envio agendado e ainda não feito: novas atividades entram nesta linha. */
+    pendingUntil: v.optional(v.number()),
+    sentAt: v.optional(v.number()),
+    readAt: v.optional(v.number()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_recipient_target', ['recipientId', 'kind', 'targetKey'])
+    .index('by_recipient', ['recipientId', 'updatedAt'])
+    .index('by_post', ['postId'])
+    .index('by_deadline', ['deadlineId'])
+    .index('by_updated', ['updatedAt']),
+
+  /** Token buckets do rate limiting (ver `lib/rateLimit.ts`). */
+  rateLimits: defineTable({
+    name: v.string(),
+    key: v.string(),
+    tokens: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_name_key', ['name', 'key'])
+    .index('by_updated', ['updatedAt']),
+
+  /**
+   * "Em alta na semana" pré-calculado por campus (cron em `posts.refreshTrending`): só a
+   * ordem dos ids, num documento pequeno, no lugar de reler 400 posts a cada voto.
+   */
+  trendingPosts: defineTable({
+    campus: postCampusValidator,
+    postIds: v.array(v.id('posts')),
+    updatedAt: v.number(),
+  }).index('by_campus', ['campus']),
+});

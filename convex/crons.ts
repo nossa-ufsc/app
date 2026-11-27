@@ -1,0 +1,39 @@
+import { cronJobs } from 'convex/server';
+import { internal } from './_generated/api';
+
+const crons = cronJobs();
+
+// Salas de matéria duram um semestre: apaga o conteúdo de semestres encerrados.
+crons.daily(
+  'purge ended semesters',
+  { hourUTC: 7, minuteUTC: 0 },
+  internal.semesterCleanup.purgeEndedSemesters,
+  {}
+);
+
+// "Em alta na semana": um documento por campus em vez de reler centenas de posts a cada voto.
+crons.interval('refresh trending posts', { minutes: 10 }, internal.posts.refreshTrending, {});
+
+// Arquivos enviados e nunca anexados (post desistido, upload abusivo).
+crons.hourly('purge orphan uploads', { minuteUTC: 17 }, internal.uploads.purgeOrphans, {});
+
+// Sessões vencidas e buckets de rate limit parados.
+crons.daily(
+  'purge expired sessions and rate limits',
+  { hourUTC: 7, minuteUTC: 30 },
+  internal.authInternal.purgeExpired,
+  {}
+);
+
+// Recibos do Expo Push: apaga aparelhos que não existem mais (app desinstalado, token trocado).
+crons.interval('check push receipts', { minutes: 30 }, internal.push.checkReceipts, {});
+
+// Atividade da comunidade com mais de 60 dias.
+crons.daily(
+  'purge old notifications',
+  { hourUTC: 8, minuteUTC: 0 },
+  internal.notifications.purgeOld,
+  {}
+);
+
+export default crons;

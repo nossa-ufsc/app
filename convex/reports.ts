@@ -1,0 +1,126 @@
+import { v } from 'convex/values';
+import { mutation, type MutationCtx } from './_generated/server';
+import type { Doc, Id } from './_generated/dataModel';
+import { requireCurrentUser } from './lib/auth';
+import { canAccessPost, fail, getEnrollment, LIMITS, reportsNeededToHide } from './lib/community';
+import { consumeRateLimit } from './lib/rateLimit';
+import { notify } from './notifications';
+
+export const reportReasonValidator = v.union(
+  v.literal('harassment'),
+  v.literal('sexual'),
+  v.literal('political'),
+  v.literal('spam'),
+  v.literal('other')
+);
+
+type ReportableType = 'post' | 'comment' | 'deadline';
+
+/** Carrega o alvo só se quem denuncia consegue vê-lo; senão `NOT_FOUND`. */
+async function loadVisibleTarget(
+  ctx: MutationCtx,
+  viewer: Doc<'users'>,
+  targetType: ReportableType,
+  targetId: string
+) {
+  if (targetType === 'post') {
+    const id = ctx.db.normalizeId('posts', targetId);
+    const post = id ? await ctx.db.get(id) : null;
+    if (!post || !(await canAccessPost(ctx, viewer, post))) return fail('NOT_FOUND');
+    return { doc: post, authorId: post.authorId, votes: post.upvotesCount };
+  }
+  if (targetType === 'comment') {
+    const id = ctx.db.normalizeId('comments', targetId);
+    const comment = id ? await ctx.db.get(id) : null;
+    const post = comment ? await ctx.db.get(comment.postId) : null;
+    if (
+      !comment ||
+      comment.status !== 'active' ||
+      !post ||
+      !(await canAccessPost(ctx, viewer, post))
+    )
+      return fail('NOT_FOUND');
+    return { doc: comment, authorId: comment.authorId, votes: comment.upvotesCount };
+  }
+  const id = ctx.db.normalizeId('sharedDeadlines', targetId);
+  const deadline = id ? await ctx.db.get(id) : null;
+  if (
+    !deadline ||
+    deadline.status !== 'active' ||
+    !(await getEnrollment(ctx, viewer._id, deadline.subjectCode, deadline.semester))
+  )
+    return fail('NOT_FOUND');
+  return { doc: deadline, authorId: deadline.createdBy, votes: deadline.confirmationsCount };
+}
+
+/** Denúncias de contas novas e da conta demo ficam registradas, mas não ocultam nada. */
+const reportCounts = (reporter: Doc<'users'>) =>
+  !reporter.isReviewerDemo && Date.now() - reporter.createdAt >= LIMITS.reporterMinAgeMs;
+
+/**
+ * Denúncia de post, comentário ou data compartilhada. Cada pessoa denuncia uma vez; o
+ * conteúdo some sozinho quando as denúncias válidas chegam a `reportsNeededToHide`
+ * (requisito de UGC das lojas). A moderação revisa e restaura pela rota /admin/moderation.
+ */
+export const reportContent = mutation({
+  args: {
+    targetType: v.union(v.literal('post'), v.literal('comment'), v.literal('deadline')),
+    targetId: v.string(),
+    reason: reportReasonValidator,
+  },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx);
+    const target = await loadVisibleTarget(ctx, user, args.targetType, args.targetId);
+    if (target.authorId === user._id) fail('FORBIDDEN');
+
+    const existing = await ctx.db
+      .query('reports')
+      .withIndex('by_reporter_target', (q) =>
+        q.eq('reporterId', user._id).eq('targetType', args.targetType).eq('targetId', args.targetId)
+      )
+      .unique();
+    if (existing) return { alreadyReported: true, hidden: false };
+
+    await consumeRateLimit(ctx, 'report', user._id);
+    await ctx.db.insert('reports', {
+      reporterId: user._id,
+      targetType: args.targetType,
+      targetId: args.targetId,
+      reason: args.reason,
+      countsTowardHide: reportCounts(user),
+      createdAt: Date.now(),
+    });
+
+    const needed = reportsNeededToHide(target.votes);
+    const valid = (
+      await ctx.db
+        .query('reports')
+        .withIndex('by_target', (q) =>
+          q.eq('targetType', args.targetType).eq('targetId', args.targetId)
+        )
+        .take(Math.max(needed * 3, 100))
+    ).filter((report) => report.countsTowardHide !== false && !report.dismissedAt).length;
+
+    const hidden = valid >= needed;
+    if (hidden) {
+      await ctx.db.patch(target.doc._id, { status: 'hidden_by_reports' as const });
+      // Avisa o autor (anônimo: não diz quem denunciou).
+      await notify(ctx, {
+        recipientId: target.authorId,
+        kind: 'content_hidden',
+        targetKey: `${args.targetType}:${args.targetId}`,
+        ...(args.targetType === 'post' ? { postId: target.doc._id as Id<'posts'> } : {}),
+        ...(args.targetType === 'comment'
+          ? {
+              commentId: target.doc._id as Id<'comments'>,
+              postId: (target.doc as Doc<'comments'>).postId,
+            }
+          : {}),
+        ...(args.targetType === 'deadline'
+          ? { deadlineId: target.doc._id as Id<'sharedDeadlines'> }
+          : {}),
+      });
+    }
+    return { alreadyReported: false, hidden };
+  },
+});

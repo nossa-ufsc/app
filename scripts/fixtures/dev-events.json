@@ -1,0 +1,128 @@
+[
+  {
+    "id": "3bf11a12-107f-464f-970d-05ea313c2dd6",
+    "name": "Cine Meridianum – O Nome da Rosa",
+    "start_date": "2026-11-26T17:00:00+00:00",
+    "end_date": "2026-11-26T19:00:00+00:00",
+    "location": "Auditório do Bloco E, do Centro de Filosofia e Ciências Humanas (CFH)",
+    "image_url": "https://noticias.ufsc.br/files/2026/09/o-nome-da-rosa-725x1024.jpg",
+    "campus": "florianopolis",
+    "ticket_url": null,
+    "source": "ufsc",
+    "source_id": "agecom:296383",
+    "description": "O Cine Meridianum, promovido pelo Núcleo Interdisciplinar de Estudos Medievais (Meridianum) da Universidade Federal de Santa Catarina (UFSC), exibe o filme O Nome do Rosa, 1986, de Jean-Jacques Annaud, no dia 26 de novembro, às 14 horas no Auditório do Bloco E, do Centro de Filosofia e Ciências Humanas (CFH). A entrada é gratuita e aberta ao público, com direito a certificado. Ao final da exibição haverá roda de debates.\n\nSinopse\n\nNo século XIV, o monge franciscano Guilherme de Baskerville e seu jovem noviço chegam a uma conferência e descobrem que vários monges foram assassinados em circunstâncias misteriosas. Para solucionar os crimes, Guilherme precisa se rebelar contra a autoridade da Igreja e combater a conspiração obscura dos monges do mosteiro, usando apenas sua inteligência, que é considerável.\n\nPara mais informações acesse o site e o Instagram do Meridianum.",
+    "tags": [
+      "cinema",
+      "debate",
+      "filme",
+      "centro de filosofia e ciência humanas (cfh)",
+      "cine meridianum",
+      "filme o nome da rosa"
+    ],
+    "category": "palestra",
+    "info_url": "https://noticias.ufsc.br/event/cine-meridianum-o-nome-da-rosa/",
+    "is_free": true,
+    "is_all_day": false,
+    "instagram_url": null,
+    "age_rating": null,
+    "created_by": {
+      "name": "Agecom UFSC"
+    }
+  },
+  {
+    "id": "ac21a718-b94e-4881-9a3f-1ede8b8c751c",
+    "name": "Futequila da 26.1",
+    "start_date": "2026-11-28T18:30:00+00:00",
+    "end_date": "2026-11-29T05:00:00+00:00",
+    "location": "B 12",
+    "image_url": "https://uploads.cheers.com.br/media/event/banner/6526a16f53a94ec0aae9a4a8ef5d9427797de4f98a883bd29929dabafca334a8.jpeg?v=1.193",
+    "campus": "florianopolis",
+    "ticket_url": "https://cheers.com.br/evento/futequila-da-261-37331",
+    "source": "cheers",
+    "source_id": "37331",
+    "description": null,
+    "tags": null,
+    "category": null,
+    "info_url": null,
+    "is_free": null,
+    "is_all_day": false,
+    "instagram_url": "https://instagram.com/medufsc26.1",
+    "age_rating": "free",
+    "created_by": {
+      "name": "Sistema"
+    }
+  },
+  {
+    "id": "bccdc34c-b447-47f3-b5b3-4926daeb0a3d",
+    "name": "Tomatudo 11ª edição - Solta a Bolha",
+    "start_date": "2026-11-29T01:00:18+00:00",
+    "end_date": "2026-11-29T08:00:18+00:00",
+    "location": "Atoa na Joa",
+    "image_url": "https://uploads.cheers.com.br/media/event/banner/6126c662d95e2a6025965946466419d81c2afeb1bc89ee9fde106eb9e3d79165.webp?v=1.193",
+    "campus": "florianopolis",
+    "ticket_url": "https://cheers.com.br/evento/tomatudo-11a-edicao-solta-a-bolha-36532",
+    "source": "cheers",
+    "source_id": "36532",
+    "description": "OPEN BAR da Nutrição UFSC\n🍅 11ª Edição - Solta a Bolha 🫧\n🗓️ 28/11 - 22h\n📍 Atôa na Jôa - Praia da Joaquina",
+    "tags": null,
+    "category": null,
+    "info_url": null,
+    "is_free": null,
+    "is_all_day": false,
+    "instagram_url": "https://instagram.com/tomatudoufsc",
+    "age_rating": "18",
+    "created_by": {
+      "name": "Sistema"
+    }
+  },
+  {
+    "id": "c1cedf69-306f-47e9-a532-eb6e6c70b91b",
+    "name": "INCONTÁBEIS UFSC 4° EDIÇÃO",
+    "start_date": "2026-12-05T17:00:00+00:00",
+    "end_date": "2026-12-06T01:00:00+00:00",
+    "location": "Rua Goiabas, 2131 - Vargem Grande, Florianópolis - SC",
+    "image_url": "https://uploads.cheers.com.br/media/event/banner/9efc93e7ebcdaeff2add2d9289795736831626a570d4b3d9ccdb9a5e325e4d6f.jpg?v=1.193",
+    "campus": "florianopolis",
+    "ticket_url": "https://cheers.com.br/evento/incontabeis-ufsc-4-edicao-37760",
+    "source": "cheers",
+    "source_id": "37760",
+    "description": "🔥Vem aí a 4ª edição da INCONTÁBEIS!🔥\n\nJá separa o copo que a cerveja gelada te espera! 🍺\n\nCom pagodinho, piscininha, OPEN BAR, shots e muitas outras novidades.",
+    "tags": null,
+    "category": null,
+    "info_url": null,
+    "is_free": null,
+    "is_all_day": false,
+    "instagram_url": "https://instagram.com/incontabeisufsc",
+    "age_rating": "18",
+    "created_by": {
+      "name": "Sistema"
+    }
+  },
+  {
+    "id": "5e77ca2b-2025-4fb1-bf4e-d59c0e2550f6",
+    "name": "Encontro Latino-Americano de Análise de Redes Sociais",
+    "start_date": "2026-12-14T03:00:00+00:00",
+    "end_date": "2026-12-15T02:59:59+00:00",
+    "location": "Auditório do EFI",
+    "image_url": "https://noticias.ufsc.br/files/2026/05/cropped-RLARS2026.png",
+    "campus": "florianopolis",
+    "ticket_url": null,
+    "source": "ufsc",
+    "source_id": "agecom:291727",
+    "description": "O 8º Encontro Latino-Americano de Análise de Redes Sociais será realizado de 14 a 18 de dezembro de 2026, no Auditório do EFI, no Campus da Trindade, com organização do Grupo de Pesquisa Lemme Lab da Universidade Federal de Santa Catarina.\n\nO tema do evento é Os Desafios da Ars diante da Inteligência Artificial, dos Algoritmos e da Intolerância. Haverá sessões em que os participantes poderão apresentar, discutir e trocar experiências sobre seus trabalhos atuais. A programação, os conferencistas e detalhes sobre inscrição e submissão de trabalhos estão disponíveis no site.\n\nO Lemme Lab é um grupo de pesquisa vinculado ao curso de Design, ao Programa de Pós-graduação em Design (Pós-Design) e ao Programa de Pós Graduação em Engenharia, Gestão e Mídia do Conhecimento (PPGEGC) da Universidade Federal\n\nde Santa Catarina (UFSC). O foco é a pesquisa científica interdisciplinar aplicada à inovação, à gestão e às mídias por meio do design.",
+    "tags": [
+      "encontro",
+      "encontro latino-americano de análise de redes sociais",
+      "lemme lab"
+    ],
+    "category": "academico",
+    "info_url": "https://noticias.ufsc.br/event/encontro-latino-americano-de-analise-de-redes-sociais/",
+    "is_free": true,
+    "is_all_day": true,
+    "instagram_url": null,
+    "age_rating": null,
+    "created_by": {
+      "name": "Agecom UFSC"
+    }
+  }
+]

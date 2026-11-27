@@ -1,21 +1,23 @@
 import * as AuthSession from 'expo-auth-session';
 import { useEffect, useState } from 'react';
-import { Alert } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
-import { CAGRSystemResponse, Subject, User } from '@/types';
+import { Subject, User } from '@/types';
 import { useEnvironmentStore } from '../../../utils/use-environment-store';
-import { getEndTime, formatNumericTime, cagrDayIndexToJsIndex } from '../../../utils/time-mapping';
 import { generateSemesterCalendarFromPlan } from '../../../features/calendar/utils/generate-semester-calendar';
 import { getSemesterPlan } from '../../../features/calendar/hooks/use-semester-plan';
 import { withScheduleLock } from '../../../utils/use-rebuild-schedule';
 import { useCalendar } from '../../../features/calendar/hooks/use-calendar';
 import { useNotifications } from '@/utils/use-notifications';
-import { supabase } from '@/utils/supabase';
+import { convex, convexHttp, isConvexConfigured } from '@/utils/convex';
+import { clearConvexSession, setConvexSession } from '@/utils/convex-auth';
+import { api } from '@/convex/_generated/api';
 import { mockFetchSubjects, mockFetchUserInformation } from '../mocks/cagr-api';
 import { usePostHog } from 'posthog-react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { Alert } from 'react-native';
+import { useActionSheet } from '@/ui/action-sheet';
 
 // Temporarily disabled so the real CAGR OAuth flow runs in dev builds (instead of
 // the mock login). Set back to `__DEV__` to restore the dev mock. Guest mode still
@@ -23,20 +25,51 @@ import { useTranslation } from 'react-i18next';
 const isDev = false;
 
 const CLIENT_ID = process.env.EXPO_PUBLIC_CAGR_CLIENT_ID;
-const CLIENT_SECRET = process.env.EXPO_PUBLIC_CAGR_CLIENT_SECRET;
 
 const REDIRECT_URI = AuthSession.makeRedirectUri({
   scheme: CLIENT_ID,
   path: process.env.EXPO_PUBLIC_CAGR_REDIRECT_URI,
 });
-const STATE = process.env.EXPO_PUBLIC_CAGR_STATE;
 
 const UFSC_CAS = 'https://sistemas.ufsc.br';
-const API_URL = 'https://ws.ufsc.br/rest/CAGRUsuarioService/';
-const USER_TIME_GRID = 'getGradeHorarioAluno';
-const USER_INFO = 'getInformacaoAluno';
 
 const ACCESS_TOKEN_KEY = 'nossa_ufsc_access_token';
+
+/**
+ * Login em andamento (`state` aleatório + verifier PKCE do pedido). No Android o CAS
+ * volta por deep link (`+native-intent`), fora do `promptAsync`; o código só é aceito
+ * se o `state` bater com um login que o próprio app abriu há pouco. Sem isso, um link
+ * `nossa-ufsc://onboarding?code=...` de terceiros logaria o aparelho na conta de outra
+ * pessoa.
+ */
+const PENDING_LOGIN_KEY = 'nossa_ufsc_pending_oauth';
+const PENDING_LOGIN_MAX_AGE_MS = 10 * 60 * 1000;
+
+type PendingLogin = { state: string; codeVerifier?: string; createdAt: number };
+
+const savePendingLogin = async (request: AuthSession.AuthRequest | null) => {
+  if (!request?.state) return;
+  const pending: PendingLogin = {
+    state: request.state,
+    codeVerifier: request.codeVerifier,
+    createdAt: Date.now(),
+  };
+  await SecureStore.setItemAsync(PENDING_LOGIN_KEY, JSON.stringify(pending)).catch(() => {});
+};
+
+/** Lê e apaga o login pendente; `null` se não houver um válido para esse `state`. */
+const takePendingLogin = async (state: string | undefined): Promise<PendingLogin | null> => {
+  const raw = await SecureStore.getItemAsync(PENDING_LOGIN_KEY).catch(() => null);
+  await SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+  if (!raw || !state) return null;
+  try {
+    const pending = JSON.parse(raw) as PendingLogin;
+    const fresh = Date.now() - pending.createdAt < PENDING_LOGIN_MAX_AGE_MS;
+    return fresh && pending.state === state ? pending : null;
+  } catch {
+    return null;
+  }
+};
 
 const discovery = {
   authorizationEndpoint: `${UFSC_CAS}/oauth2.0/authorize`,
@@ -49,9 +82,16 @@ export interface UseCAGRLoginResult {
   isAuthenticated: boolean;
   isLoading: boolean;
   handleLogin: (options: { onSuccess: () => void; isGuest?: boolean }) => Promise<void>;
-  handleLogout: () => void;
-  reloadSubjects: () => Promise<void>;
-  handleForcedAuthentication: (code: string) => Promise<void>;
+  handleReviewerLogin: (reviewCode: string) => Promise<void>;
+  handleLogout: () => Promise<void>;
+  /**
+   * Recarrega a grade do CAGR. `skipConfirm`: quem chama já pediu confirmação (ex.: o
+   * aviso de semestre novo), então vai direto ao login do CAS se o token expirou.
+   */
+  reloadSubjects: (options?: {
+    skipConfirm?: boolean;
+  }) => Promise<{ semester: number | null; subjects: Subject[] }>;
+  handleForcedAuthentication: (code: string, state: string | undefined) => Promise<void>;
 }
 
 export const useCAGRLogin = (): UseCAGRLoginResult => {
@@ -68,6 +108,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   const posthog = usePostHog();
   const router = useRouter();
   const { t } = useTranslation();
+  const { confirm } = useActionSheet();
 
   const [isLoading, setIsLoading] = useState(false);
 
@@ -83,169 +124,127 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     }
   };
 
-  const [, response, promptAsync] = AuthSession.useAuthRequest(
+  // `state` e PKCE gerados pelo expo-auth-session a cada pedido (nada fixo no bundle).
+  const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
       clientId: CLIENT_ID!,
       redirectUri: REDIRECT_URI,
-      clientSecret: CLIENT_SECRET,
       responseType: 'code',
-      extraParams: {
-        state: STATE!,
-      },
     },
     discovery
   );
 
-  const fetchUserInformation = async (token: string): Promise<User> => {
-    try {
-      const response = await fetch(`${API_URL}${USER_INFO}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch user information: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      const user: User = {
-        id: data.matricula || data.enrollmentNumber,
-        name: data.nome || data.name,
-        enrollmentNumber: data.matricula || data.enrollmentNumber,
-      };
-
-      return user;
-    } catch (error) {
-      console.error('Error fetching user information:', error);
-      throw error;
-    }
-  };
-
-  const fetchSubjects = async (token: string): Promise<Subject[]> => {
-    try {
-      const response = await fetch(`${API_URL}${USER_TIME_GRID}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch subjects: ${response.statusText}`);
-      }
-
-      const data: CAGRSystemResponse = await response.json();
-
-      // Persist the semester so the calendar anchors to the correct start date.
-      if (typeof data.semestre === 'number') {
-        setSemester(data.semestre);
-      }
-
-      const subjects: Subject[] = [];
-
-      data.disciplinas?.forEach((subject) => {
-        const subjectTimes =
-          data.horarios
-            ?.filter((schedule) => schedule.codigoDisciplina === subject.codigoDisciplina)
-            .map((schedule) => {
-              const numericTime = parseInt(schedule.horario, 10);
-              const formattedStartTime = formatNumericTime(numericTime);
-              return {
-                weekDay: cagrDayIndexToJsIndex(schedule.diaSemana),
-                startTime: formattedStartTime,
-                endTime: getEndTime(formattedStartTime),
-                center: schedule.localizacaoCentro,
-                room: schedule.localizacaoEspacoFisico,
-              };
-            }) ?? [];
-
-        const professorData = data.professores?.find(
-          (p) => p.codigoDisciplina === subject.codigoDisciplina
-        );
-        const professors = professorData?.professores.map((p) => p.nomeProfessor) ?? [];
-
-        const classGroup =
-          data.horarios
-            ?.find((h) => h.codigoDisciplina === subject.codigoDisciplina)
-            ?.codigoTurma.trim() ?? '';
-
-        subjects.push({
-          id: subject.codigoDisciplina,
-          name: subject.nome,
-          code: subject.codigoDisciplina,
-          classGroup,
-          weeklyClassCount: subject.numeroAulas,
-          absences: [],
-          professors,
-          schedule: subjectTimes,
-        });
-      });
-
-      return subjects;
-    } catch (error) {
-      console.error('Error fetching subjects:', error);
-      throw error;
-    }
-  };
-
-  const exchangeCodeForToken = async (code: string): Promise<string> => {
-    try {
-      const tokenUrl = `${UFSC_CAS}/oauth2.0/accessToken?grant_type=authorization_code&code=${code}&client_id=${CLIENT_ID}&redirect_uri=${REDIRECT_URI}&client_secret=${CLIENT_SECRET}`;
-
-      const response = await fetch(tokenUrl);
-
-      if (!response.ok) {
-        throw new Error(`Failed to exchange code for token: ${response.statusText}`);
-      }
-
-      const responseText = await response.text();
-
-      const token = JSON.parse(responseText).access_token;
-
-      if (!token) {
-        throw new Error('Failed to parse access token from response');
-      }
-
-      return token;
-    } catch (error) {
-      console.error('Error exchanging code for token:', error);
-      throw error;
-    }
+  /** Abre o CAS guardando o pedido, para o retorno por deep link (Android) ser validado. */
+  const startCasLogin = async () => {
+    await savePendingLogin(request);
+    return promptAsync();
   };
 
   useEffect(() => {
     if (isAuthenticated) return;
     if (response?.type === 'success') {
-      const { code } = response.params;
-
-      handleAuthentication(code);
+      // O expo-auth-session já conferiu o `state` deste retorno.
+      SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+      handleAuthentication(response.params.code, request?.codeVerifier);
     } else if (response) {
       console.log('Authentication was not successful:', response.type);
       setIsLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response]);
+
+  const applyAuthenticatedPayload = async (payload: {
+    jwt: string;
+    refreshToken: string;
+    expiresAt: number;
+    cagrAccessToken: string | null;
+    user: {
+      id: string;
+      convexUserId: string;
+      name: string;
+      displayName: string;
+      enrollmentNumber: string;
+    };
+    semester: number | null;
+    subjects: Subject[];
+  }) => {
+    await setConvexSession({
+      jwt: payload.jwt,
+      refreshToken: payload.refreshToken,
+      expiresAt: payload.expiresAt,
+    });
+
+    if (payload.cagrAccessToken) {
+      await saveAccessToken(payload.cagrAccessToken);
+    }
+
+    const user: User = {
+      id: payload.user.id,
+      convexUserId: payload.user.convexUserId,
+      name: payload.user.name,
+      displayName: payload.user.displayName,
+      enrollmentNumber: payload.user.enrollmentNumber,
+    };
+
+    if (payload.semester !== null) {
+      setSemester(payload.semester);
+    }
+    setUser(user);
+    setSubjects(payload.subjects);
+  };
 
   const handleDevLogin = async () => {
     setIsLoading(true);
-    const userInfo = await mockFetchUserInformation();
-    setUser(userInfo);
+    try {
+      if (isConvexConfigured) {
+        // Sem fallback para o mock aqui: sem sessão Convex a Comunidade e o perfil ficam
+        // vazios/carregando. Se o login de dev falhar, a tela mostra o erro.
+        const campus = useEnvironmentStore.getState().campus ?? undefined;
+        const result = await convexHttp.action(api.authActions.loginDemoReviewer, {
+          reviewCode: 'dev',
+          campus,
+        });
+        await applyAuthenticatedPayload(result);
+        const calendarItems = generateSemesterCalendarFromPlan(result.subjects, getSemesterPlan());
+        calendarItems.forEach((item) => addClassItem(item));
+        setIsAuthenticated(true);
+        return;
+      }
 
-    const userSubjects = await mockFetchSubjects();
-    setSubjects(userSubjects);
+      const userInfo = await mockFetchUserInformation();
+      setUser(userInfo);
 
-    const calendarItems = generateSemesterCalendarFromPlan(userSubjects, getSemesterPlan());
-    calendarItems.forEach((item) => addClassItem(item));
-    // Uncomment this to test notifications
-    // generateClassesNotifications(calendarItems);
+      const userSubjects = await mockFetchSubjects();
+      setSubjects(userSubjects);
 
-    const { error } = await supabase.auth.signInAnonymously();
+      const calendarItems = generateSemesterCalendarFromPlan(userSubjects, getSemesterPlan());
+      calendarItems.forEach((item) => addClassItem(item));
 
-    if (error) {
-      console.error('Error signing in anonymously:', error);
+      setIsAuthenticated(true);
+    } finally {
+      setIsLoading(false);
     }
+  };
 
-    setIsAuthenticated(true);
-    setIsLoading(false);
+  const handleReviewerLogin = async (reviewCode: string) => {
+    setIsLoading(true);
+    try {
+      if (!isConvexConfigured) {
+        throw new Error('Convex não configurado.');
+      }
+      const campus = useEnvironmentStore.getState().campus ?? undefined;
+      const result = await convexHttp.action(api.authActions.loginDemoReviewer, {
+        reviewCode: reviewCode.trim(),
+        campus,
+      });
+      await applyAuthenticatedPayload(result);
+      const calendarItems = generateSemesterCalendarFromPlan(result.subjects, getSemesterPlan());
+      calendarItems.forEach((item) => addClassItem(item));
+      setIsAuthenticated(true);
+      router.replace('/(app)/(tabs)/(home)');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleLogin = async ({
@@ -261,9 +260,14 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
         await handleDevLogin();
         onSuccess();
       } else {
-        const result = await promptAsync();
+        const result = await startCasLogin();
         if (!result) {
           throw new Error('No response from authentication');
+        }
+        // Fechar a tela do idUFSC é escolha da pessoa, não erro: só para o spinner.
+        if (result.type === 'cancel' || result.type === 'dismiss') {
+          setIsLoading(false);
+          return;
         }
         if (result.type !== 'success') {
           throw new Error(`Authentication failed: ${result.type}`);
@@ -276,118 +280,127 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     }
   };
 
-  const handleAuthentication = async (code: string) => {
+  const handleAuthentication = async (code: string, codeVerifier?: string) => {
     setIsLoading(true);
     try {
-      const token = await exchangeCodeForToken(code);
-      await saveAccessToken(token);
+      const campus = useEnvironmentStore.getState().campus ?? undefined;
+      const result = await convexHttp.action(api.authActions.exchangeCagrCode, {
+        code,
+        redirectUri: REDIRECT_URI,
+        codeVerifier,
+        campus,
+      });
 
-      const userInfo = await fetchUserInformation(token);
-      setUser(userInfo);
+      await applyAuthenticatedPayload(result);
 
-      const userSubjects = await fetchSubjects(token);
-      setSubjects(userSubjects);
-
-      const { error } = await supabase.auth.signInAnonymously();
-
-      if (error) {
-        console.error('Error signing in anonymously:', error);
-        posthog.capture('error_signing_in_anonymously', {
-          error: error.message,
-        });
-      }
-
-      // small delay to fetch user information nicely
       setTimeout(() => {
         setIsAuthenticated(true);
-        // Land on the review/edit screen so the user can pick which classes to
-        // keep and adjust rooms/times before continuing to the home schedule.
-        router.replace({
-          pathname: '/manage-subjects',
-          params: { fromOnboarding: 'true' },
-        });
-      }, 1000);
+        if (!result.user.profileCompleted) {
+          router.replace('/profile-setup');
+        } else {
+          router.replace({
+            pathname: '/manage-subjects',
+            params: { fromOnboarding: 'true' },
+          });
+        }
+      }, 600);
+      // Segura o spinner até a navegação acontecer.
+      setTimeout(() => setIsLoading(false), 1500);
     } catch (error) {
       console.error('Authentication error:', error);
-    } finally {
-      setTimeout(() => {
-        setIsLoading(false);
-      }, 3000);
+      posthog.capture('error_cagr_authentication', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      // Antes o spinner só parava e nada mais acontecia: a pessoa não sabia se
+      // tinha dado certo. Agora diz o que houve e deixa tentar de novo.
+      setIsLoading(false);
+      Alert.alert(t('cagrLogin.loginFailedTitle'), t('cagrLogin.loginFailedMessage'));
     }
+  };
+
+  /** Retorno do CAS por deep link (Android): só vale para um login aberto pelo app. */
+  const handleForcedAuthentication = async (code: string, state: string | undefined) => {
+    const pending = await takePendingLogin(state);
+    if (!pending) {
+      console.warn('Retorno OAuth ignorado: nenhum login pendente com esse state.');
+      return;
+    }
+    await handleAuthentication(code, pending.codeVerifier);
   };
 
   const handleLogout = async () => {
     await saveAccessToken(null);
     await cancelAllNotifications();
+    await clearConvexSession();
     clearEnvironment();
     clearCalendar();
-    await supabase.auth.signOut();
   };
 
   const confirmReauthentication = (): Promise<boolean> =>
-    new Promise((resolve) => {
-      Alert.alert(
-        t('cagrLogin.reauthRequiredTitle'),
-        t('cagrLogin.reauthRequiredMessage'),
-        [
-          { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
-          { text: t('cagrLogin.loginAgain'), onPress: () => resolve(true) },
-        ],
-        { cancelable: false }
-      );
+    confirm({
+      title: t('cagrLogin.reauthRequiredTitle'),
+      message: t('cagrLogin.reauthRequiredMessage'),
+      confirmLabel: t('cagrLogin.loginAgain'),
     });
 
-  const reauthenticate = async (): Promise<string> => {
-    const confirmed = await confirmReauthentication();
+  const reauthenticateViaConvex = async (skipConfirm = false) => {
+    const confirmed = skipConfirm || (await confirmReauthentication());
     if (!confirmed) {
-      // cancelledByUser is a locale-independent marker checked by callers
-      // (e.g. the schedule-reload flow), since error.message is translated.
       throw Object.assign(new Error(t('cagrLogin.authCancelled')), { cancelledByUser: true });
     }
-    const result = await promptAsync();
+    const result = await startCasLogin();
     if (!result || result.type !== 'success') {
       throw new Error(t('cagrLogin.authFailed'));
     }
+    SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
     const { code } = result.params;
-    const newToken = await exchangeCodeForToken(code);
-    await saveAccessToken(newToken);
-    return newToken;
+    const campus = useEnvironmentStore.getState().campus ?? undefined;
+    const exchanged = await convexHttp.action(api.authActions.exchangeCagrCode, {
+      code,
+      redirectUri: REDIRECT_URI,
+      codeVerifier: request?.codeVerifier,
+      campus,
+    });
+    await applyAuthenticatedPayload(exchanged);
+    return { semester: exchanged.semester, subjects: exchanged.subjects };
   };
 
-  const loadSubjectsWithToken = async (token: string) => {
-    const userSubjects = await fetchSubjects(token);
+  const rebuildSchedule = async (semester: number | null, userSubjects: Subject[]) => {
+    if (semester !== null) setSemester(semester);
     setSubjects(userSubjects);
 
-    // Mesmo lock de useRebuildSchedule: uma sincronização do calendário acadêmico
-    // que chegue agora espera esta recarga terminar (sem aulas duplicadas).
     await withScheduleLock(async () => {
       clearCalendarWithoutNotification();
-
       await cancelAllNotifications();
 
-      // O plano lê o `semester` recém-gravado por fetchSubjects e o calendário
-      // oficial (store ou fallback empacotado) para o campus.
       const calendarItems = generateSemesterCalendarFromPlan(userSubjects, getSemesterPlan());
       calendarItems.forEach((item) => addClassItem(item));
       await generateClassesNotifications(calendarItems);
     });
   };
 
-  const reloadSubjects = async () => {
+  const reloadSubjects = async ({ skipConfirm = false }: { skipConfirm?: boolean } = {}) => {
     setIsLoading(true);
     try {
-      let token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+      const token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
 
-      if (!token) {
-        token = await reauthenticate();
+      if (token && isConvexConfigured) {
+        try {
+          // O servidor lê a grade no CAGR e atualiza as matrículas (salas de matéria).
+          const { semester, subjects } = await convex.action(
+            api.authActions.syncEnrollmentsFromCagr,
+            { cagrAccessToken: token }
+          );
+          await rebuildSchedule(semester, subjects);
+          return { semester, subjects };
+        } catch {
+          // Token expirado — reautentica no CAS via Convex Action.
+        }
       }
 
-      try {
-        await loadSubjectsWithToken(token);
-      } catch {
-        const freshToken = await reauthenticate();
-        await loadSubjectsWithToken(freshToken);
-      }
+      const { semester, subjects } = await reauthenticateViaConvex(skipConfirm);
+      await rebuildSchedule(semester, subjects);
+      return { semester, subjects };
     } catch (error) {
       console.error('Error reloading subjects:', error);
       throw error;
@@ -400,12 +413,9 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     isAuthenticated,
     isLoading,
     handleLogin,
+    handleReviewerLogin,
     handleLogout,
     reloadSubjects,
-    // This is necessary due to the OAuth client not being ours for now,
-    // resulting in a different redirectUrl and consequently not enabling redirection.
-    // This is a temporary solution to allow the Android app to work with the OAuth client.
-    // We need to expose this function to the app so we can handle the OAuth callback.
-    handleForcedAuthentication: handleAuthentication,
+    handleForcedAuthentication,
   };
 };

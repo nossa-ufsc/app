@@ -1,22 +1,26 @@
 import '../global.css';
 import 'expo-dev-client';
-import { ActionSheetProvider } from '@expo/react-native-action-sheet';
+import { ActionSheetProvider } from '@/ui/action-sheet';
+import { ToastProvider } from '@/ui/toast';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { Slot, ThemeProvider as NavThemeProvider } from 'expo-router';
+import { Slot, ThemeProvider as NavThemeProvider, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ConvexProviderWithAuth } from 'convex/react';
 import { I18nextProvider } from 'react-i18next';
 
 import { useColorScheme, useInitialAndroidBarSync } from '@/utils/use-color-scheme';
 import { NAV_THEME } from '@/theme';
 import { posthogStorage } from '@/utils/posthog-storage';
 import { i18n } from '@/utils/i18n';
-import { PostHogProvider } from 'posthog-react-native';
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
+import { convex } from '@/utils/convex';
+import { useConvexCustomAuth } from '@/utils/convex-auth';
+import { ReduceMotionSync } from '@/utils/reduce-motion';
+import { PostHogProvider, usePostHog } from 'posthog-react-native';
+// Tela de erro traduzida, com "Tentar de novo" (o padrão do expo-router é em inglês).
+export { ErrorBoundary } from '@/ui/error-boundary';
 
 const queryClient = new QueryClient();
 
@@ -25,12 +29,26 @@ const queryClient = new QueryClient();
 const posthogApiKey =
   process.env.EXPO_PUBLIC_POSTHOG_API_KEY ?? (__DEV__ ? 'phc-dev-placeholder' : undefined);
 
+function ExpoRouterScreenTracker() {
+  const pathname = usePathname();
+  const posthog = usePostHog();
+
+  useEffect(() => {
+    if (pathname) {
+      posthog?.screen(pathname);
+    }
+  }, [pathname, posthog]);
+
+  return null;
+}
+
 export default function RootLayout() {
   useInitialAndroidBarSync();
   const { colorScheme, isDarkColorScheme } = useColorScheme();
 
   return (
     <>
+      <ReduceMotionSync />
       <StatusBar
         key={`root-status-bar-${isDarkColorScheme ? 'light' : 'dark'}`}
         style={isDarkColorScheme ? 'light' : 'dark'}
@@ -38,21 +56,27 @@ export default function RootLayout() {
       <I18nextProvider i18n={i18n}>
         <PostHogProvider
           apiKey={posthogApiKey}
+          autocapture={{ captureScreens: false }}
           options={{
             host: 'https://us.i.posthog.com',
             disabled: __DEV__,
             customStorage: posthogStorage,
           }}>
+          <ExpoRouterScreenTracker />
           <GestureHandlerRootView style={{ flex: 1 }}>
-            <QueryClientProvider client={queryClient}>
-              <BottomSheetModalProvider>
-                <ActionSheetProvider>
-                  <NavThemeProvider value={NAV_THEME[colorScheme]}>
-                    <Slot />
-                  </NavThemeProvider>
-                </ActionSheetProvider>
-              </BottomSheetModalProvider>
-            </QueryClientProvider>
+            <ConvexProviderWithAuth client={convex} useAuth={useConvexCustomAuth}>
+              <QueryClientProvider client={queryClient}>
+                <BottomSheetModalProvider>
+                  <ToastProvider>
+                    <ActionSheetProvider>
+                      <NavThemeProvider value={NAV_THEME[colorScheme]}>
+                        <Slot />
+                      </NavThemeProvider>
+                    </ActionSheetProvider>
+                  </ToastProvider>
+                </BottomSheetModalProvider>
+              </QueryClientProvider>
+            </ConvexProviderWithAuth>
           </GestureHandlerRootView>
         </PostHogProvider>
       </I18nextProvider>

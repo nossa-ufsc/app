@@ -1,0 +1,432 @@
+import { SignJWT, importPKCS8 } from 'jose';
+import { action } from './_generated/server';
+import { internal } from './_generated/api';
+import { ConvexError, v } from 'convex/values';
+import { DEMO_ROOM_SEMESTER } from './authInternal';
+import { campusValidator } from './validators';
+import {
+  DEMO_REVIEWER_SUBJECTS,
+  parseCAGRSubjects,
+  type ParsedSubject,
+  type RawCAGRResponse,
+} from './lib/cagr';
+import type { Id } from './_generated/dataModel';
+
+const UFSC_CAS = 'https://sistemas.ufsc.br';
+const CAGR_API_URL = 'https://ws.ufsc.br/rest/CAGRUsuarioService/';
+
+const JWT_TTL_SECONDS = 60 * 60; // 1 hora
+// 180 dias: precisa sobreviver às férias de verão (~80 dias sem abrir o app).
+const REFRESH_TTL_MS = 1000 * 60 * 60 * 24 * 180;
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function generateRefreshToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = '';
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function signAccessJwt(
+  userId: Id<'users'>,
+  sessionId: Id<'authSessions'>
+): Promise<{ jwt: string; expiresAt: number }> {
+  const privateKeyPem = process.env.AUTH_PRIVATE_KEY_PKCS8;
+  if (!privateKeyPem) {
+    throw new Error(
+      'AUTH_PRIVATE_KEY_PKCS8 não configurado no Convex. Rode `node scripts/generate-convex-auth-keys.mjs`.'
+    );
+  }
+
+  const normalizedPem = privateKeyPem.replace(/\\n/g, '\n');
+  const key = await importPKCS8(normalizedPem, 'RS256');
+  const issuer = process.env.AUTH_ISSUER ?? 'https://nossa-ufsc.app';
+  const kid = process.env.AUTH_KEY_ID ?? 'nossa-ufsc-key-1';
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const expSeconds = nowSeconds + JWT_TTL_SECONDS;
+
+  // `sid` prende o aparelho de push à sessão: revogar a sessão apaga o aparelho.
+  const jwt = await new SignJWT({ sid: sessionId })
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT', kid })
+    .setSubject(userId)
+    .setIssuer(issuer)
+    .setAudience('nossa-ufsc')
+    .setIssuedAt(nowSeconds)
+    .setExpirationTime(expSeconds)
+    .sign(key);
+
+  return { jwt, expiresAt: expSeconds * 1000 };
+}
+
+export interface AuthExchangeResult {
+  jwt: string;
+  refreshToken: string;
+  expiresAt: number;
+  cagrAccessToken: string | null;
+  user: {
+    id: string;
+    convexUserId: Id<'users'>;
+    name: string;
+    displayName: string;
+    enrollmentNumber: string;
+    isNewUser: boolean;
+    profileCompleted: boolean;
+  };
+  semester: number | null;
+  subjects: ParsedSubject[];
+}
+
+/**
+ * Troca o `code` OAuth do CAS UFSC pelo access_token no servidor (mantendo
+ * `CAGR_CLIENT_SECRET` fora do app), consulta aluno + grade no CAGR, sincroniza
+ * `users` e `enrollments` e emite um JWT RS256 válido para o Convex Auth.
+ */
+
+/**
+ * Extrai o curso do payload de `getInformacaoAluno`. O formato exato não é
+ * documentado, então aceitamos os nomes de campo mais prováveis (planos ou
+ * dentro de um objeto `curso`).
+ */
+function parseCagrCourse(info: Record<string, unknown>): { course?: string; courseCode?: string } {
+  const str = (value: unknown) =>
+    typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  const nested =
+    info.curso && typeof info.curso === 'object' ? (info.curso as Record<string, unknown>) : {};
+
+  const name =
+    str(info.nomeCurso) ||
+    str(info.cursoNome) ||
+    str(info.descricaoCurso) ||
+    str(nested.nome) ||
+    str(nested.nomeCurso) ||
+    str(nested.descricao) ||
+    (typeof info.curso === 'string' ? str(info.curso) : '');
+  const code =
+    str(info.codigoCurso) || str(info.cursoCodigo) || str(nested.codigo) || str(nested.codigoCurso);
+
+  return { course: name ? toTitleCase(name) : undefined, courseCode: code || undefined };
+}
+
+const LOWERCASE_WORDS = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'em']);
+
+function toTitleCase(value: string): string {
+  return value
+    .toLocaleLowerCase('pt-BR')
+    .split(/\s+/)
+    .map((word, idx) =>
+      idx > 0 && LOWERCASE_WORDS.has(word)
+        ? word
+        : word.charAt(0).toLocaleUpperCase('pt-BR') + word.slice(1)
+    )
+    .join(' ');
+}
+
+/** Códigos OAuth do CAS são curtos e sem espaço; o resto é recusado antes de chamar a UFSC. */
+const OAUTH_CODE = /^[A-Za-z0-9._~-]{4,512}$/;
+const PKCE_VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
+
+/**
+ * `redirect_uri` aceitos (env `CAGR_REDIRECT_URIS`, separados por vírgula). Sem a env,
+ * aceita o que o app mandar, como antes.
+ */
+function assertAllowedRedirect(redirectUri: string) {
+  const allowed = process.env.CAGR_REDIRECT_URIS?.split(',')
+    .map((uri) => uri.trim())
+    .filter(Boolean);
+  if (allowed?.length && !allowed.includes(redirectUri)) {
+    throw new Error('redirect_uri não autorizado.');
+  }
+}
+
+/** Aluno + grade do CAGR com o token do próprio aluno. */
+async function fetchCagrStudent(cagrAccessToken: string) {
+  const authHeaders = { Authorization: `Bearer ${cagrAccessToken}` };
+  const [infoRes, gridRes] = await Promise.all([
+    fetch(`${CAGR_API_URL}getInformacaoAluno`, { headers: authHeaders }),
+    fetch(`${CAGR_API_URL}getGradeHorarioAluno`, { headers: authHeaders }),
+  ]);
+
+  if (infoRes.status === 401 || infoRes.status === 403) {
+    throw new ConvexError({ code: 'CAGR_TOKEN_EXPIRED' });
+  }
+  if (!infoRes.ok) {
+    throw new Error(`Falha ao consultar dados do aluno no CAGR (${infoRes.status}).`);
+  }
+
+  const infoData = (await infoRes.json()) as Record<string, unknown>;
+
+  const enrollmentNumber = String(infoData.matricula ?? infoData.enrollmentNumber ?? '').trim();
+  const fullName = String(infoData.nome ?? infoData.name ?? '').trim();
+  const { course, courseCode } = parseCagrCourse(infoData);
+  if (!course) {
+    // Ajuda a descobrir o nome real do campo de curso no payload do CAGR (sem valores pessoais).
+    console.warn('CAGR getInformacaoAluno sem curso reconhecido. Campos:', Object.keys(infoData));
+  }
+
+  if (!enrollmentNumber || !fullName) {
+    throw new Error('Resposta incompleta do CAGR (matrícula ou nome ausente).');
+  }
+
+  let semester: number | null = null;
+  let subjects: ParsedSubject[] = [];
+  if (gridRes.ok) {
+    const parsed = parseCAGRSubjects((await gridRes.json()) as RawCAGRResponse);
+    semester = parsed.semester;
+    subjects = parsed.subjects;
+  }
+
+  return { enrollmentNumber, fullName, course, courseCode, semester, subjects };
+}
+
+const toEnrollmentRows = (subjects: ParsedSubject[]) =>
+  subjects.map((s) => ({ code: s.code, name: s.name, classGroup: s.classGroup }));
+
+export const exchangeCagrCode = action({
+  args: {
+    code: v.string(),
+    redirectUri: v.string(),
+    /** PKCE: o app manda o verifier do pedido; o CAS confere se suportar. */
+    codeVerifier: v.optional(v.string()),
+    campus: v.optional(campusValidator),
+  },
+  handler: async (ctx, args): Promise<AuthExchangeResult> => {
+    const clientId = process.env.CAGR_CLIENT_ID;
+    const clientSecret = process.env.CAGR_CLIENT_SECRET;
+
+    if (!clientId || !clientSecret) {
+      throw new Error('CAGR_CLIENT_ID e CAGR_CLIENT_SECRET devem estar configurados no Convex.');
+    }
+    if (!OAUTH_CODE.test(args.code)) throw new Error('Código OAuth inválido.');
+    if (args.codeVerifier !== undefined && !PKCE_VERIFIER.test(args.codeVerifier)) {
+      throw new Error('code_verifier inválido.');
+    }
+    assertAllowedRedirect(args.redirectUri);
+    // Cada troca chama o CAS da UFSC: um teto global evita que scripts nos façam ser bloqueados.
+    await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, { name: 'cagrExchange' });
+
+    const tokenParams = new URLSearchParams({
+      grant_type: 'authorization_code',
+      code: args.code,
+      client_id: clientId,
+      redirect_uri: args.redirectUri,
+      client_secret: clientSecret,
+      ...(args.codeVerifier ? { code_verifier: args.codeVerifier } : {}),
+    });
+
+    const tokenRes = await fetch(`${UFSC_CAS}/oauth2.0/accessToken?${tokenParams.toString()}`);
+    if (!tokenRes.ok) {
+      throw new Error(`Falha ao trocar código OAuth no CAS UFSC (${tokenRes.status}).`);
+    }
+
+    const tokenJson = (await tokenRes.json()) as { access_token?: string };
+    const cagrAccessToken = tokenJson.access_token;
+    if (!cagrAccessToken) {
+      throw new Error('CAS UFSC não retornou access_token.');
+    }
+
+    const { enrollmentNumber, fullName, course, courseCode, semester, subjects } =
+      await fetchCagrStudent(cagrAccessToken);
+
+    const upserted = await ctx.runMutation(internal.authInternal.upsertUserFromAuth, {
+      enrollmentNumber,
+      fullName,
+      course,
+      courseCode,
+      campus: args.campus,
+    });
+
+    if (semester !== null && subjects.length > 0) {
+      await ctx.runMutation(internal.authInternal.replaceEnrollmentsForSemester, {
+        userId: upserted.userId,
+        semester,
+        campus: args.campus,
+        subjects: toEnrollmentRows(subjects),
+      });
+    }
+
+    const refreshToken = generateRefreshToken();
+    const sessionId = await ctx.runMutation(internal.authInternal.createSession, {
+      userId: upserted.userId,
+      refreshTokenHash: await sha256Hex(refreshToken),
+      expiresAt: Date.now() + REFRESH_TTL_MS,
+    });
+
+    const { jwt, expiresAt } = await signAccessJwt(upserted.userId, sessionId);
+
+    return {
+      jwt,
+      refreshToken,
+      expiresAt,
+      cagrAccessToken,
+      user: {
+        id: enrollmentNumber,
+        convexUserId: upserted.userId,
+        name: fullName,
+        displayName: upserted.displayName,
+        enrollmentNumber,
+        isNewUser: upserted.isNewUser,
+        profileCompleted: upserted.profileCompleted,
+      },
+      semester,
+      subjects,
+    };
+  },
+});
+
+/**
+ * Login restrito para revisão da App Store / Google Play (ou dev local quando
+ * `ALLOW_DEV_LOGIN=true`), garantindo uma sessão Convex JWT real sem expor modo
+ * visitante ao usuário final.
+ */
+export const loginDemoReviewer = action({
+  args: {
+    reviewCode: v.string(),
+    campus: v.optional(campusValidator),
+  },
+  handler: async (ctx, args): Promise<AuthExchangeResult> => {
+    const expectedCode = process.env.APP_STORE_REVIEW_CODE;
+    const allowDev = process.env.ALLOW_DEV_LOGIN === 'true';
+    const isDevQuickLogin = allowDev && args.reviewCode === 'dev';
+
+    // Teto global antes de comparar (exceto login rápido local de dev, para poder testar livremente).
+    if (!isDevQuickLogin) {
+      await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, { name: 'reviewerLogin' });
+    }
+
+    const isValid = (!!expectedCode && args.reviewCode === expectedCode) || isDevQuickLogin;
+
+    if (!isValid) {
+      throw new Error('Código de revisão inválido.');
+    }
+
+    // Não é formato de matrícula, então nunca colide com um aluno real.
+    const enrollmentNumber = 'demo-reviewer';
+    const fullName = 'Revisor Nossa UFSC';
+    // Semestre corrente (YYYYN), para cair no calendário acadêmico oficial do período.
+    // Fixo num semestre futuro, não havia calendário e o app voltava ao modo manual.
+    const now = new Date();
+    const semester = now.getUTCFullYear() * 10 + (now.getUTCMonth() <= 5 ? 1 : 2);
+
+    const upserted = await ctx.runMutation(internal.authInternal.upsertUserFromAuth, {
+      enrollmentNumber,
+      fullName,
+      course: 'Ciência da Computação',
+      courseCode: '208',
+      campus: args.campus ?? 'florianopolis',
+      isReviewerDemo: true,
+    });
+
+    // Salas num semestre fictício: quem tem o código de revisão não entra nas turmas reais.
+    await ctx.runMutation(internal.authInternal.replaceEnrollmentsForSemester, {
+      userId: upserted.userId,
+      semester: DEMO_ROOM_SEMESTER,
+      campus: args.campus ?? 'florianopolis',
+      subjects: toEnrollmentRows(DEMO_REVIEWER_SUBJECTS),
+    });
+
+    const refreshToken = generateRefreshToken();
+    const sessionId = await ctx.runMutation(internal.authInternal.createSession, {
+      userId: upserted.userId,
+      refreshTokenHash: await sha256Hex(refreshToken),
+      expiresAt: Date.now() + REFRESH_TTL_MS,
+    });
+
+    const { jwt, expiresAt } = await signAccessJwt(upserted.userId, sessionId);
+
+    return {
+      jwt,
+      refreshToken,
+      expiresAt,
+      cagrAccessToken: null,
+      user: {
+        id: enrollmentNumber,
+        convexUserId: upserted.userId,
+        name: fullName,
+        displayName: upserted.displayName,
+        enrollmentNumber,
+        isNewUser: upserted.isNewUser,
+        profileCompleted: upserted.profileCompleted,
+      },
+      semester,
+      subjects: DEMO_REVIEWER_SUBJECTS,
+    };
+  },
+});
+
+/**
+ * Recarrega a grade do CAGR (ajustes > recarregar matérias) e atualiza as matrículas.
+ * O servidor consulta o CAGR com o token do aluno e confere que a matrícula é a da
+ * conta logada: as salas de matéria dependem disso, então o app nunca manda a lista.
+ */
+export const syncEnrollmentsFromCagr = action({
+  args: { cagrAccessToken: v.string() },
+  handler: async (ctx, args): Promise<{ semester: number | null; subjects: ParsedSubject[] }> => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error('UNAUTHENTICATED');
+    const userId = identity.subject as Id<'users'>;
+    await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, {
+      name: 'enrollmentSync',
+      key: userId,
+    });
+
+    const user = await ctx.runQuery(internal.authInternal.getUserForCagrSync, { userId });
+    if (!user) throw new Error('UNAUTHENTICATED');
+
+    const student = await fetchCagrStudent(args.cagrAccessToken);
+    if (student.enrollmentNumber !== user.enrollmentNumber) {
+      throw new ConvexError({ code: 'CAGR_ACCOUNT_MISMATCH' });
+    }
+
+    if (student.semester !== null && student.subjects.length > 0) {
+      await ctx.runMutation(internal.authInternal.replaceEnrollmentsForSemester, {
+        userId,
+        semester: student.semester,
+        campus: user.campus,
+        subjects: toEnrollmentRows(student.subjects),
+      });
+    }
+    return { semester: student.semester, subjects: student.subjects };
+  },
+});
+
+export const refreshSession = action({
+  args: { refreshToken: v.string() },
+  handler: async (ctx, args): Promise<{ jwt: string; refreshToken: string; expiresAt: number }> => {
+    const found = await ctx.runQuery(internal.authInternal.getSessionByHash, {
+      refreshTokenHash: await sha256Hex(args.refreshToken),
+    });
+
+    if (!found) {
+      throw new Error('SESSION_EXPIRED');
+    }
+
+    const nextRefreshToken = generateRefreshToken();
+    await ctx.runMutation(internal.authInternal.rotateSession, {
+      sessionId: found.session._id,
+      nextRefreshTokenHash: await sha256Hex(nextRefreshToken),
+      nextExpiresAt: Date.now() + REFRESH_TTL_MS,
+    });
+
+    const { jwt, expiresAt } = await signAccessJwt(found.user._id, found.session._id);
+    return { jwt, refreshToken: nextRefreshToken, expiresAt };
+  },
+});
+
+export const logout = action({
+  args: { refreshToken: v.string() },
+  handler: async (ctx, args) => {
+    await ctx.runMutation(internal.authInternal.revokeSessionByHash, {
+      refreshTokenHash: await sha256Hex(args.refreshToken),
+    });
+  },
+});

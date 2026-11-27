@@ -1,0 +1,180 @@
+import { ConvexError } from 'convex/values';
+import type { MutationCtx, QueryCtx } from '../_generated/server';
+import type { Doc, Id } from '../_generated/dataModel';
+
+type DbCtx = QueryCtx | MutationCtx;
+
+/** Categorias do fórum geral do campus. */
+export const GENERAL_FLAIRS = [
+  'duvidas',
+  'ru-campus',
+  'achados',
+  'moradia',
+  'caronas',
+  'estagios',
+  'extensao',
+  'ideias-app',
+  'geral',
+] as const;
+
+/** Categorias das salas de matéria. */
+export const SUBJECT_FLAIRS = ['duvidas', 'materiais', 'provas', 'avisos', 'geral'] as const;
+
+export const LIMITS = {
+  titleMin: 3,
+  titleMax: 140,
+  bodyMax: 4000,
+  commentMax: 2000,
+  /** Tamanho do texto do post nas listas (o corpo inteiro só no detalhe). */
+  previewMax: 280,
+  deadlineTitleMin: 3,
+  deadlineTitleMax: 80,
+  deadlineDescriptionMax: 500,
+  reportDetailsMax: 1000,
+  /** Maior página aceita em qualquer query paginada. */
+  pageSizeMax: 30,
+  /** Máximo de pessoas bloqueadas por conta (mantém as listas rápidas). */
+  maxBlockedUsers: 500,
+  /** Denúncias de pessoas diferentes que ocultam o conteúdo automaticamente... */
+  reportsToHide: 4,
+  /** ...ou esta fração dos votos, se for maior (post popular precisa de mais gente). */
+  reportsToHideVoteRatio: 0.2,
+  /** Contas mais novas que isso denunciam, mas a denúncia não conta para ocultar. */
+  reporterMinAgeMs: 3 * 24 * 60 * 60 * 1000,
+} as const;
+
+/** Limita o tamanho da página pedida pelo cliente. */
+export function clampPage<T extends { numItems: number }>(opts: T): T {
+  return { ...opts, numItems: Math.max(1, Math.min(opts.numItems, LIMITS.pageSizeMax)) };
+}
+
+/** Denúncias válidas necessárias para ocultar um conteúdo com `upvotes` votos. */
+export const reportsNeededToHide = (upvotes: number) =>
+  Math.max(LIMITS.reportsToHide, Math.ceil(upvotes * LIMITS.reportsToHideVoteRatio));
+
+/** Corta o texto no limite, sem quebrar no meio de uma palavra quando dá. */
+export function truncate(text: string, max: number) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return `${space > max * 0.6 ? cut.slice(0, space) : cut}…`;
+}
+
+/** Erros com `code` para o app traduzir a mensagem. */
+export const fail = (code: string, extra?: Record<string, unknown>): never => {
+  throw new ConvexError({ code, ...extra });
+};
+
+const HOT_EPOCH_SECONDS = 1_767_225_600; // 2026-01-01
+
+/** Ranking "em alta" no estilo Reddit: votos pesam em log, tempo pesa linear. */
+export function computeHotScore(upvotes: number, comments: number, createdAt: number) {
+  const score = upvotes + comments * 0.5;
+  const order = Math.log10(Math.max(score, 1));
+  return order + (createdAt / 1000 - HOT_EPOCH_SECONDS) / 45_000;
+}
+
+export type AuthorSummary = {
+  _id: Id<'users'>;
+  displayName: string;
+  avatarUrl: string | null;
+  course: string | null;
+  verified: boolean;
+};
+
+/** Avatar para listas: a miniatura, ou a foto inteira em contas antigas. */
+export async function listAvatarUrl(ctx: DbCtx, user: Doc<'users'>) {
+  const thumb = user.avatarThumbStorageId && (await ctx.storage.getUrl(user.avatarThumbStorageId));
+  if (thumb) return thumb;
+  return user.avatarStorageId ? await ctx.storage.getUrl(user.avatarStorageId) : null;
+}
+
+/** Carrega autores com cache por requisição para listas. */
+export function createAuthorLoader(ctx: DbCtx) {
+  const cache = new Map<string, Promise<AuthorSummary | null>>();
+  return (userId: Id<'users'>) => {
+    let pending = cache.get(userId);
+    if (!pending) {
+      pending = (async () => {
+        const user = await ctx.db.get(userId);
+        if (!user) return null;
+        return {
+          _id: user._id,
+          displayName: user.displayName,
+          avatarUrl: await listAvatarUrl(ctx, user),
+          course: user.course ?? null,
+          verified: user.badges.includes('verified_ufsc'),
+        };
+      })();
+      cache.set(userId, pending);
+    }
+    return pending;
+  };
+}
+
+export async function getBlockedIds(ctx: DbCtx, viewerId: Id<'users'> | undefined) {
+  if (!viewerId) return new Set<string>();
+  const rows = await ctx.db
+    .query('blocks')
+    .withIndex('by_pair', (q) => q.eq('blockerId', viewerId))
+    .take(LIMITS.maxBlockedUsers);
+  return new Set<string>(rows.map((row) => row.blockedUserId));
+}
+
+/**
+ * Matrícula mais recente do aluno numa disciplina (define semestre e turma), ou a do
+ * semestre pedido. As matrículas só são gravadas pelo servidor a partir do CAGR.
+ */
+export async function getEnrollment(
+  ctx: DbCtx,
+  userId: Id<'users'>,
+  subjectCode: string,
+  semester?: number
+) {
+  return await ctx.db
+    .query('enrollments')
+    .withIndex('by_user_subject_semester', (q) => {
+      const bySubject = q.eq('userId', userId).eq('subjectCode', subjectCode.trim().toUpperCase());
+      return semester === undefined ? bySubject : bySubject.eq('semester', semester);
+    })
+    .order('desc')
+    .first();
+}
+
+export function assertCanPublish(user: Doc<'users'>) {
+  if (!user.acceptedGuidelinesAt) fail('GUIDELINES_REQUIRED');
+}
+
+/**
+ * Quem pode ver (e interagir com) um post: fórum geral só do próprio campus; sala de
+ * matéria só de quem está matriculado nela naquele semestre.
+ */
+export async function canAccessPost(ctx: DbCtx, viewer: Doc<'users'>, post: Doc<'posts'>) {
+  if (post.status !== 'active') return false;
+  if (post.scope === 'general') return post.campus === 'all' || post.campus === viewer.campus;
+  if (!post.subjectCode || post.semester === undefined) return false;
+  return !!(await getEnrollment(ctx, viewer._id, post.subjectCode, post.semester));
+}
+
+/** Carrega o post e garante acesso; `NOT_FOUND` em qualquer outro caso (não revela se existe). */
+export async function requirePostAccess(ctx: DbCtx, viewer: Doc<'users'>, postId: Id<'posts'>) {
+  const post = await ctx.db.get(postId);
+  if (!post || !(await canAccessPost(ctx, viewer, post))) return fail('NOT_FOUND');
+  return post;
+}
+
+export async function hasVoted(
+  ctx: DbCtx,
+  viewerId: Id<'users'> | undefined,
+  targetType: 'post' | 'comment',
+  targetId: string
+) {
+  if (!viewerId) return false;
+  const vote = await ctx.db
+    .query('votes')
+    .withIndex('by_user_target', (q) =>
+      q.eq('userId', viewerId).eq('targetType', targetType).eq('targetId', targetId)
+    )
+    .unique();
+  return !!vote;
+}
