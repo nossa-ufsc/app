@@ -106,6 +106,30 @@ export const fetchCheersLots = async (slug: string, signal?: AbortSignal): Promi
   return summarizeLots(json.data?.lotes ?? []);
 };
 
+/** "INGRESSO INDIVIDUAL - 2° LOTE" / "Lote 2" / "2o lote" → 2. Sem número (promocional, virada) → null. */
+export const lotNumber = (title: string): number | null => {
+  const match = title.match(/(\d+)\s*[°ºªo]?\s*lote/i) ?? title.match(/lote\s*(\d+)/i);
+  return match ? Number(match[1]) : null;
+};
+
+/**
+ * Resumo pro selo do card: o lote disponível mais barato (o "preço atual") e o número
+ * dele, quando o título traz ("INGRESSO INDIVIDUAL - 2° LOTE" → 2º lote).
+ */
+export type TicketSummary =
+  | { kind: 'sold_out' }
+  | { kind: 'free' }
+  | { kind: 'price'; lot: number | null; price: number };
+
+export const summarizeForCard = (tickets: TicketLots): TicketSummary | null => {
+  if (tickets.soldOut) return { kind: 'sold_out' };
+  const available = tickets.lots.filter((l) => l.status === 'available' && !l.restricted);
+  if (available.length === 0) return null;
+  const current = available.reduce((min, l) => (l.price < min.price ? l : min));
+  if (current.price === 0) return { kind: 'free' };
+  return { kind: 'price', lot: lotNumber(current.title), price: current.price };
+};
+
 /** "R$ 85" / "R$ 38,50". A Cheers só vende em real. */
 export const formatBrl = (value: number) => {
   const fixed = Number.isInteger(value) ? String(value) : value.toFixed(2).replace('.', ',');

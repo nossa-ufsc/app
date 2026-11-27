@@ -1,7 +1,7 @@
-import type { Event, EventCategory } from '@/types';
+import type { Event, EventCategory, EventCategoryFilter } from '@/types';
 import { EVENT_CATEGORY_ORDER, getEventCategory } from './event-category-meta';
 
-export type EventCategoryFilter = EventCategory | 'all';
+export type { EventCategoryFilter };
 
 /** Já começou e ainda não terminou (exposições, semanas acadêmicas…). */
 export const isOngoing = (event: Event, now: number) =>

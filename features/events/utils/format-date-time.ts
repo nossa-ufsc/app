@@ -164,10 +164,13 @@ export const formatEventCardWhen = (
 export const normalizeUrl = (value: string): string | null => {
   const trimmed = value.trim();
   if (!trimmed) return null;
-  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  // Só https: o servidor recusa qualquer outro esquema.
+  const withScheme = /^https?:\/\//i.test(trimmed)
+    ? trimmed.replace(/^http:/i, 'https:')
+    : `https://${trimmed}`;
   try {
     const url = new URL(withScheme);
-    if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.')) return null;
+    if (url.protocol !== 'https:' || !url.hostname.includes('.')) return null;
     return url.toString();
   } catch {
     return null;

@@ -1,18 +1,10 @@
 import { useState } from 'react';
-import {
-  View,
-  Pressable,
-  Image,
-  Alert,
-  ActivityIndicator,
-  ScrollView,
-  TextInput,
-  Platform,
-} from 'react-native';
-import { router, Stack } from 'expo-router';
+import { View, Pressable, Alert, ScrollView, TextInput, Platform } from 'react-native';
+import { Image } from '@/ui/image';
+import { Stack } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation as useConvexMutation } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/ui/text';
 import { Container } from '@/ui/container';
@@ -20,42 +12,45 @@ import { DatePicker } from '@/ui/date-picker';
 import { HeaderTextButton, plainHeaderItem } from '@/ui/header-text-button';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
-import { supabase } from '@/utils/supabase';
+import { api } from '@/convex/_generated/api';
+import { isConvexConfigured } from '@/utils/convex';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { Event } from '@/types';
 import { EventCard } from '../components/event-card';
 import { uploadEventImage } from '../utils/upload-image';
 import { normalizeUrl } from '../utils/format-date-time';
+import { useConfirmDiscard } from '@/utils/use-confirm-discard';
 
 export const NewEvent = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const { user, campus, isGuest } = useEnvironmentStore();
-  const queryClient = useQueryClient();
+  const createUserEvent = useConvexMutation(api.events.createUserEvent);
 
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [ticketLink, setTicketLink] = useState('');
   const [startDate, setStartDate] = useState(new Date());
   const [endDate, setEndDate] = useState(new Date());
-  const [image, setImage] = useState<{ uri: string; base64: string } | null>(null);
+  const [image, setImage] = useState<{ uri: string } | null>(null);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
 
   const canPreview = !!name && !!location && !!image;
+  const { cancel, leave } = useConfirmDiscard(
+    !!name.trim() || !!location.trim() || !!ticketLink.trim() || !!image
+  );
 
   const handleImagePick = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: 'images',
       aspect: [16, 9],
       quality: 0.8,
-      base64: true,
     });
 
     if (!result.canceled && result.assets[0]) {
       setImage({
         uri: result.assets[0].uri,
-        base64: result.assets[0].base64!,
       });
     }
   };
@@ -94,24 +89,30 @@ export const NewEvent = () => {
   });
 
   const handleSubmit = async () => {
-    if (__DEV__) {
+    if (!isConvexConfigured) {
       Alert.alert(t('events.devPublishBlocked'));
       return;
     }
 
     try {
       setIsPublishing(true);
-      const imageUrl = await uploadEventImage(image!.base64);
-      // Entra como `pending` (default no banco + RLS); só aparece no app depois de aprovado.
-      const { error } = await supabase.from('events').insert(buildEvent(imageUrl));
-      if (error) throw error;
+      const imageStorageId = await uploadEventImage(image!.uri);
+      // Entra como `pending`; só aparece no app depois de aprovado.
+      await createUserEvent({
+        name: name.trim(),
+        location: location.trim(),
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        campus: campus!,
+        imageStorageId,
+        ticketUrl: normalizeUrl(ticketLink),
+      });
 
-      queryClient.invalidateQueries({ queryKey: ['events'] });
       Alert.alert(
         t('events.submittedTitle'),
         t('events.submittedMessage'),
-        [{ text: 'OK', onPress: () => router.back() }],
-        { cancelable: false, onDismiss: () => router.back() }
+        [{ text: 'OK', onPress: leave }],
+        { cancelable: false, onDismiss: leave }
       );
     } catch (error) {
       console.error('Error publishing event:', error);
@@ -130,14 +131,15 @@ export const NewEvent = () => {
       disabled={isPublishing}
     />
   );
-  const submitButton = isPublishing ? (
-    <ActivityIndicator size="small" color={colors.primary} />
-  ) : (
-    <HeaderTextButton label={t('events.submit')} onPress={handleSubmit} disabled={isGuest} />
+  const submitButton = (
+    <HeaderTextButton
+      label={t('events.submit')}
+      onPress={handleSubmit}
+      disabled={isGuest}
+      isLoading={isPublishing}
+    />
   );
-  const cancelButton = (
-    <HeaderTextButton label={t('common.cancel')} onPress={() => router.back()} destructive />
-  );
+  const cancelButton = <HeaderTextButton label={t('common.cancel')} onPress={cancel} destructive />;
   const previewButton = (
     <HeaderTextButton label={t('events.preview')} onPress={handlePreview} disabled={!canPreview} />
   );
@@ -278,7 +280,11 @@ export const NewEvent = () => {
             style={{ backgroundColor: colors.card }}>
             {image ? (
               <View>
-                <Image source={{ uri: image.uri }} className="aspect-video w-full" />
+                <Image
+                  source={{ uri: image.uri }}
+                  className="aspect-video w-full"
+                  cachePolicy="none"
+                />
                 <View className="absolute bottom-0 left-0 right-0 bg-black/50 px-4 py-2">
                   <Text className="text-center text-[15px] text-white">
                     {t('events.tapToChangeImage')}

@@ -1,5 +1,6 @@
-import { useState, type ComponentProps } from 'react';
-import { View, Image, Pressable } from 'react-native';
+import { memo, useCallback, useState, type ComponentProps } from 'react';
+import { View, Pressable } from 'react-native';
+import { Image } from '@/ui/image';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from 'nativewind';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +11,9 @@ import { cn } from '@/utils/cn';
 import { COLORS } from '@/theme/colors';
 import { formatEventCardWhen, type EventCardWhen } from '../utils/format-date-time';
 import { EVENT_CATEGORY_META, getEventCategory } from '../utils/event-category-meta';
+import { eventImageSource } from '../utils/event-image';
+import { useCheersTickets } from '../hooks/use-cheers-tickets';
+import { formatBrl, summarizeForCard } from '../utils/cheers-tickets';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -48,12 +52,40 @@ const OverlayChip = ({ icon, label }: Omit<Chip, 'key'>) => (
   </View>
 );
 
+/**
+ * Selo no canto inferior do cartaz com o lote/preço atual ao vivo da Cheers:
+ * "2º lote · R$ 45", "R$ 20", "Gratuito", "Esgotado". Só pra eventos com link da Cheers;
+ * carregando ou com erro, não aparece.
+ */
+const TicketChip = ({ ticketUrl }: { ticketUrl: string | null | undefined }) => {
+  const { t } = useTranslation();
+  const { data } = useCheersTickets(ticketUrl);
+  const summary = data ? summarizeForCard(data) : null;
+  if (!summary) return null;
+
+  let label: string;
+  if (summary.kind === 'sold_out') label = t('events.soldOut');
+  else if (summary.kind === 'free') label = t('events.free');
+  else {
+    const price = formatBrl(summary.price);
+    label =
+      summary.lot !== null ? `${t('events.lotNumber', { number: summary.lot })} · ${price}` : price;
+  }
+
+  return (
+    <View className="absolute bottom-3 left-3">
+      <OverlayChip icon="ticket-outline" label={label} />
+    </View>
+  );
+};
+
 /** Zoom do cartaz dentro da moldura: corta um pouco das bordas em troca de menos "barra" nas laterais. */
 const COVER_ZOOM = 1.2;
 
 /**
  * Cartaz na moldura 16:9 sem cortar demais: uma cópia borrada e escurecida preenche o fundo
- * e o cartaz inteiro fica por cima (contain), levemente ampliado. Sem imagem, tile da categoria.
+ * e o cartaz inteiro fica por cima (contain), levemente ampliado. Sem imagem, a padrão empacotada;
+ * se a remota falhar ao carregar, tile da categoria.
  */
 const EventCover = ({
   uri,
@@ -73,35 +105,42 @@ const EventCover = ({
   <View
     className={cn('w-full items-center justify-center overflow-hidden', tintClassName)}
     style={{ aspectRatio: 16 / 9 }}>
-    {failed || !uri ? (
+    {failed ? (
       <Ionicons name={icon} size={40} color={color} />
     ) : (
       <>
         <Image
-          source={{ uri }}
+          source={eventImageSource(uri)}
           className="absolute inset-0 h-full w-full"
-          resizeMode="cover"
+          contentFit="cover"
           blurRadius={24}
+          recyclingKey={uri || undefined}
         />
         <View className="absolute inset-0" style={{ backgroundColor: 'rgba(0,0,0,0.25)' }} />
         <Image
-          source={{ uri }}
+          source={eventImageSource(uri)}
           className="h-full w-full"
           style={{ transform: [{ scale: COVER_ZOOM }] }}
-          resizeMode="contain"
+          contentFit="contain"
           onError={onError}
-          accessibilityIgnoresInvertColors
+          recyclingKey={uri || undefined}
         />
       </>
     )}
   </View>
 );
 
-export const EventCard = ({ event, now = Date.now(), onPress, className }: EventCardProps) => {
+export const EventCard = memo(function EventCard({
+  event,
+  now = Date.now(),
+  onPress,
+  className,
+}: EventCardProps) {
   const { t } = useTranslation();
   const { colorScheme } = useColorScheme();
   const colors = COLORS[colorScheme === 'dark' ? 'dark' : 'light'];
   const [imageFailed, setImageFailed] = useState(false);
+  const handleImageError = useCallback(() => setImageFailed(true), []);
 
   const category = getEventCategory(event);
   const meta = EVENT_CATEGORY_META[category];
@@ -133,13 +172,14 @@ export const EventCard = ({ event, now = Date.now(), onPress, className }: Event
           icon={meta.icon}
           color={meta.color}
           failed={imageFailed}
-          onError={() => setImageFailed(true)}
+          onError={handleImageError}
         />
         <View className="absolute left-3 right-3 top-3 flex-row flex-wrap justify-end gap-1.5">
           {chips.map(({ key, ...chip }) => (
             <OverlayChip key={key} {...chip} />
           ))}
         </View>
+        <TicketChip ticketUrl={event.ticket_url} />
       </View>
 
       <View className="gap-0.5 px-4 pb-3.5 pt-3">
@@ -164,4 +204,4 @@ export const EventCard = ({ event, now = Date.now(), onPress, className }: Event
       </View>
     </Pressable>
   );
-};
+});

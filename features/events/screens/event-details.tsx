@@ -1,14 +1,5 @@
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  LayoutAnimation,
-  Linking,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Image } from '@/ui/image';
 import { useEffect, useState } from 'react';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,7 +10,11 @@ import * as Haptics from 'expo-haptics';
 import { Text } from '@/ui/text';
 import { ImageViewer } from '@/ui/image-viewer';
 import { Button } from '@/ui/button';
-import { Badge } from '@/ui/badge';
+import { EmptyState } from '@/ui/empty-state';
+import { SkeletonBlock as Bar, SkeletonPulse } from '@/ui/skeleton';
+import { Group, Row } from '@/ui/grouped-list';
+import { SectionHeader } from '@/ui/section-header';
+import { useBrand } from '@/theme/brand';
 import { cn } from '@/utils/cn';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
@@ -28,18 +23,21 @@ import { useCheersTickets } from '../hooks/use-cheers-tickets';
 import { formatEventDetailsDate } from '../utils/format-date-time';
 import { getEventCategory, isOfficialEvent } from '../utils/event-category-meta';
 import { isOngoing } from '../utils/event-list';
+import { eventImageSource } from '../utils/event-image';
 import { EventDescription } from '../components/event-description';
 import { EventTickets } from '../components/event-tickets';
 import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import { useCalendar } from '@/features/calendar/hooks/use-calendar';
 import { useCalendarColors } from '@/features/calendar/hooks/use-calendar-colors';
 import { getSavedEventDefaultColor } from '@/features/calendar/utils/calendar-colors';
+import { openExternalUrl } from '@/utils/open-external-url';
 import {
   ColorSwatchPicker,
   useColorName,
 } from '@/features/calendar/components/color-swatch-picker';
+import { animateNextLayout } from '@/utils/reduce-motion';
 
-const CTA_BAR_HEIGHT = 56;
+const CTA_HEIGHT = 48;
 const MAX_TAGS = 10;
 const TOAST_VISIBLE_MS = 1500;
 
@@ -69,6 +67,7 @@ const CloseButton = () => {
 /** Espelho do CloseButton: liga/desliga o evento no calendário do app. */
 const SaveButton = ({ saved, onPress }: { saved: boolean; onPress: () => void }) => {
   const { t } = useTranslation();
+  const brand = useBrand();
   const offset = useTopButtonOffset();
   return (
     <Pressable
@@ -76,8 +75,8 @@ const SaveButton = ({ saved, onPress }: { saved: boolean; onPress: () => void })
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel={t(saved ? 'events.removeFromCalendar' : 'events.addToCalendar')}
-      className={cn(ROUND_BUTTON_CLASS, 'right-4', saved && 'bg-primary')}
-      style={{ top: offset }}>
+      className={cn(ROUND_BUTTON_CLASS, 'right-4')}
+      style={[{ top: offset }, saved && { backgroundColor: brand.fill }]}>
       <Ionicons name={saved ? 'calendar' : 'calendar-outline'} size={20} color="white" />
     </Pressable>
   );
@@ -133,6 +132,7 @@ const instagramHandle = (url: string) => {
 export const EventDetails = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
+  const brand = useBrand();
   const { bottom } = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: event, isLoading } = useEvent(id);
@@ -150,20 +150,28 @@ export const EventDetails = () => {
   const toggleSaved = async () => {
     if (!event) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (saved) {
-      await unsaveEvent(event.id);
-      setToast({ id: Date.now(), label: t('events.removedFromCalendar') });
-    } else {
-      await saveEvent(event);
-      setToast({ id: Date.now(), label: t('events.addedToCalendar') });
+    try {
+      if (saved) {
+        await unsaveEvent(event.id);
+        setToast({ id: Date.now(), label: t('events.removedFromCalendar') });
+      } else {
+        const result = await saveEvent(event);
+        setToast({
+          id: Date.now(),
+          label: result?.reminderFailed
+            ? t('calendarItemSheet.reminderFailed')
+            : t('events.addedToCalendar'),
+        });
+      }
+    } catch (error) {
+      console.warn('Falha ao salvar evento no calendário:', error);
+      setToast({ id: Date.now(), label: t('common.actionFailed') });
     }
   };
 
   const openExternal = async (url: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    try {
-      await Linking.openURL(url);
-    } catch {
+    if (!(await openExternalUrl(url))) {
       Alert.alert(t('common.error'), t('events.openLinkFailed'));
     }
   };
@@ -172,9 +180,9 @@ export const EventDetails = () => {
 
   if (isLoading && !event) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
+      <View className="flex-1 bg-background">
         <Stack.Screen options={screenOptions} />
-        <ActivityIndicator color={colors.primary} />
+        <EventDetailsSkeleton />
         <CloseButton />
       </View>
     );
@@ -182,12 +190,13 @@ export const EventDetails = () => {
 
   if (!event) {
     return (
-      <View className="flex-1 items-center justify-center bg-background px-8">
+      <View className="flex-1 bg-background">
         <Stack.Screen options={screenOptions} />
-        <Text variant="title3" className="text-center">
-          {t('events.notFound')}
-        </Text>
-        <CloseButton />
+        <EmptyState title={t('events.notFound')} subtitle={t('events.notFoundSubtitle')}>
+          <Button variant="tonal" className="mt-5" onPress={() => router.back()}>
+            {t('common.close')}
+          </Button>
+        </EmptyState>
       </View>
     );
   }
@@ -202,8 +211,15 @@ export const EventDetails = () => {
   const hasTickets = !!event.ticket_url;
   const ctaLabel = official ? t('events.registration') : t('events.tickets');
   const ageRatingLabel = event.age_rating ? t(`events.ageRating.${event.age_rating}`) : null;
+  const meta = [
+    categoryLabel,
+    event.is_free === true ? t('events.free') : event.is_free === false ? t('events.paid') : null,
+    ageRatingLabel,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const bottomBarHeight = hasTickets
-    ? CTA_BAR_HEIGHT + 24 + Math.max(bottom, 12)
+    ? CTA_HEIGHT + 12 + Math.max(bottom, 12)
     : Math.max(bottom, 16);
   const description = event.description?.trim();
   // Tags vêm em pt-BR cru da fonte; compara com o id da categoria e com o rótulo pt-BR
@@ -240,10 +256,10 @@ export const EventDetails = () => {
           accessibilityLabel={event.name}
           className="active:opacity-90">
           <Image
-            source={{ uri: event.image_url }}
+            source={eventImageSource(event.image_url)}
             className="w-full bg-muted"
             style={{ aspectRatio: 16 / 10 }}
-            resizeMode="cover"
+            contentFit="cover"
           />
           {/* Dica de que a imagem abre em tela cheia. */}
           <View
@@ -253,182 +269,110 @@ export const EventDetails = () => {
           </View>
         </Pressable>
         <ImageViewer
-          uri={event.image_url}
+          source={eventImageSource(event.image_url)}
           visible={imageOpen}
           onClose={() => setImageOpen(false)}
           accessibilityLabel={event.name}
         />
 
-        <View className="px-5 pt-5">
-          <Text variant="title1">{event.name}</Text>
-          {event.source === 'user' && !!event.created_by?.name && (
-            <Text variant="subhead" color="tertiary" className="mt-1">
-              {t('events.sentBy', { name: event.created_by.name })}
+        <View className="px-4 pt-5">
+          <View className="px-1">
+            <Text className="text-[28px] font-semibold leading-[34px]">{event.name}</Text>
+            <Text className="mt-1 text-[15px] leading-5 text-muted-foreground">
+              {ongoing ? (
+                <Text className="text-[15px] leading-5 text-amber-600 dark:text-amber-400">
+                  {`${t('events.ongoing')} · `}
+                </Text>
+              ) : null}
+              {meta}
             </Text>
-          )}
-
-          <View className="mt-3 flex-row flex-wrap gap-1.5">
-            <Badge tone="info" label={categoryLabel} />
-            {ongoing && <Badge tone="warning" label={t('events.ongoing')} />}
-            {event.is_free === true && <Badge tone="positive" label={t('events.free')} />}
-            {event.is_free === false && <Badge tone="neutral" label={t('events.paid')} />}
-            {tickets?.soldOut && <Badge tone="warning" label={t('events.soldOut')} />}
-            {ageRatingLabel && (
-              <Badge
-                tone="neutral"
-                icon={event.age_rating === 'free' ? undefined : 'card-account-details-outline'}
-                label={ageRatingLabel}
-              />
-            )}
-          </View>
-
-          <View className="mt-5 rounded-2xl bg-card px-4" style={{ borderCurve: 'continuous' }}>
-            <View className="flex-row items-center py-4">
-              <View className="bg-primary/10 mr-3 h-12 w-12 items-center justify-center rounded-xl">
-                <Text variant="title3" className="leading-6 text-primary">
-                  {date.day}
-                </Text>
-                <Text variant="caption2" className="font-semibold text-primary">
-                  {date.month}
-                </Text>
-              </View>
-              <View className="flex-1">
-                <Text variant="heading" numberOfLines={1}>
-                  {date.weekdayDate}
-                </Text>
-                <Text variant="subhead" color="tertiary" numberOfLines={1}>
-                  {date.time ?? t('events.allDay')}
-                </Text>
-              </View>
-            </View>
-            <View className="h-px bg-border" />
-            <View className="flex-row items-center py-4">
-              <View className="bg-primary/10 mr-3 h-12 w-12 items-center justify-center rounded-xl">
-                <Ionicons name="location" size={22} color={colors.primary} />
-              </View>
-              <View className="flex-1">
-                <Text variant="heading" numberOfLines={2}>
-                  {event.location}
-                </Text>
-                <Text variant="subhead" color="tertiary">
-                  {CAMPUS_LABELS[event.campus]}
-                </Text>
-              </View>
-            </View>
-            {!!event.info_url && (
-              <>
-                <View className="h-px bg-border" />
-                <Pressable
-                  accessibilityRole="link"
-                  onPress={() => openExternal(event.info_url!)}
-                  className="flex-row items-center py-4 active:opacity-70">
-                  <View className="bg-primary/10 mr-3 h-12 w-12 items-center justify-center rounded-xl">
-                    <Ionicons name="globe-outline" size={22} color={colors.primary} />
-                  </View>
-                  <View className="flex-1">
-                    <Text variant="heading" numberOfLines={1}>
-                      {t('events.viewOnUfscSite')}
-                    </Text>
-                    <Text variant="subhead" color="tertiary" numberOfLines={1}>
-                      {hostnameOf(event.info_url)}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.grey} />
-                </Pressable>
-              </>
-            )}
-            {!!event.instagram_url && (
-              <>
-                <View className="h-px bg-border" />
-                <Pressable
-                  accessibilityRole="link"
-                  onPress={() => openExternal(event.instagram_url!)}
-                  className="flex-row items-center py-4 active:opacity-70">
-                  <View className="bg-primary/10 mr-3 h-12 w-12 items-center justify-center rounded-xl">
-                    <Ionicons name="logo-instagram" size={22} color={colors.primary} />
-                  </View>
-                  <View className="flex-1">
-                    <Text variant="heading" numberOfLines={1}>
-                      {t('events.organizerInstagram')}
-                    </Text>
-                    <Text variant="subhead" color="tertiary" numberOfLines={1}>
-                      {instagramHandle(event.instagram_url)}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.grey} />
-                </Pressable>
-              </>
-            )}
-            {saved && savedRecord && (
-              <>
-                <View className="h-px bg-border" />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: colorOpen }}
-                  onPress={() => {
-                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                    setColorOpen((open) => !open);
-                  }}
-                  className="flex-row items-center py-4 active:opacity-70">
-                  <View className="bg-primary/10 mr-3 h-12 w-12 items-center justify-center rounded-xl">
-                    <View
-                      className="h-5 w-5 rounded-full"
-                      style={{ backgroundColor: palette.savedEvent(savedRecord).accent }}
-                    />
-                  </View>
-                  <View className="flex-1">
-                    <Text variant="heading" numberOfLines={1}>
-                      {t('calendarColors.eventColor')}
-                    </Text>
-                    <Text variant="subhead" color="tertiary" numberOfLines={1}>
-                      {savedRecord.color
-                        ? colorName(savedRecord.color)
-                        : `${t('calendarColors.default')} · ${categoryLabel}`}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name={colorOpen ? 'chevron-up' : 'chevron-down'}
-                    size={18}
-                    color={colors.grey}
-                  />
-                </Pressable>
-                {colorOpen && (
-                  <ColorSwatchPicker
-                    layout="row"
-                    className="-mx-4 pb-4"
-                    value={savedRecord.color}
-                    defaultColor={getSavedEventDefaultColor(savedRecord)}
-                    onChange={(c) => setSavedEventColor(event.id, c)}
-                  />
-                )}
-              </>
-            )}
-          </View>
-
-          {updatedLabel && (
-            <Text variant="caption2" color="quarternary" className="mt-2 text-center">
-              {t('events.updatedAt', { date: updatedLabel })}
-            </Text>
-          )}
-
-          {tickets && <EventTickets tickets={tickets} />}
-
-          {!!description && (
-            <View className="mt-6">
-              <Text variant="heading" className="mb-2">
-                {t('events.about')}
+            {event.source === 'user' && !!event.created_by?.name && (
+              <Text className="text-[15px] leading-5 text-muted-foreground">
+                {t('events.sentBy', { name: event.created_by.name })}
               </Text>
-              <EventDescription text={description} />
-            </View>
-          )}
+            )}
+          </View>
 
-          {tags.length > 0 && (
-            <View className="mt-5 flex-row flex-wrap gap-1.5">
-              {tags.map((tag) => (
-                <Badge key={tag} tone="neutral" label={capitalize(tag)} />
-              ))}
-            </View>
-          )}
+          <View className="mt-6 gap-8">
+            <Group
+              footer={updatedLabel ? t('events.updatedAt', { date: updatedLabel }) : undefined}>
+              <Row title={date.weekdayDate} subtitle={date.time ?? t('events.allDay')} />
+              <Row title={event.location} subtitle={CAMPUS_LABELS[event.campus]} />
+              {!!event.info_url && (
+                <Row
+                  title={t('events.viewOnUfscSite')}
+                  subtitle={hostnameOf(event.info_url)}
+                  onPress={() => openExternal(event.info_url!)}
+                  chevron
+                />
+              )}
+              {!!event.instagram_url && (
+                <Row
+                  title={t('events.organizerInstagram')}
+                  subtitle={instagramHandle(event.instagram_url)}
+                  onPress={() => openExternal(event.instagram_url!)}
+                  chevron
+                />
+              )}
+              {saved && savedRecord && (
+                <View>
+                  <Row
+                    title={t('calendarColors.eventColor')}
+                    value={
+                      savedRecord.color ? colorName(savedRecord.color) : t('calendarColors.default')
+                    }
+                    onPress={() => {
+                      animateNextLayout();
+                      setColorOpen((open) => !open);
+                    }}
+                    accessory={
+                      <View className="flex-row items-center gap-2">
+                        <View
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: palette.savedEvent(savedRecord).accent }}
+                        />
+                        <Ionicons
+                          name={colorOpen ? 'chevron-up' : 'chevron-down'}
+                          size={16}
+                          color={colors.grey3}
+                        />
+                      </View>
+                    }
+                  />
+                  {colorOpen && (
+                    <ColorSwatchPicker
+                      layout="row"
+                      className="pb-4 pt-1"
+                      value={savedRecord.color}
+                      defaultColor={getSavedEventDefaultColor(savedRecord)}
+                      onChange={(c) => setSavedEventColor(event.id, c)}
+                    />
+                  )}
+                </View>
+              )}
+            </Group>
+
+            {tickets && <EventTickets tickets={tickets} />}
+
+            {!!description && (
+              <View>
+                <SectionHeader className="px-1" title={t('events.about')} />
+                <View className="px-1">
+                  <EventDescription text={description} />
+                  {tags.length > 0 && (
+                    <Text className="mt-4 text-[15px] leading-5 text-muted-foreground">
+                      {tags.map(capitalize).join(' · ')}
+                    </Text>
+                  )}
+                </View>
+              </View>
+            )}
+            {!description && tags.length > 0 && (
+              <Text className="px-1 text-[15px] leading-5 text-muted-foreground">
+                {tags.map(capitalize).join(' · ')}
+              </Text>
+            )}
+          </View>
         </View>
       </ScrollView>
 
@@ -438,23 +382,48 @@ export const EventDetails = () => {
 
       {hasTickets && (
         <View
-          className="absolute bottom-0 left-0 right-0 border-t border-border bg-background px-5 pt-3"
+          className="absolute bottom-0 left-0 right-0 border-t border-border bg-background px-4 pt-3"
           style={{ paddingBottom: Math.max(bottom, 12) }}>
-          <Button
-            size="lg"
+          <Pressable
+            accessibilityRole="link"
             onPress={() => openExternal(event.ticket_url!)}
-            style={{ height: CTA_BAR_HEIGHT, borderRadius: 16, borderCurve: 'continuous' }}>
-            <Ionicons
-              name={official ? 'clipboard-outline' : 'ticket-outline'}
-              size={22}
-              color="white"
-            />
-            <Text className="text-[18px] font-semibold" numberOfLines={1}>
+            className="items-center justify-center rounded-xl active:opacity-85"
+            style={{ height: CTA_HEIGHT, backgroundColor: brand.fill, borderCurve: 'continuous' }}>
+            <Text
+              className="text-[17px] font-semibold text-white"
+              maxFontSizeMultiplier={1.25}
+              numberOfLines={1}>
               {ctaLabel}
             </Text>
-          </Button>
+          </Pressable>
         </View>
       )}
     </View>
   );
 };
+
+/** Mesmo desenho do evento: capa 16:10, título, linha de detalhes e o grupo de data e local. */
+const EventDetailsSkeleton = () => (
+  <SkeletonPulse>
+    <View className="bg-foreground/10 w-full" style={{ aspectRatio: 16 / 10 }} />
+    <View className="px-4 pt-5">
+      <View className="px-1">
+        <Bar width="85%" height={28} radius={7} />
+        <Bar width="50%" height={28} radius={7} className="mt-2" />
+        <Bar width="40%" height={15} className="mt-3" />
+      </View>
+      <View
+        className="mt-6 overflow-hidden rounded-xl bg-card"
+        style={{ borderCurve: 'continuous' }}>
+        {[0.6, 0.7].map((w, idx) => (
+          <View key={idx} className={idx > 0 ? 'ml-4 border-t border-border' : undefined}>
+            <View className={cn('py-3 pr-4', idx === 0 && 'pl-4')}>
+              <Bar width={`${w * 100}%`} height={17} />
+              <Bar width="35%" height={15} className="mt-1.5" />
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  </SkeletonPulse>
+);

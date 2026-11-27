@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { BottomSheetView } from '@gorhom/bottom-sheet';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -7,6 +7,7 @@ import { Sheet, useSheetRef } from '@/ui/bottom-sheet';
 import { Text } from '@/ui/text';
 import { Button } from '@/ui/button';
 import { cn } from '@/utils/cn';
+import { openExternalUrl } from '@/utils/open-external-url';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +16,9 @@ import { NEWS_ITEMS } from './news-items';
 // Module-level so the modal presents at most once per app launch, even if the
 // host screen remounts (e.g. when switching tabs). Resets on a fresh JS context.
 let hasPresentedThisSession = false;
+
+/** Para outros avisos da home não abrirem por cima das novidades na mesma sessão. */
+export const didPresentNewsThisSession = () => hasPresentedThisSession;
 
 export const NewsModal = () => {
   const sheetRef = useSheetRef();
@@ -76,18 +80,19 @@ export const NewsModal = () => {
                   <MaterialCommunityIcons name={item.icon} size={32} color={colors.primary} />
                 </View>
                 <Text variant="title3" className="mb-2 text-center">
-                  {item.title}
+                  {t(`news.items.${item.id}.title`, { defaultValue: item.title })}
                 </Text>
                 <Text variant="body" color="tertiary" className="text-center">
-                  {item.description}
+                  {t(`news.items.${item.id}.description`, { defaultValue: item.description })}
                 </Text>
                 {item.link && (
                   <Pressable
-                    onPress={() => Linking.openURL(item.link!.url)}
+                    accessibilityRole="link"
+                    onPress={() => openExternalUrl(item.link!.url)}
                     className="mt-4 flex-row items-center gap-1">
                     <MaterialCommunityIcons name="open-in-new" size={16} color={colors.primary} />
-                    <Text variant="body" className="text-primary font-medium">
-                      {item.link.label}
+                    <Text variant="body" className="font-medium text-primary">
+                      {t(`news.items.${item.id}.link`, { defaultValue: item.link.label })}
                     </Text>
                   </Pressable>
                 )}

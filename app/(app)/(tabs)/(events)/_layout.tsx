@@ -1,14 +1,16 @@
 import { getSettingsHeaderItems, HeaderButton } from '@/ui/header-button';
 import { getHeaderTitleItems, HeaderTitle } from '@/ui/header-title';
 import { useColorScheme } from '@/utils/use-color-scheme';
+import { useStackAnimation } from '@/utils/reduce-motion';
 import { router, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 export default function EventsLayout() {
   const { colors } = useColorScheme();
+  const animation = useStackAnimation('default');
   const { t } = useTranslation();
   return (
-    <Stack screenOptions={SCREEN_OPTIONS}>
+    <Stack screenOptions={{ ...SCREEN_OPTIONS, animation }}>
       <Stack.Screen
         name="events"
         options={{
@@ -25,6 +27,5 @@ export default function EventsLayout() {
 }
 
 const SCREEN_OPTIONS = {
-  animation: 'default',
   headerShadowVisible: false,
 } as const;

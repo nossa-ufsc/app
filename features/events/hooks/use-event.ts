@@ -1,41 +1,18 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Event } from '@/types';
-import { supabase } from '@/utils/supabase';
-import { useEnvironmentStore } from '@/utils/use-environment-store';
+import { useQuery as useConvexQuery } from 'convex/react';
+import { api } from '@/convex/_generated/api';
+import { isConvexConfigured } from '@/utils/convex';
+import type { Event } from '@/types';
 
 /**
- * Um evento específico. Usa a lista já carregada em `['events', campus]` como
- * dado inicial pra abrir o modal instantaneamente e busca no Supabase por trás
- * (útil pra deep links ou se a lista ainda não foi carregada).
+ * Um evento específico em tempo real via Convex (útil para deep links e tela de detalhes).
  */
 export const useEvent = (id: string | undefined) => {
-  const campus = useEnvironmentStore((state) => state.campus);
-  const queryClient = useQueryClient();
+  const shouldQuery = isConvexConfigured && !!id;
+  const result = useConvexQuery(api.events.getById, shouldQuery ? { id: id! } : 'skip');
 
-  const cached = queryClient
-    .getQueryData<Event[]>(['events', campus])
-    ?.find((event) => event.id === id);
-
-  return useQuery({
-    queryKey: ['event', id],
-    enabled: !!id,
-    initialData: cached,
-    initialDataUpdatedAt: cached ? queryClient.getQueryState(['events', campus])?.dataUpdatedAt : 0,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('events')
-        .select('*')
-        .eq('id', id)
-        .eq('status', 'approved')
-        .maybeSingle();
-
-      if (error) {
-        console.error('Error fetching event:', error);
-        throw error;
-      }
-
-      return data as Event | null;
-    },
-    staleTime: 1000 * 60 * 5,
-  });
+  return {
+    data: (result as Event | null | undefined) ?? null,
+    isLoading: shouldQuery && result === undefined,
+    error: null as Error | null,
+  };
 };

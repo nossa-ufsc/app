@@ -1,85 +1,129 @@
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Container } from '@/ui/container';
 import { Fab } from '@/ui/fab';
-import { useEvents } from '../hooks/use-events';
+import { useColorScheme } from '@/utils/use-color-scheme';
+import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
+import type { Event } from '@/types';
+import { EVENTS_PAGE_SIZE, usePaginatedEvents } from '../hooks/use-events';
 import { useSyncSavedEvents } from '../hooks/use-sync-saved-events';
 import { EventCard } from '../components/event-card';
 import { EventCategoryFilter } from '../components/event-category-filter';
 import { EventsLoadingState } from '../components/events-loading-state';
 import { EventsEmptyState } from '../components/events-empty-state';
-import {
-  filterByCategory,
-  presentCategories,
-  sortEventsForList,
-  type EventCategoryFilter as Filter,
-} from '../utils/event-list';
+import { sortEventsForList, type EventCategoryFilter as Filter } from '../utils/event-list';
+
+const keyExtractor = (item: Event) => item.id;
 
 export const EventsHome = () => {
-  const { data: events, isLoading, refetch } = useEvents();
+  const { t } = useTranslation();
+  const { colors } = useColorScheme();
   // Filtro não persiste de propósito: começa em "Todos" a cada visita à aba.
   const [category, setCategory] = useState<Filter>('all');
+  const { results, status, loadMore, categories, categoriesLoaded, isLoading, refetch } =
+    usePaginatedEvents(category);
 
-  useSyncSavedEvents(events);
+  useSyncSavedEvents();
 
-  const now = Date.now();
-  const { visible, categories } = useMemo(() => {
-    const sorted = sortEventsForList(events ?? [], now);
-    return { visible: filterByCategory(sorted, category), categories: presentCategories(sorted) };
-    // `now` muda a cada render; o que importa é a lista/filtro.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, category]);
+  // Estabiliza `now` por minuto para não invalidar `React.memo` do `EventCard` a cada render.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const visible = useMemo(() => sortEventsForList(results, now), [results, now]);
+
+  useAutoFillPagination({
+    status,
+    loadMore,
+    visibleCount: visible.length,
+    pageSize: EVENTS_PAGE_SIZE,
+    resetKey: category,
+  });
 
   // Se a categoria escolhida sumiu depois de um refetch, volta pra "Todos" de verdade
   // (só derivar o valor deixaria o estado velho reaparecer no próximo refetch).
   useEffect(() => {
-    if (category !== 'all' && !categories.includes(category)) setCategory('all');
-  }, [categories, category]);
+    if (categoriesLoaded && category !== 'all' && !categories.includes(category)) {
+      setCategory('all');
+    }
+  }, [categoriesLoaded, categories, category]);
 
-  const handleAddPress = () => {
+  const handleAddPress = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push('/new-event');
-  };
+  }, []);
 
-  const openEvent = (id: string) => {
+  const openEvent = useCallback((id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({ pathname: '/event/[id]', params: { id } });
-  };
+  }, []);
 
-  if (isLoading) {
-    return <EventsLoadingState />;
-  }
+  const handleLoadMore = useCallback(() => {
+    if (status === 'CanLoadMore') loadMore(EVENTS_PAGE_SIZE);
+  }, [status, loadMore]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: Event }) => (
+      <EventCard event={item} now={now} onPress={() => openEvent(item.id)} />
+    ),
+    [now, openEvent]
+  );
+
+  const header = useMemo(
+    () => (
+      <EventCategoryFilter
+        categories={categories}
+        value={category}
+        onChange={setCategory}
+        className="-mx-4 pt-1"
+      />
+    ),
+    [categories, category]
+  );
 
   return (
     <Container>
-      {!events?.length ? (
-        <EventsEmptyState />
+      {isLoading && categories.length === 0 ? (
+        <EventsLoadingState />
+      ) : !isLoading && visible.length === 0 && category === 'all' ? (
+        <EventsEmptyState onAdd={handleAddPress} />
       ) : (
         <FlatList
+          {...LIST_PERF_PROPS}
           data={visible}
           contentInsetAdjustmentBehavior="automatic"
-          keyExtractor={(item) => item.id}
-          ListHeaderComponent={
-            <EventCategoryFilter
-              categories={categories}
-              value={category}
-              onChange={setCategory}
-              className="-mx-4 pt-1"
-            />
-          }
-          renderItem={({ item }) => (
-            <EventCard event={item} now={now} onPress={() => openEvent(item.id)} />
-          )}
-          contentContainerClassName="gap-3 p-4"
+          keyExtractor={keyExtractor}
+          ListHeaderComponent={header}
+          renderItem={renderItem}
+          contentContainerClassName="gap-3 p-4 pb-28"
           showsVerticalScrollIndicator={false}
-          refreshing={isLoading}
+          refreshing={false}
           onRefresh={refetch}
+          onEndReachedThreshold={0.5}
+          onEndReached={handleLoadMore}
+          ListEmptyComponent={
+            isLoading ? (
+              <View className="h-32 items-center justify-center">
+                <ActivityIndicator color={colors.grey} />
+              </View>
+            ) : undefined
+          }
+          ListFooterComponent={
+            status === 'LoadingMore' ? (
+              <View className="h-16 items-center justify-center">
+                <ActivityIndicator color={colors.grey} />
+              </View>
+            ) : undefined
+          }
         />
       )}
 
-      <Fab onPress={handleAddPress} />
+      <Fab onPress={handleAddPress} label={t('events.newEvent')} />
     </Container>
   );
 };
