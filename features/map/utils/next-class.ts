@@ -2,6 +2,8 @@ import {
   getClassesForWeekDay,
   type GroupedClassSlot,
 } from '@/features/home/hooks/use-schedule-store';
+import type { SemesterPlan } from '@/features/calendar/utils/academic-calendar';
+import { isClassDay } from '@/features/home/utils/class-days';
 import type { Subject } from '@/types';
 import { timeToMinutes } from '@/utils/time-mapping';
 
@@ -37,11 +39,13 @@ export interface NextClass {
   startMin: number;
 }
 
-/** Aula em andamento ou a próxima de hoje (nada se o dia já acabou). */
+/** Aula em andamento ou a próxima de hoje (nada se o dia já acabou ou não é dia letivo). */
 export function nextClassToday(
   subjects: Subject[] | null | undefined,
-  now: Date
+  now: Date,
+  plan: SemesterPlan
 ): NextClass | null {
+  if (!isClassDay(plan, now)) return null;
   const minute = now.getHours() * 60 + now.getMinutes();
   for (const slot of getClassesForWeekDay(subjects, now.getDay())) {
     const start = timeToMinutes(slot.time.startTime);

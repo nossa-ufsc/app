@@ -27,18 +27,38 @@ const toMin = (hora: string) => {
   return h * 60 + m + (h < 3 ? 1440 : 0);
 };
 
-const iso = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// A tabela é no horário de Brasília, não no fuso do aparelho. O Brasil não tem horário de
+// verão desde 2019: UTC−3 fixo, sem depender do Intl com fuso no Hermes.
+const SP_OFFSET_MS = 3 * 60 * 60 * 1000;
 
-/** Dia de operação de `now` (antes das 3h ainda é o dia anterior) e minutos desde 00:00 dele. */
-export function operatingDay(now: Date, network: Pick<BusNetwork, 'diasEspeciais'>) {
-  const late = now.getHours() < 3;
-  const day = new Date(now);
-  if (late) day.setDate(day.getDate() - 1);
+/** Campos de data/hora de Brasília (lidos com getUTC*). */
+const inSaoPaulo = (now: Date) => new Date(now.getTime() - SP_OFFSET_MS);
+
+const iso = (d: Date) =>
+  `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+
+const dayTypeOf = (day: Date, network: Pick<BusNetwork, 'diasEspeciais'>): DayType => {
   const special = network.diasEspeciais[iso(day)] as DayType | undefined;
-  const dow = day.getDay();
-  const type: DayType = special ?? (dow === 0 ? 'domingo' : dow === 6 ? 'sabado' : 'util');
-  return { type, minute: now.getHours() * 60 + now.getMinutes() + (late ? 1440 : 0) };
+  const dow = day.getUTCDay();
+  return special ?? (dow === 0 ? 'domingo' : dow === 6 ? 'sabado' : 'util');
+};
+
+/**
+ * Dia de operação de `now` (antes das 3h ainda é o dia anterior), minutos desde 00:00 dele e o
+ * tipo do dia de operação seguinte (de madrugada, as primeiras saídas já são dele).
+ */
+export function operatingDay(now: Date, network: Pick<BusNetwork, 'diasEspeciais'>) {
+  const sp = inSaoPaulo(now);
+  const late = sp.getUTCHours() < 3;
+  const day = new Date(sp);
+  if (late) day.setUTCDate(day.getUTCDate() - 1);
+  const next = new Date(day);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return {
+    type: dayTypeOf(day, network),
+    nextType: dayTypeOf(next, network),
+    minute: sp.getUTCHours() * 60 + sp.getUTCMinutes() + (late ? 1440 : 0),
+  };
 }
 
 export interface Arrival {
@@ -118,31 +138,40 @@ export function nextArrivals(
   perLine = 2,
   horizonMin = 180
 ): Arrival[] {
-  const { type, minute } = operatingDay(now, network);
+  const { type, nextType, minute } = operatingDay(now, network);
   const out: Arrival[] = [];
+  const from = minute - 0.5;
+  const until = minute + horizonMin;
   for (const { byType } of stopIndex(network).get(stopId) ?? []) {
-    const list = byType[type];
-    if (!list) continue;
-    // busca binária da primeira passagem dentro da janela
-    const from = minute - 0.5;
-    let lo = 0;
-    let hi = list.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (list[mid].at < from) lo = mid + 1;
-      else hi = mid;
-    }
-    for (let i = lo, n = 0; i < list.length && n < perLine; i++, n++) {
-      const a = list[i];
-      if (a.at > minute + horizonMin) break;
-      out.push({
-        line: a.line,
-        lineName: a.lineName,
-        at: a.at,
-        inMinutes: Math.max(0, Math.round(a.at - minute)),
-        origin: a.origin,
-        accessible: a.accessible,
-      });
+    // dia de operação atual e, deslocado 24h, o seguinte (02:30 → a saída das 05:00 entra)
+    const days: [IndexedArrival[] | undefined, number][] = [
+      [byType[type], 0],
+      [byType[nextType], 1440],
+    ];
+    let n = 0;
+    for (const [list, shift] of days) {
+      if (!list) continue;
+      // busca binária da primeira passagem dentro da janela
+      let lo = 0;
+      let hi = list.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (list[mid].at + shift < from) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < list.length && n < perLine; i++, n++) {
+        const a = list[i];
+        const at = a.at + shift;
+        if (at > until) break;
+        out.push({
+          line: a.line,
+          lineName: a.lineName,
+          at,
+          inMinutes: Math.max(0, Math.round(at - minute)),
+          origin: a.origin,
+          accessible: a.accessible,
+        });
+      }
     }
   }
   return out.sort((a, b) => a.at - b.at);

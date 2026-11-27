@@ -386,6 +386,9 @@ interface Label {
   ty?: number;
 }
 
+/** Tempo para o contexto WebGL voltar antes de a tela mostrar erro. */
+const CONTEXT_RESTORE_MS = 4000;
+
 export interface EngineCallbacks {
   onSelect: (place: MapPlace | null) => void;
   onRoute: (route: RouteResult | null) => void;
@@ -394,6 +397,8 @@ export interface EngineCallbacks {
   onQuality?: (quality: MapQuality) => void;
   /** Chamado logo após o primeiro quadro desenhado no viewport e rótulos posicionados. */
   onFirstFrame?: () => void;
+  /** O contexto WebGL caiu e não voltou a tempo com o mapa ativo. */
+  onContextLost?: () => void;
 }
 
 export interface EngineOptions {
@@ -514,6 +519,12 @@ export class CampusMapEngine {
   private down: [number, number] | null = null;
   private disposed = false;
 
+  // contexto WebGL perdido (GPU reiniciada, pressão de memória): o three se refaz no "restored"
+  private canvas: HTMLCanvasElement;
+  private contextLost = false;
+  private lostTimer = 0;
+  private active = true;
+
   constructor(
     container: HTMLElement,
     data: CampusMapData,
@@ -548,6 +559,10 @@ export class CampusMapEngine {
       alpha: true,
       powerPreference: 'high-performance',
     });
+    this.canvas = canvas;
+    canvas.addEventListener('webglcontextlost', this.onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', this.onContextRestored, false);
+    document.addEventListener('visibilitychange', this.onVisibility);
     const initial = forced ?? lower(guess, gpuQuality(this.renderer.getContext()));
     this.cheap = initial === 'low';
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -996,6 +1011,11 @@ export class CampusMapEngine {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     clearTimeout(this.deferTimer);
+    clearTimeout(this.lostTimer);
+    // antes do forceContextLoss abaixo, que dispara o mesmo evento
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost, false);
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored, false);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.resizeObs.disconnect();
     this.controls.dispose();
     // libera tudo da GPU já (a WebView pode demorar a coletar o contexto)
@@ -1026,6 +1046,51 @@ export class CampusMapEngine {
   // -------------------------------------------------------------------------
   // Render sob demanda
   // -------------------------------------------------------------------------
+
+  private onContextLost = (e: Event) => {
+    // sem preventDefault o navegador nunca devolve o contexto
+    e.preventDefault();
+    if (this.disposed) return;
+    this.contextLost = true;
+    this.armLostTimer();
+  };
+
+  // Em segundo plano o sistema derruba o contexto e o Android não pausa a WebView
+  // (`document.hidden` fica false): o prazo só corre com o mapa ativo.
+  setActive(active: boolean) {
+    if (this.active === active) return;
+    this.active = active;
+    if (!active) clearTimeout(this.lostTimer);
+    else if (this.contextLost) this.armLostTimer();
+  }
+
+  private onVisibility = () => {
+    if (this.contextLost) this.armLostTimer();
+  };
+
+  private armLostTimer() {
+    clearTimeout(this.lostTimer);
+    if (!this.active || document.hidden) return;
+    this.lostTimer = window.setTimeout(() => {
+      if (this.disposed || !this.contextLost) return;
+      if (!this.active || document.hidden) return; // setActive rearma ao voltar
+      this.cb.onContextLost?.();
+    }, CONTEXT_RESTORE_MS);
+  }
+
+  private onContextRestored = () => {
+    if (this.disposed) return;
+    this.contextLost = false;
+    clearTimeout(this.lostTimer);
+    // o three recria o estado e reenvia geometrias/texturas sozinho; o mapa de sombra é refeito
+    // só sob demanda (autoUpdate desligado), então pede de novo, e o quadro também
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    if (this.spec.shadows && this.sun.shadow.intensity > 0) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    this.invalidate();
+  };
 
   /** Pede um quadro (com rótulos reposicionados) no próximo requestAnimationFrame. */
   private invalidate() {

@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { formatDuration } from '@/features/home/hooks/use-home-today';
 import { Campus } from '@/types';
+import { useSemesterPlan } from '@/features/calendar/hooks/use-semester-plan';
 import { EmptyState } from '@/ui/empty-state';
 import { ErrorState } from '@/ui/error-state';
 import { Text } from '@/ui/text';
@@ -145,6 +146,11 @@ const CampusMapScreen = ({
   const mapOpacity = useRef(new Animated.Value(0)).current;
   const loaderOpacity = useRef(new Animated.Value(0)).current;
   const [error, setError] = useState<string | null>(null);
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setAppActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
@@ -227,7 +233,11 @@ const CampusMapScreen = ({
   }, [bridge, highlight]);
 
   // ---------------------------------------------------------------- próxima aula
-  const next = useMemo(() => nextClassToday(subjects, now), [subjects, now]);
+  const semesterPlan = useSemesterPlan();
+  const next = useMemo(
+    () => nextClassToday(subjects, now, semesterPlan),
+    [subjects, now, semesterPlan]
+  );
   const nextTarget = useMemo(
     () => (next ? placeForClass(places, next.slot.time.center, next.slot.time.room) : null),
     [next, places]
@@ -684,6 +694,7 @@ const CampusMapScreen = ({
           command={command}
           etaRequest={etaRequest}
           homeFocus={homeFocus}
+          active={focused && appActive}
           onReady={onReady}
           onSelect={onSelect}
           onRoute={onRoute}

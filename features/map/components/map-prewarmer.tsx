@@ -69,6 +69,7 @@ export function MapPrewarmer() {
         command={null}
         etaRequest={null}
         homeFocus={null}
+        active={false}
         onReady={NOOP}
         onSelect={NOOP}
         onRoute={NOOP}

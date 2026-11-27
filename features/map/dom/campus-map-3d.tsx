@@ -51,6 +51,8 @@ export interface CampusMap3DProps {
   etaRequest: { origin: string; ids: string[]; nonce: number } | null;
   /** Sigla do centro onde o aluno tem mais aulas ("CTC"): vista inicial do mapa. */
   homeFocus: string | null;
+  /** Aba do mapa em foco e app em primeiro plano: só aí conta o prazo do contexto WebGL. */
+  active: boolean;
   onReady: (info: MapReadyInfo) => void;
   onSelect: (place: MapPlace | null) => void;
   onRoute: (route: RouteResult | null) => void;
@@ -102,6 +104,10 @@ export default function CampusMap3D(props: CampusMap3DProps) {
   // comandos e pedidos de tempo já atendidos (não repetir ao re-renderizar)
   const lastCommand = useRef(0);
   const lastEta = useRef(0);
+  // contexto WebGL que não voltou: recria o motor em silêncio; só mostra erro se o recriado
+  // também não desenhar
+  const [generation, setGeneration] = useState(0);
+  const recoveries = useRef(0);
 
   useDOMImperativeHandle(
     // o tipo do Expo só aceita argumentos JSONValue; os nossos são JSON puro também
@@ -155,8 +161,19 @@ export default function CampusMap3D(props: CampusMap3DProps) {
             onSelect: (p) => cbs.current.onSelect(p),
             onRoute: (r) => cbs.current.onRoute(r),
             onEtas: (x) => cbs.current.onEtas(x),
+            // só o contexto WebGL: a queda da WebView inteira o wrapper do Expo já recarrega
+            onContextLost: () => {
+              if (cancelled) return;
+              if (recoveries.current >= 1) {
+                cbs.current.onError('webgl-context-lost');
+                return;
+              }
+              recoveries.current += 1;
+              setGeneration((g) => g + 1);
+            },
             onFirstFrame: () => {
               if (cancelled || !created) return;
+              recoveries.current = 0;
               firstFrameRef.current = created;
               announceRef.current(created);
             },
@@ -185,9 +202,9 @@ export default function CampusMap3D(props: CampusMap3DProps) {
       firstFrameRef.current = null;
       setEngine(null);
     };
-    // o motor só é recriado quando troca a unidade do campus
+    // o motor só é recriado quando troca a unidade do campus (ou o contexto WebGL não voltou)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.unitKey, props.warmOnly]);
+  }, [props.unitKey, props.warmOnly, generation]);
 
   // dependências primitivas: cada envio do Expo chega com objetos novos, mesmo sem mudança
   const e = engine;
@@ -195,6 +212,7 @@ export default function CampusMap3D(props: CampusMap3DProps) {
   const routeFrom = props.route?.from ?? null;
   const routeTo = props.route?.to ?? null;
   useEffect(() => e?.setHomeFocus(props.homeFocus), [e, props.homeFocus]);
+  useEffect(() => e?.setActive(props.active), [e, props.active]);
   useEffect(() => e?.setDark(props.dark), [e, props.dark]);
   useEffect(() => e?.setReduceMotion(props.reduceMotion), [e, props.reduceMotion]);
   useEffect(
