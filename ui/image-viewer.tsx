@@ -16,9 +16,11 @@ import { useTranslation } from 'react-i18next';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   clamp,
+  Easing,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withDecay,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -34,7 +36,23 @@ const MAX_SCALE = 4;
 const DOUBLE_TAP_SCALE = 2.5;
 /** Arrastar pra baixo além disso (com zoom 1x) fecha o visualizador. */
 const DISMISS_DISTANCE = 120;
-const SPRING = { damping: 20, stiffness: 200 };
+const DISMISS_VELOCITY = 800;
+/** Quanto do arrasto passa quando a imagem ampliada já está na borda. */
+const EDGE_RESISTANCE = 0.3;
+const DECELERATION = 0.994;
+const EASE_OUT = Easing.bezier(0.25, 0.1, 0.25, 1);
+/** Zoom/ajustes sem quique: curva padrão do iOS. */
+const ZOOM_TIMING = { duration: 280, easing: EASE_OUT };
+/** Mola criticamente amortecida: volta rápido e sem passar do ponto. */
+const SNAP_BACK = { stiffness: 320, damping: 36, mass: 1 };
+
+/** Zoom além dos limites cede cada vez menos (efeito elástico, sem travar seco). */
+function rubberScale(s: number) {
+  'worklet';
+  if (s > MAX_SCALE) return MAX_SCALE * Math.pow(s / MAX_SCALE, 0.35);
+  if (s < MIN_SCALE) return MIN_SCALE * Math.pow(s / MIN_SCALE, 0.5);
+  return s;
+}
 
 interface ImageViewerProps {
   /** Remota (`{ uri }`) ou empacotada (`require(...)`, ex.: a imagem padrão de eventos). */
@@ -88,6 +106,7 @@ export const ImageViewer = ({ source, visible, onClose, accessibilityLabel }: Im
   const uri = uriOf(source);
   const remote = /^https?:\/\//.test(uri);
   const [sharing, setSharing] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const { width: W, height: H } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const { colors, isDarkColorScheme } = useColorScheme();
@@ -111,121 +130,202 @@ export const ImageViewer = ({ source, visible, onClose, accessibilityLabel }: Im
   const dispH = size ? size.h * fit : H;
 
   const scale = useSharedValue(1);
-  const savedScale = useSharedValue(1);
   const tx = useSharedValue(0);
   const ty = useSharedValue(0);
-  const savedTx = useSharedValue(0);
-  const savedTy = useSharedValue(0);
+  // Arrasto pra fechar (só com zoom 1x), separado do deslocamento do zoom.
+  const dx = useSharedValue(0);
+  const dy = useSharedValue(0);
+  const pinching = useSharedValue(false);
+  const dismissing = useSharedValue(false);
+  const pinchStart = useSharedValue({ s: 1, x: 0, y: 0, fx: 0, fy: 0 });
+  const controls = useSharedValue(1);
+  const enter = useSharedValue(0);
 
   useEffect(() => {
     if (!visible) return;
     scale.value = 1;
-    savedScale.value = 1;
     tx.value = 0;
     ty.value = 0;
-    savedTx.value = 0;
-    savedTy.value = 0;
-  }, [visible, scale, savedScale, tx, ty, savedTx, savedTy]);
+    dx.value = 0;
+    dy.value = 0;
+    dismissing.value = false;
+    controls.value = 1;
+    setControlsVisible(true);
+    enter.value = 0;
+    enter.value = withTiming(1, { duration: 220, easing: EASE_OUT });
+  }, [visible, scale, tx, ty, dx, dy, dismissing, controls, enter]);
 
-  /** Mantém a imagem cobrindo a tela: sem folga nas bordas quando ampliada. */
-  const clampedTranslation = (s: number, x: number, y: number) => {
+  /** Limites do deslocamento pra imagem ampliada não deixar folga nas bordas. */
+  const bounds = (s: number) => {
     'worklet';
-    const maxX = Math.max(0, (dispW * s - W) / 2);
-    const maxY = Math.max(0, (dispH * s - H) / 2);
-    return { x: clamp(x, -maxX, maxX), y: clamp(y, -maxY, maxY) };
+    return {
+      x: Math.max(0, (dispW * s - W) / 2),
+      y: Math.max(0, (dispH * s - H) / 2),
+    };
   };
 
-  const settle = () => {
+  /** Anima zoom e deslocamento até um estado válido, sem passar do ponto. */
+  const animateTo = (s: number, x: number, y: number) => {
     'worklet';
-    if (scale.value < MIN_SCALE) {
-      scale.value = withSpring(MIN_SCALE, SPRING);
-      tx.value = withSpring(0, SPRING);
-      ty.value = withSpring(0, SPRING);
-      savedScale.value = MIN_SCALE;
-      savedTx.value = 0;
-      savedTy.value = 0;
-      return;
-    }
-    const s = Math.min(scale.value, MAX_SCALE);
-    const { x, y } = clampedTranslation(s, tx.value, ty.value);
-    scale.value = withSpring(s, SPRING);
-    tx.value = withSpring(x, SPRING);
-    ty.value = withSpring(y, SPRING);
-    savedScale.value = s;
-    savedTx.value = x;
-    savedTy.value = y;
+    const b = bounds(s);
+    scale.value = withTiming(s, ZOOM_TIMING);
+    tx.value = withTiming(clamp(x, -b.x, b.x), ZOOM_TIMING);
+    ty.value = withTiming(clamp(y, -b.y, b.y), ZOOM_TIMING);
   };
 
   const pinch = Gesture.Pinch()
-    .onUpdate((e) => {
-      const next = clamp(savedScale.value * e.scale, MIN_SCALE * 0.6, MAX_SCALE * 1.4);
-      const k = next / savedScale.value;
-      // Ponto sob os dedos (relativo ao centro) fica parado durante o zoom.
-      const fx = e.focalX - W / 2;
-      const fy = e.focalY - H / 2;
-      scale.value = next;
-      tx.value = fx - k * (fx - savedTx.value);
-      ty.value = fy - k * (fy - savedTy.value);
-    })
-    .onEnd(() => settle());
-
-  const pan = Gesture.Pan()
-    .onUpdate((e) => {
-      if (savedScale.value > MIN_SCALE) {
-        tx.value = savedTx.value + e.translationX;
-        ty.value = savedTy.value + e.translationY;
-      } else {
-        // 1x: arrasto vertical pra fechar.
-        ty.value = e.translationY;
+    .onStart((e) => {
+      pinching.value = true;
+      // Pinça no meio de um arrasto pra fechar: devolve a imagem ao lugar.
+      if (dismissing.value) {
+        dismissing.value = false;
+        dx.value = withTiming(0, ZOOM_TIMING);
+        dy.value = withTiming(0, ZOOM_TIMING);
       }
+      pinchStart.value = {
+        s: scale.value,
+        x: tx.value,
+        y: ty.value,
+        fx: e.focalX - W / 2,
+        fy: e.focalY - H / 2,
+      };
     })
-    .onEnd((e) => {
-      if (savedScale.value > MIN_SCALE) {
-        settle();
+    .onUpdate((e) => {
+      const st = pinchStart.value;
+      const s = rubberScale(st.s * e.scale);
+      // O ponto que estava sob os dedos acompanha os dedos (zoom + arrasto com dois dedos).
+      const px = (st.fx - st.x) / st.s;
+      const py = (st.fy - st.y) / st.s;
+      scale.value = s;
+      tx.value = e.focalX - W / 2 - px * s;
+      ty.value = e.focalY - H / 2 - py * s;
+    })
+    .onEnd(() => {
+      pinching.value = false;
+      if (scale.value <= MIN_SCALE) {
+        animateTo(MIN_SCALE, 0, 0);
         return;
       }
-      if (Math.abs(ty.value) > DISMISS_DISTANCE || Math.abs(e.velocityY) > 1200) {
-        ty.value = withTiming(Math.sign(ty.value || e.velocityY) * H, { duration: 180 }, () =>
-          runOnJS(onClose)()
-        );
-      } else {
-        ty.value = withSpring(0, SPRING);
+      const s = Math.min(scale.value, MAX_SCALE);
+      // Mantém o ponto central da pinça ao recolher o excesso de zoom.
+      const k = s / scale.value;
+      animateTo(s, tx.value * k, ty.value * k);
+    })
+    .onFinalize(() => {
+      pinching.value = false;
+    });
+
+  const pan = Gesture.Pan()
+    .averageTouches(true)
+    .onStart(() => {
+      dismissing.value = scale.value <= MIN_SCALE + 0.01 && !pinching.value;
+    })
+    .onChange((e) => {
+      if (pinching.value) return;
+      if (dismissing.value) {
+        dx.value += e.changeX;
+        dy.value += e.changeY;
+        return;
       }
+      // Ampliada: segue o dedo e resiste ao passar da borda.
+      const b = bounds(scale.value);
+      const nx = tx.value + e.changeX;
+      const ny = ty.value + e.changeY;
+      tx.value = Math.abs(nx) > b.x ? tx.value + e.changeX * EDGE_RESISTANCE : nx;
+      ty.value = Math.abs(ny) > b.y ? ty.value + e.changeY * EDGE_RESISTANCE : ny;
+    })
+    .onEnd((e) => {
+      if (pinching.value) return;
+      if (dismissing.value) {
+        const fling =
+          Math.abs(e.velocityY) > DISMISS_VELOCITY &&
+          Math.sign(e.velocityY) === Math.sign(dy.value);
+        if (Math.abs(dy.value) > DISMISS_DISTANCE || fling) {
+          const dir = Math.sign(dy.value || e.velocityY);
+          // Segue na direção do gesto, com a velocidade que o dedo soltou.
+          const remaining = H - Math.abs(dy.value);
+          const duration = clamp((remaining / Math.max(Math.abs(e.velocityY), 1)) * 1000, 140, 260);
+          controls.value = withTiming(0, { duration: 120 });
+          dx.value = withTiming(dx.value + (e.velocityX * duration) / 1000, {
+            duration,
+            easing: Easing.linear,
+          });
+          dy.value = withTiming(dir * H, { duration, easing: Easing.linear }, (done) => {
+            if (done) runOnJS(onClose)();
+          });
+          return;
+        }
+        dismissing.value = false;
+        dx.value = withSpring(0, { ...SNAP_BACK, velocity: e.velocityX });
+        dy.value = withSpring(0, { ...SNAP_BACK, velocity: e.velocityY });
+        return;
+      }
+      const b = bounds(scale.value);
+      // Fora da borda: volta pro limite. Dentro: continua com inércia até parar na borda.
+      if (Math.abs(tx.value) > b.x) tx.value = withTiming(clamp(tx.value, -b.x, b.x), ZOOM_TIMING);
+      else
+        tx.value = withDecay({
+          velocity: e.velocityX,
+          clamp: [-b.x, b.x],
+          deceleration: DECELERATION,
+        });
+      if (Math.abs(ty.value) > b.y) ty.value = withTiming(clamp(ty.value, -b.y, b.y), ZOOM_TIMING);
+      else
+        ty.value = withDecay({
+          velocity: e.velocityY,
+          clamp: [-b.y, b.y],
+          deceleration: DECELERATION,
+        });
     });
 
   const doubleTap = Gesture.Tap()
     .numberOfTaps(2)
+    .maxDelay(250)
     .onEnd((e) => {
-      if (savedScale.value > MIN_SCALE) {
-        scale.value = withSpring(MIN_SCALE, SPRING);
-        tx.value = withSpring(0, SPRING);
-        ty.value = withSpring(0, SPRING);
-        savedScale.value = MIN_SCALE;
-        savedTx.value = 0;
-        savedTy.value = 0;
+      if (scale.value > MIN_SCALE + 0.01) {
+        animateTo(MIN_SCALE, 0, 0);
         return;
       }
+      // Amplia em torno do ponto tocado.
       const k = DOUBLE_TAP_SCALE;
       const fx = e.x - W / 2;
       const fy = e.y - H / 2;
-      const { x, y } = clampedTranslation(k, fx * (1 - k), fy * (1 - k));
-      scale.value = withSpring(k, SPRING);
-      tx.value = withSpring(x, SPRING);
-      ty.value = withSpring(y, SPRING);
-      savedScale.value = k;
-      savedTx.value = x;
-      savedTy.value = y;
+      animateTo(k, -fx * (k - 1), -fy * (k - 1));
     });
 
-  const gesture = Gesture.Race(doubleTap, Gesture.Simultaneous(pinch, pan));
+  // Toque simples mostra/esconde os botões, como no app de Fotos.
+  const singleTap = Gesture.Tap().onEnd(() => {
+    const show = controls.value < 0.5;
+    controls.value = withTiming(show ? 1 : 0, { duration: 200 });
+    runOnJS(setControlsVisible)(show);
+  });
+
+  const gesture = Gesture.Race(
+    Gesture.Exclusive(doubleTap, singleTap),
+    Gesture.Simultaneous(pinch, pan)
+  );
+
+  /** 0 parada → 1 arrastada até ~meia tela pra fechar. */
+  const dragProgress = () => {
+    'worklet';
+    return Math.min(Math.hypot(dx.value, dy.value) / (H * 0.5), 1);
+  };
 
   const imageStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { scale: scale.value }],
+    transform: [
+      { translateX: tx.value + dx.value },
+      { translateY: ty.value + dy.value },
+      // Diminui um pouco conforme arrasta pra fechar.
+      { scale: scale.value * (1 - dragProgress() * 0.25) * (0.96 + enter.value * 0.04) },
+    ],
   }));
 
-  // Fundo some conforme arrasta pra fechar.
   const backdropStyle = useAnimatedStyle(() => ({
-    opacity: savedScale.value > MIN_SCALE ? 1 : 1 - Math.min(Math.abs(ty.value) / (H * 0.6), 0.6),
+    opacity: 1 - dragProgress(),
+  }));
+
+  const controlsStyle = useAnimatedStyle(() => ({
+    opacity: controls.value * (1 - Math.min(dragProgress() * 3, 1)),
   }));
 
   return (
@@ -253,52 +353,56 @@ export const ImageViewer = ({ source, visible, onClose, accessibilityLabel }: Im
             />
           </View>
         </GestureDetector>
-        <Pressable
-          onPress={onClose}
-          hitSlop={10}
-          accessibilityRole="button"
-          className="absolute left-4 h-9 w-9 items-center justify-center rounded-full bg-black/45 active:opacity-70"
-          style={{ top: top + 12 }}>
-          <Ionicons name="close" size={22} color="white" />
-        </Pressable>
-        {remote ? (
+        <Animated.View
+          pointerEvents={controlsVisible ? 'box-none' : 'none'}
+          style={[{ position: 'absolute', inset: 0 }, controlsStyle]}>
           <Pressable
-            onPress={async () => {
-              Haptics.selectionAsync();
-              setSharing(true);
-              try {
-                await shareImage(uri);
-              } catch (error) {
-                console.error('Error sharing image:', error);
-                Alert.alert(t('common.error'), t('imageViewer.saveError'));
-              } finally {
-                setSharing(false);
-              }
-            }}
-            disabled={sharing}
+            onPress={onClose}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel={t('imageViewer.share')}
-            accessibilityState={{ disabled: sharing, busy: sharing }}
-            className="absolute right-4 h-9 w-9 items-center justify-center rounded-full bg-black/45 active:opacity-70"
+            className="absolute left-4 h-9 w-9 items-center justify-center rounded-full bg-black/45 active:opacity-70"
             style={{ top: top + 12 }}>
-            <View
-              className={sharing ? 'opacity-0' : undefined}
-              accessibilityElementsHidden={sharing}
-              importantForAccessibility={sharing ? 'no-hide-descendants' : 'auto'}>
-              <Ionicons name="share-outline" size={20} color="white" />
-            </View>
-            {sharing ? (
-              <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
-                <ActivityIndicator
-                  size="small"
-                  color="white"
-                  accessibilityLabel={t('common.loading')}
-                />
-              </View>
-            ) : null}
+            <Ionicons name="close" size={22} color="white" />
           </Pressable>
-        ) : null}
+          {remote ? (
+            <Pressable
+              onPress={async () => {
+                Haptics.selectionAsync();
+                setSharing(true);
+                try {
+                  await shareImage(uri);
+                } catch (error) {
+                  console.error('Error sharing image:', error);
+                  Alert.alert(t('common.error'), t('imageViewer.saveError'));
+                } finally {
+                  setSharing(false);
+                }
+              }}
+              disabled={sharing}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t('imageViewer.share')}
+              accessibilityState={{ disabled: sharing, busy: sharing }}
+              className="absolute right-4 h-9 w-9 items-center justify-center rounded-full bg-black/45 active:opacity-70"
+              style={{ top: top + 12 }}>
+              <View
+                className={sharing ? 'opacity-0' : undefined}
+                accessibilityElementsHidden={sharing}
+                importantForAccessibility={sharing ? 'no-hide-descendants' : 'auto'}>
+                <Ionicons name="share-outline" size={20} color="white" />
+              </View>
+              {sharing ? (
+                <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+                  <ActivityIndicator
+                    size="small"
+                    color="white"
+                    accessibilityLabel={t('common.loading')}
+                  />
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
+        </Animated.View>
       </GestureHandlerRootView>
     </Modal>
   );
