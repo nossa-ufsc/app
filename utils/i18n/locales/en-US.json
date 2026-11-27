@@ -276,6 +276,8 @@
     "manageScheduleTitle": "Manage Schedule",
     "reloadSchedule": "Reload schedule",
     "reloadingSchedule": "Reloading schedule...",
+    "loggingOut": "Signing out...",
+    "deletingAccount": "Deleting account...",
     "reloadScheduleTitle": "Reload Schedule",
     "reloadScheduleMessage": "Reloading the schedule will erase your customizations (rooms, times and hidden subjects) and recorded absences. Tasks and exams from subjects still in your schedule are kept. Do you want to continue?",
     "reload": "Reload",

@@ -284,6 +284,8 @@
     "manageScheduleTitle": "Gerenciar Grade",
     "reloadSchedule": "Recarregar grade",
     "reloadingSchedule": "Recarregando grade...",
+    "loggingOut": "Saindo da conta...",
+    "deletingAccount": "Excluindo conta...",
     "reloadScheduleTitle": "Recarregar Grade",
     "reloadScheduleMessage": "Ao recarregar a grade, você perde suas personalizações (salas, horários e disciplinas ocultas) e as faltas registradas. Tarefas e provas das disciplinas que continuarem na grade ficam salvas. Deseja continuar?",
     "reload": "Recarregar",

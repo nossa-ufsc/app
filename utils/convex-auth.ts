@@ -5,6 +5,7 @@ import { ConvexError } from 'convex/values';
 import { create } from 'zustand';
 import { convex, convexHttp, isConvexConfigured } from './convex';
 import { useEnvironmentStore } from './use-environment-store';
+import { withTimeout } from './with-timeout';
 import { api } from '@/convex/_generated/api';
 import { getInstallationId } from '@/features/notifications/installation-id';
 
@@ -95,22 +96,7 @@ const isSessionExpiredError = (error: unknown) =>
 /** Keychain às vezes não responde (simulador, aparelho bloqueado): nunca segura o boot. */
 const KEYCHAIN_TIMEOUT_MS = 3_000;
 const DEV_RECOVERY_TIMEOUT_MS = 8_000;
-
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      }
-    );
-  });
-}
+const LOGOUT_REMOTE_TIMEOUT_MS = 5_000;
 
 // Conta de dev/revisão (`loginDemoReviewer`) e o mock offline do login de visitante.
 const DEV_ENROLLMENTS = new Set(['demo-reviewer', '20240001']);
@@ -139,7 +125,13 @@ export async function clearConvexSession() {
   // revogar a sessão, mas aparelhos registrados com JWT antigo (sem `sid`) dependem disto.
   if (current && isConvexConfigured) {
     try {
-      await convex.mutation(api.push.unregisterDevice, { installationId: getInstallationId() });
+      // Pelo WebSocket: se ele estiver pausado (renovando o JWT, sem rede) a chamada espera
+      // para sempre e o botão "Sair" parece não fazer nada.
+      await withTimeout(
+        convex.mutation(api.push.unregisterDevice, { installationId: getInstallationId() }),
+        LOGOUT_REMOTE_TIMEOUT_MS,
+        'Push unregister'
+      );
     } catch (error) {
       console.warn('Failed to unregister push device on logout:', error);
     }
@@ -150,9 +142,11 @@ export async function clearConvexSession() {
 
   if (current?.refreshToken && isConvexConfigured) {
     try {
-      await convexHttp.action(api.authActions.logout, {
-        refreshToken: current.refreshToken,
-      });
+      await withTimeout(
+        convexHttp.action(api.authActions.logout, { refreshToken: current.refreshToken }),
+        LOGOUT_REMOTE_TIMEOUT_MS,
+        'Session revoke'
+      );
     } catch (error) {
       console.warn('Failed to revoke Convex session on logout:', error);
     }

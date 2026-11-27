@@ -11,6 +11,7 @@ import { useCalendar } from '../../../features/calendar/hooks/use-calendar';
 import { cancelAllLocalReminders } from '@/utils/local-reminders';
 import { convex, convexHttp, isConvexConfigured } from '@/utils/convex';
 import { clearConvexSession, setConvexSession } from '@/utils/convex-auth';
+import { withTimeout } from '@/utils/with-timeout';
 import { api } from '@/convex/_generated/api';
 import { mockFetchSubjects, mockFetchUserInformation } from '../mocks/cagr-api';
 import { usePostHog } from 'posthog-react-native';
@@ -26,6 +27,10 @@ import type { UnifiedAuthResult } from '@/features/moodle/components/unified-aut
 // the mock login). Set back to `__DEV__` to restore the dev mock. Guest mode still
 // uses the mocks regardless.
 const isDev = false;
+
+const LOGOUT_STEP_TIMEOUT_MS = 4_000;
+/** Push e revogação da sessão têm 5 s cada dentro de `clearConvexSession`. */
+const LOGOUT_CONVEX_TIMEOUT_MS = 12_000;
 
 const CLIENT_ID = process.env.EXPO_PUBLIC_CAGR_CLIENT_ID;
 
@@ -433,13 +438,29 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   };
 
   const handleLogout = async () => {
-    await saveAccessToken(null);
-    await unregisterMoodleBackgroundSync();
-    await useMoodleStore.getState().clearMoodle();
-    await cancelAllLocalReminders();
-    await clearConvexSession();
-    clearEnvironment();
-    await clearCalendar();
+    // Cada passo com prazo e erro isolado: um passo travado (Keychain, rede, módulo nativo)
+    // não pode deixar a pessoa logada. `clearEnvironment` sempre roda e tira ela do app.
+    const step = async (
+      label: string,
+      run: () => Promise<unknown>,
+      ms = LOGOUT_STEP_TIMEOUT_MS
+    ) => {
+      try {
+        await withTimeout(run(), ms, label);
+      } catch (error) {
+        console.warn(`Logout step failed (${label}):`, error);
+      }
+    };
+    try {
+      await step('access token', () => saveAccessToken(null));
+      await step('moodle background sync', unregisterMoodleBackgroundSync);
+      await step('moodle data', () => useMoodleStore.getState().clearMoodle());
+      await step('local reminders', cancelAllLocalReminders);
+      await step('convex session', clearConvexSession, LOGOUT_CONVEX_TIMEOUT_MS);
+    } finally {
+      clearEnvironment();
+      await step('calendar', clearCalendar);
+    }
   };
 
   const confirmReauthentication = (): Promise<boolean> =>

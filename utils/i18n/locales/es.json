@@ -276,6 +276,8 @@
     "manageScheduleTitle": "Gestionar Horario",
     "reloadSchedule": "Recargar horario",
     "reloadingSchedule": "Recargando horario...",
+    "loggingOut": "Cerrando sesión...",
+    "deletingAccount": "Eliminando cuenta...",
     "reloadScheduleTitle": "Recargar Horario",
     "reloadScheduleMessage": "Al recargar el horario, perderás tus personalizaciones (aulas, horarios y asignaturas ocultas) y las faltas registradas. Las tareas y pruebas de las asignaturas que sigan en tu horario se mantienen. ¿Deseas continuar?",
     "reload": "Recargar",

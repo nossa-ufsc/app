@@ -67,7 +67,8 @@ export const SettingsModal = () => {
   const pushPrefs = profile && 'pushPrefs' in profile ? profile.pushPrefs : null;
   const canDeleteAccount = !isGuest && isConvexConfigured;
   const showManageSchedule = !isGuest && user?.cagrLinked !== false;
-  const [isReloading, setIsReloading] = useState(false);
+  /** Texto do overlay enquanto algo assíncrono roda (grade, logout, exclusão). */
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
 
   // Com calendário acadêmico oficial para o semestre × campus, a duração vem dele e
   // a linha "Semestre" nem aparece. Sem calendário (semestre ainda não publicado,
@@ -168,7 +169,7 @@ export const SettingsModal = () => {
       destructive: true,
     });
     if (!confirmed) return;
-    setIsReloading(true);
+    setBusyLabel(t('settings.reloadingSchedule'));
     try {
       await reloadSubjects();
       toast.show({ message: t('settings.reloadSuccessMessage'), icon: 'checkmark-circle' });
@@ -179,7 +180,7 @@ export const SettingsModal = () => {
         Alert.alert(t('common.error'), t('settings.reloadErrorMessage'));
       }
     } finally {
-      setIsReloading(false);
+      setBusyLabel(null);
     }
   };
 
@@ -203,7 +204,10 @@ export const SettingsModal = () => {
       confirmLabel: t('settings.logoutConfirm'),
       destructive: true,
     });
-    if (confirmed) await handleLogout();
+    if (!confirmed) return;
+    // Sem reset no fim: ao terminar a tela sai junto com o resto do app.
+    setBusyLabel(t('settings.loggingOut'));
+    await handleLogout();
   };
 
   /** Exclusão definitiva (exigência das lojas): apaga no servidor e sai da conta no aparelho. */
@@ -215,23 +219,26 @@ export const SettingsModal = () => {
       destructive: true,
     });
     if (!confirmed) return;
+    setBusyLabel(t('settings.deletingAccount'));
     try {
       await deleteAccount({});
-      await handleLogout();
     } catch {
+      setBusyLabel(null);
       Alert.alert(t('common.error'), t('settings.deleteAccountError'));
+      return;
     }
+    await handleLogout();
   };
 
   return (
     <>
       <StatusBar style={Platform.OS === 'ios' ? 'light' : 'auto'} />
-      {isReloading && (
+      {busyLabel && (
         <View className="absolute inset-0 z-50 items-center justify-center bg-black/40">
           <View className="items-center rounded-2xl bg-card px-8 py-6">
             <ActivityIndicator size="large" />
             <Text variant="subhead" className="mt-3">
-              {t('settings.reloadingSchedule')}
+              {busyLabel}
             </Text>
           </View>
         </View>
