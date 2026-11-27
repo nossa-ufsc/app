@@ -79,10 +79,7 @@ export async function removeAttendee(ctx: MutationCtx, row: Doc<'eventAttendees'
   await bumpAttendance(ctx, row.eventId, row.courseCode, -1);
 }
 
-/**
- * Zera os contadores do evento (total e por curso). Usado quando a lista está vazia: sem
- * linhas, qualquer total que sobrou é de uma lista já apagada.
- */
+/** Zera os contadores do evento (total e por curso). */
 export async function resetAttendanceCounts(ctx: MutationCtx, eventId: Id<'events'>) {
   const counts = await ctx.db
     .query('eventAttendanceCounts')

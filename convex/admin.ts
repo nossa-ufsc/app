@@ -1,7 +1,10 @@
 import { v } from 'convex/values';
 import { internalMutation, internalQuery, type QueryCtx } from './_generated/server';
+import type { Doc } from './_generated/dataModel';
 import { revokeAllSessions } from './authInternal';
+import { adjustCommentsCount } from './lib/community';
 import { removeAttendee } from './lib/attendance';
+import { postStorageIds, releaseUpload } from './lib/uploads';
 
 /**
  * Moderação humana da comunidade, pela rota POST /admin/moderation (ADMIN_API_KEY).
@@ -102,7 +105,8 @@ export const listUserReports = internalQuery({
 
 /**
  * `restore`: volta a mostrar e descarta as denúncias (quem já denunciou não conta de novo).
- * `remove`: tira de vez (fica como apagado).
+ * Só vale para o que está oculto por denúncia: o que o autor apagou não volta.
+ * `remove`: tira de vez (fica como apagado) e apaga os arquivos; o texto fica para a moderação.
  */
 export const setContentStatus = internalMutation({
   args: {
@@ -116,12 +120,21 @@ export const setContentStatus = internalMutation({
     for (const raw of args.ids) {
       const id = ctx.db.normalizeId(TABLE[args.targetType], raw);
       const doc = id ? await ctx.db.get(id) : null;
-      if (!doc) {
+      const valid =
+        doc &&
+        (args.action === 'restore' ? doc.status === 'hidden_by_reports' : doc.status !== 'deleted');
+      if (!doc || !valid) {
         skipped.push(raw);
         continue;
       }
+      const now = Date.now();
+      // Datas compartilhadas não têm `updatedAt`.
+      const stamp = args.targetType === 'deadline' ? {} : { updatedAt: now };
       if (args.action === 'restore') {
-        await ctx.db.patch(doc._id, { status: 'active' as const });
+        await ctx.db.patch(doc._id, { status: 'active' as const, ...stamp });
+        if (args.targetType === 'comment') {
+          await adjustCommentsCount(ctx, (doc as Doc<'comments'>).postId, 1);
+        }
         const reports = await ctx.db
           .query('reports')
           .withIndex('by_target', (q) => q.eq('targetType', args.targetType).eq('targetId', raw))
@@ -129,10 +142,25 @@ export const setContentStatus = internalMutation({
         await Promise.all(
           reports
             .filter((report) => !report.dismissedAt)
-            .map((report) => ctx.db.patch(report._id, { dismissedAt: Date.now() }))
+            .map((report) => ctx.db.patch(report._id, { dismissedAt: now }))
         );
       } else {
-        await ctx.db.patch(doc._id, { status: 'deleted' as const });
+        if (args.targetType === 'post') {
+          const post = doc as Doc<'posts'>;
+          await Promise.all(postStorageIds(post).map((storageId) => releaseUpload(ctx, storageId)));
+          await ctx.db.patch(post._id, {
+            status: 'deleted' as const,
+            imageStorageId: undefined,
+            attachments: undefined,
+            updatedAt: now,
+          });
+        } else {
+          await ctx.db.patch(doc._id, { status: 'deleted' as const, ...stamp });
+        }
+        // Oculto por denúncia já tinha saído do contador.
+        if (args.targetType === 'comment' && doc.status === 'active') {
+          await adjustCommentsCount(ctx, (doc as Doc<'comments'>).postId, -1);
+        }
       }
       done.push(raw);
     }
@@ -153,8 +181,7 @@ export const setSuspended = internalMutation({
     });
     if (args.suspended) {
       await revokeAllSessions(ctx, user._id);
-      // Presenças saem dos contadores (a lista já escondia a conta suspensa). Não voltam
-      // se a conta for reativada.
+      // Presenças não voltam se a conta for reativada.
       const attendance = await ctx.db
         .query('eventAttendees')
         .withIndex('by_user', (q) => q.eq('userId', user._id))

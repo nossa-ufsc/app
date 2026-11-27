@@ -1,4 +1,4 @@
-import { action, internalMutation, mutation, query } from './_generated/server';
+import { action, internalMutation, mutation, query, type MutationCtx } from './_generated/server';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { v } from 'convex/values';
@@ -8,9 +8,9 @@ import {
   toPublicUser,
   type PublicUserProfile,
 } from './lib/auth';
-import { fail } from './lib/community';
+import { adjustCommentsCount, computeHotScore, fail } from './lib/community';
 import { consumeRateLimit, GLOBAL_KEY } from './lib/rateLimit';
-import { claimUpload, releaseUpload } from './lib/uploads';
+import { claimUpload, isUploadRejection, releaseUpload } from './lib/uploads';
 import { isValidImage } from './lib/verifyAttachment';
 import { IMAGE_TYPES } from './lib/attachmentRules';
 import { generateUploadUrl } from './uploads';
@@ -42,11 +42,24 @@ export const me = query({
   },
 });
 
+/**
+ * Perfil de outra pessoa, só para quem está logado. Quem me bloqueou some (`null`, o app
+ * mostra "não encontrado"); quem eu bloqueei continua aparecendo, para eu poder desbloquear.
+ */
 export const getPublicProfile = query({
   args: { userId: v.id('users') },
   handler: async (ctx, args) => {
+    const viewer = await getCurrentUser(ctx);
+    if (!viewer) return null;
     const user = await ctx.db.get(args.userId);
     if (!user || user.suspendedAt) return null;
+    if (user._id !== viewer._id) {
+      const blockedMe = await ctx.db
+        .query('blocks')
+        .withIndex('by_pair', (q) => q.eq('blockerId', user._id).eq('blockedUserId', viewer._id))
+        .first();
+      if (blockedMe) return null;
+    }
     return await toPublicUser(ctx, user);
   },
 });
@@ -249,7 +262,19 @@ export const updateProfile = action({
   > => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error('UNAUTHENTICATED');
-    const prepared = await ctx.runMutation(internal.users.beginProfileUpdate, args);
+    let prepared;
+    try {
+      prepared = await ctx.runMutation(internal.users.beginProfileUpdate, args);
+    } catch (error) {
+      if (!isUploadRejection(error)) throw error;
+      const sent = [args.avatarStorageId, args.avatarThumbStorageId].filter(
+        (id): id is Id<'_storage'> => !!id
+      );
+      if (sent.length > 0) {
+        await ctx.runMutation(internal.uploads.discardUnclaimed, { storageIds: sent });
+      }
+      throw error;
+    }
 
     let verdict: ModerationResult = { allowed: true };
     if (prepared.textToModerate) verdict = await moderateText(prepared.textToModerate);
@@ -332,7 +357,8 @@ export const acceptGuidelines = mutation({
  * Exclui a conta (exigência da App Store e da Play Store, e direito previsto na LGPD).
  * Encerra as sessões na hora e apaga o resto em lotes (`purgeUserData`): perfil,
  * matrículas, votos, salvos, bloqueios, arquivos; posts e comentários ficam como
- * "[removido]" para não quebrar as conversas dos outros.
+ * "[removido]" para não quebrar as conversas dos outros; eventos aprovados ficam sem
+ * imagem e sem o nome de quem criou.
  */
 export const deleteAccount = mutation({
   args: {},
@@ -349,11 +375,32 @@ export const deleteAccount = mutation({
 });
 
 const PURGE_BATCH = 100;
+
+async function removeVote(ctx: MutationCtx, vote: Doc<'votes'>) {
+  await ctx.db.delete(vote._id);
+  if (vote.targetType === 'post') {
+    const postId = ctx.db.normalizeId('posts', vote.targetId);
+    const post = postId ? await ctx.db.get(postId) : null;
+    if (!post) return;
+    const upvotesCount = Math.max(0, post.upvotesCount - 1);
+    await ctx.db.patch(post._id, {
+      upvotesCount,
+      hotScore: computeHotScore(upvotesCount, post.commentsCount, post.createdAt),
+    });
+  } else {
+    const commentId = ctx.db.normalizeId('comments', vote.targetId);
+    const comment = commentId ? await ctx.db.get(commentId) : null;
+    if (comment) {
+      await ctx.db.patch(comment._id, { upvotesCount: Math.max(0, comment.upvotesCount - 1) });
+    }
+  }
+}
 const purgeStage = v.union(
   v.literal('private'),
   v.literal('posts'),
   v.literal('comments'),
   v.literal('deadlines'),
+  v.literal('events'),
   v.literal('finish')
 );
 
@@ -381,20 +428,12 @@ export const purgeUserData = internalMutation({
           .withIndex('by_user_semester', (q) => q.eq('userId', userId))
           .take(PURGE_BATCH)),
         ...(await ctx.db
-          .query('votes')
-          .withIndex('by_user_target', (q) => q.eq('userId', userId))
-          .take(PURGE_BATCH)),
-        ...(await ctx.db
           .query('savedPosts')
           .withIndex('by_user_saved', (q) => q.eq('userId', userId))
           .take(PURGE_BATCH)),
         ...(await ctx.db
           .query('blocks')
           .withIndex('by_pair', (q) => q.eq('blockerId', userId))
-          .take(PURGE_BATCH)),
-        ...(await ctx.db
-          .query('sharedDeadlineConfirmations')
-          .withIndex('by_user', (q) => q.eq('userId', userId))
           .take(PURGE_BATCH)),
         ...(await ctx.db
           .query('pushDevices')
@@ -406,6 +445,25 @@ export const purgeUserData = internalMutation({
           .take(PURGE_BATCH)),
       ];
       await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
+      // Votos e confirmações descontam dos contadores, como desfazer o voto no app.
+      const votes = await ctx.db
+        .query('votes')
+        .withIndex('by_user_target', (q) => q.eq('userId', userId))
+        .take(PURGE_BATCH);
+      for (const vote of votes) await removeVote(ctx, vote);
+      const confirmations = await ctx.db
+        .query('sharedDeadlineConfirmations')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .take(PURGE_BATCH);
+      for (const confirmation of confirmations) {
+        await ctx.db.delete(confirmation._id);
+        const deadline = await ctx.db.get(confirmation.deadlineId);
+        if (deadline) {
+          await ctx.db.patch(deadline._id, {
+            confirmationsCount: Math.max(0, deadline.confirmationsCount - 1),
+          });
+        }
+      }
       // Presenças em eventos: em série, porque cada uma desconta dos mesmos contadores.
       const attendance = await ctx.db
         .query('eventAttendees')
@@ -417,7 +475,8 @@ export const purgeUserData = internalMutation({
         .withIndex('by_owner', (q) => q.eq('ownerId', userId))
         .take(PURGE_BATCH);
       for (const upload of uploads) await releaseUpload(ctx, upload.storageId);
-      await next(rows.length + attendance.length + uploads.length > 0 ? 'private' : 'posts');
+      const left = rows.length + votes.length + confirmations.length;
+      await next(left + attendance.length + uploads.length > 0 ? 'private' : 'posts');
       return;
     }
 
@@ -432,6 +491,7 @@ export const purgeUserData = internalMutation({
           status: 'deleted',
           title: '',
           body: '',
+          linkPreview: undefined,
           imageStorageId: undefined,
           attachments: undefined,
           updatedAt: Date.now(),
@@ -447,7 +507,10 @@ export const purgeUserData = internalMutation({
         .withIndex('by_author', (q) => q.eq('authorId', userId))
         .paginate(page);
       for (const comment of result.page) {
+        if (comment.status === 'deleted' && !comment.body) continue;
         await ctx.db.patch(comment._id, { status: 'deleted', body: '', updatedAt: Date.now() });
+        // Oculto por denúncia já tinha saído do contador.
+        if (comment.status === 'active') await adjustCommentsCount(ctx, comment.postId, -1);
       }
       await (result.isDone ? next('deadlines') : next('comments', result.continueCursor));
       return;
@@ -461,7 +524,31 @@ export const purgeUserData = internalMutation({
       for (const deadline of result.page) {
         await ctx.db.patch(deadline._id, { status: 'deleted', description: undefined });
       }
-      await (result.isDone ? next('finish') : next('deadlines', result.continueCursor));
+      await (result.isDone ? next('events') : next('deadlines', result.continueCursor));
+      return;
+    }
+
+    // A imagem já saiu com os uploads (etapa `private`). Pendente ou recusado nunca foi
+    // público: apagado. Aprovado fica (outros confirmaram presença), sem imagem nem autor.
+    if (stage === 'events') {
+      // Cada evento sai do índice `by_creator` ao ser tratado: basta reler o começo.
+      const rows = await ctx.db
+        .query('events')
+        .withIndex('by_creator', (q) => q.eq('createdByUserId', userId))
+        .take(PURGE_BATCH);
+      for (const event of rows) {
+        if (event.status === 'approved') {
+          await ctx.db.patch(event._id, {
+            imageStorageId: undefined,
+            createdByUserId: undefined,
+            createdBy: { name: 'Conta excluída' },
+            updatedAt: Date.now(),
+          });
+        } else {
+          await ctx.db.delete(event._id);
+        }
+      }
+      await next(rows.length > 0 ? 'events' : 'finish');
       return;
     }
 

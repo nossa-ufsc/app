@@ -1,3 +1,4 @@
+import { ConvexError } from 'convex/values';
 import type { MutationCtx } from '../_generated/server';
 import type { Doc, Id } from '../_generated/dataModel';
 import { fail } from './community';
@@ -55,7 +56,8 @@ export async function claimUpload(
 
   const file = await ctx.db.system.get(storageId);
   if (!file) return fail('NOT_FOUND');
-  // O arquivo recusado fica sem vínculo e sai no próximo `purgeOrphans`.
+  // Recusado: a transação volta, então não dá para apagar aqui. Sai pelo
+  // `uploads.discardUnclaimed` das actions ou pelo `purgeOrphans`.
   const rule = RULES[kind];
   if (!file.contentType || !rule.types.has(file.contentType) || file.size > rule.maxBytes) {
     return fail(rule.error);
@@ -85,3 +87,16 @@ export const attachmentStorageIds = (
   attachments: NonNullable<Doc<'posts'>['attachments']>
 ): Id<'_storage'>[] =>
   attachments.flatMap((a) => (a.thumbStorageId ? [a.storageId, a.thumbStorageId] : [a.storageId]));
+
+/** Erros de validação de anexo: só neles os arquivos enviados são apagados na hora. */
+const UPLOAD_REJECTIONS = new Set([
+  'INVALID_IMAGE',
+  'INVALID_FILE',
+  'TOO_MANY_ATTACHMENTS',
+  'ATTACHMENTS_TOO_LARGE',
+  'FILES_NOT_ALLOWED',
+]);
+
+export const isUploadRejection = (error: unknown) =>
+  error instanceof ConvexError &&
+  UPLOAD_REJECTIONS.has((error.data as { code?: string } | undefined)?.code ?? '');

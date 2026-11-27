@@ -22,7 +22,13 @@ import {
 } from './lib/community';
 import { consumeModerationBudget, consumeRateLimit, tryConsumeRateLimit } from './lib/rateLimit';
 import { notify, POST_MILESTONES, reachedMilestone } from './notifications';
-import { attachmentStorageIds, claimUpload, postStorageIds, releaseUpload } from './lib/uploads';
+import {
+  attachmentStorageIds,
+  claimUpload,
+  isUploadRejection,
+  postStorageIds,
+  releaseUpload,
+} from './lib/uploads';
 import {
   ATTACHMENT_LIMITS,
   DOCUMENT_TYPES,
@@ -164,7 +170,10 @@ const emptyPage = { page: [], isDone: true, continueCursor: '' };
 
 // ------------------------------------------------------------------ leitura
 
-/** Fórum geral do campus de quem lê (sem acesso aos outros campi), em alta ou recentes. */
+/**
+ * Fórum geral do campus de quem lê, em alta ou recentes. O campus vem do perfil e pode
+ * ser trocado pela pessoa: separa os feeds, não é barreira de acesso.
+ */
 export const listGeneral = query({
   args: {
     sort: sortValidator,
@@ -671,7 +680,24 @@ export const create = action({
     | { ok: true; postId: Id<'posts'> }
     | { ok: false; moderation: ModerationResult; imageIndex?: number }
   > => {
-    const prepared = await ctx.runMutation(internal.posts.beginCreate, args);
+    // Sem login, nada de apagar arquivo por id (o storage não guarda quem enviou).
+    if (!(await ctx.auth.getUserIdentity())) throw new Error('UNAUTHENTICATED');
+    let prepared;
+    try {
+      prepared = await ctx.runMutation(internal.posts.beginCreate, args);
+    } catch (error) {
+      // Só anexo recusado apaga na hora; os demais erros ficam para o cron de órfãos.
+      if (!isUploadRejection(error)) throw error;
+      await ctx.runMutation(internal.uploads.discardUnclaimed, {
+        storageIds: [
+          ...(args.imageStorageId ? [args.imageStorageId] : []),
+          ...(args.images ?? []),
+          ...(args.thumb ? [args.thumb] : []),
+          ...(args.files ?? []).map((file) => file.storageId),
+        ],
+      });
+      throw error;
+    }
     const { attachments } = prepared;
     const discard = async () => {
       if (attachments.length === 0) return;
@@ -842,10 +868,13 @@ export const remove = mutation({
     const user = await requireCurrentUser(ctx);
     const post = await ctx.db.get(args.postId);
     if (!post || post.authorId !== user._id) fail('FORBIDDEN');
-    // Quem apaga o post leva os arquivos junto.
+    // Quem apaga o post leva os arquivos e o texto junto.
     await Promise.all(postStorageIds(post!).map((storageId) => releaseUpload(ctx, storageId)));
     await ctx.db.patch(args.postId, {
       status: 'deleted',
+      title: '',
+      body: '',
+      linkPreview: undefined,
       imageStorageId: undefined,
       attachments: undefined,
       updatedAt: Date.now(),

@@ -1,17 +1,20 @@
 import { paginationOptsValidator } from 'convex/server';
 import {
+  internalAction,
   internalMutation,
   internalQuery,
   mutation,
   query,
   type QueryCtx,
 } from './_generated/server';
+import { internal } from './_generated/api';
 import type { Doc } from './_generated/dataModel';
 import { v } from 'convex/values';
 import { requireCurrentUser } from './lib/auth';
 import { clampPage, fail } from './lib/community';
 import { consumeRateLimit } from './lib/rateLimit';
 import { claimUpload, releaseUpload } from './lib/uploads';
+import { isValidImage } from './lib/verifyAttachment';
 import { generateUploadUrl as generateUserUploadUrl } from './uploads';
 import { httpsUrlOrNull } from './lib/urls';
 import { sameData } from './lib/sameData';
@@ -315,7 +318,7 @@ export const createUserEvent = mutation({
     if (pending.filter((event) => event.status === 'pending').length >= MAX_PENDING_PER_USER)
       fail('RATE_LIMITED');
     await consumeRateLimit(ctx, 'event', user._id);
-    await claimUpload(ctx, args.imageStorageId, user._id, 'event');
+    const image = await claimUpload(ctx, args.imageStorageId, user._id, 'event');
 
     const eventId = await ctx.db.insert('events', {
       name,
@@ -337,7 +340,68 @@ export const createUserEvent = mutation({
       updatedAt: now,
     });
 
+    // Mutation não lê o storage: os bytes da imagem são conferidos numa action.
+    await ctx.scheduler.runAfter(0, internal.events.verifyEventImage, {
+      eventId,
+      storageId: args.imageStorageId,
+      contentType: image.contentType,
+    });
+
     return { id: eventId };
+  },
+});
+
+const IMAGE_CHECK_RETRIES = 3;
+const IMAGE_CHECK_RETRY_MS = 60 * 1000;
+
+/** Confere que a imagem do evento é mesmo JPEG/PNG/WebP; se não for, recusa o evento. */
+export const verifyEventImage = internalAction({
+  args: {
+    eventId: v.id('events'),
+    storageId: v.id('_storage'),
+    contentType: v.string(),
+    attempt: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    let valid: boolean | null;
+    try {
+      const blob = await ctx.storage.get(args.storageId);
+      // Sem arquivo: evento já recusado ou apagado.
+      if (!blob) return;
+      valid = await isValidImage(blob, args.contentType);
+    } catch (error) {
+      valid = null;
+      const attempt = args.attempt ?? 0;
+      if (attempt < IMAGE_CHECK_RETRIES) {
+        await ctx.scheduler.runAfter(
+          IMAGE_CHECK_RETRY_MS * (attempt + 1),
+          internal.events.verifyEventImage,
+          { ...args, attempt: attempt + 1 }
+        );
+      } else {
+        console.error('Imagem do evento não conferida', args.eventId, error);
+      }
+    }
+    if (valid !== false) return;
+    await ctx.runMutation(internal.events.rejectInvalidImage, {
+      eventId: args.eventId,
+      storageId: args.storageId,
+    });
+  },
+});
+
+export const rejectInvalidImage = internalMutation({
+  args: { eventId: v.id('events'), storageId: v.id('_storage') },
+  handler: async (ctx, args) => {
+    await releaseUpload(ctx, args.storageId);
+    const event = await ctx.db.get(args.eventId);
+    if (!event || event.imageStorageId !== args.storageId) return;
+    await ctx.db.patch(event._id, {
+      imageStorageId: undefined,
+      // Arquivo disfarçado de imagem: o evento não chega à fila da moderação.
+      ...(event.status === 'pending' ? { status: 'rejected' as const } : {}),
+      updatedAt: Date.now(),
+    });
   },
 });
 

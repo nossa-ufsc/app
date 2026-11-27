@@ -5,14 +5,15 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { getCurrentUser, requireCurrentUser } from './lib/auth';
 import {
+  adjustCommentsCount,
   assertCanPublish,
   canAccessPost,
   clampPage,
-  computeHotScore,
   createAuthorLoader,
   fail,
   getBlockedIds,
   hasVoted,
+  isBlockedEitherWay,
   LIMITS,
   requirePostAccess,
 } from './lib/community';
@@ -252,14 +253,21 @@ export const beginCreate = internalMutation({
     if (!body || body.length > LIMITS.commentMax) fail('BODY_LENGTH');
     if (extractLinks(body).length > LINK_LIMITS.perComment) fail('TOO_MANY_LINKS');
 
-    await requirePostAccess(ctx, user, args.postId);
+    const post = await requirePostAccess(ctx, user, args.postId);
+    // Bloqueio em qualquer sentido; `NOT_FOUND` para não revelar o bloqueio.
+    if (await isBlockedEitherWay(ctx, user._id, post.authorId)) fail('NOT_FOUND');
 
     let parentCommentId: Id<'comments'> | undefined;
     if (args.parentCommentId) {
       const parent = await ctx.db.get(args.parentCommentId);
-      if (!parent || parent.postId !== args.postId) fail('NOT_FOUND');
+      if (!parent || parent.postId !== args.postId || parent.status === 'hidden_by_reports')
+        fail('NOT_FOUND');
       // Achata no comentário raiz para manter no máximo 2 níveis.
       parentCommentId = parent!.parentCommentId ?? parent!._id;
+      const root = parentCommentId === parent!._id ? parent : await ctx.db.get(parentCommentId);
+      for (const authorId of new Set([parent!.authorId, root?.authorId])) {
+        if (authorId && (await isBlockedEitherWay(ctx, user._id, authorId))) fail('NOT_FOUND');
+      }
     }
 
     await consumeModerationBudget(ctx, user._id, 'comment');
@@ -285,14 +293,9 @@ export const insert = internalMutation({
       createdAt: now,
       updatedAt: now,
     });
+    await adjustCommentsCount(ctx, args.postId, 1);
     const post = await ctx.db.get(args.postId);
     if (post) {
-      const commentsCount = post.commentsCount + 1;
-      await ctx.db.patch(post._id, {
-        commentsCount,
-        hotScore: computeHotScore(post.upvotesCount, commentsCount, post.createdAt),
-      });
-
       // Push: quem foi respondido e o autor do post (se for a mesma pessoa, só a resposta).
       const repliedTo = replyToId ? await ctx.db.get(replyToId) : null;
       if (repliedTo) {
@@ -398,14 +401,9 @@ export const remove = mutation({
     if (!comment || comment.authorId !== user._id) fail('FORBIDDEN');
     if (comment!.status === 'deleted') return;
 
-    await ctx.db.patch(args.commentId, { status: 'deleted', updatedAt: Date.now() });
-    const post = await ctx.db.get(comment!.postId);
-    if (post) {
-      const commentsCount = Math.max(0, post.commentsCount - 1);
-      await ctx.db.patch(post._id, {
-        commentsCount,
-        hotScore: computeHotScore(post.upvotesCount, commentsCount, post.createdAt),
-      });
-    }
+    // Apagar apaga o texto; a linha fica só como "[removido]" se tiver respostas.
+    await ctx.db.patch(args.commentId, { status: 'deleted', body: '', updatedAt: Date.now() });
+    // Oculto por denúncia já tinha saído do contador.
+    if (comment!.status === 'active') await adjustCommentsCount(ctx, comment!.postId, -1);
   },
 });

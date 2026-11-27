@@ -1,5 +1,6 @@
 import { cronJobs } from 'convex/server';
 import { internal } from './_generated/api';
+import { ORPHAN_DEEP_WINDOW_MS } from './uploads';
 
 const crons = cronJobs();
 
@@ -14,8 +15,15 @@ crons.daily(
 // "Em alta na semana": um documento por campus em vez de reler centenas de posts a cada voto.
 crons.interval('refresh trending posts', { minutes: 10 }, internal.posts.refreshTrending, {});
 
-// Arquivos enviados e nunca anexados (post desistido, upload abusivo).
+// Arquivos enviados e nunca anexados (post desistido, upload abusivo). A diária pega o que
+// escapou de execuções que falharam.
 crons.hourly('purge orphan uploads', { minuteUTC: 17 }, internal.uploads.purgeOrphans, {});
+crons.daily(
+  'purge orphan uploads (deep)',
+  { hourUTC: 6, minuteUTC: 47 },
+  internal.uploads.purgeOrphans,
+  { windowMs: ORPHAN_DEEP_WINDOW_MS }
+);
 
 // Sessões vencidas e buckets de rate limit parados.
 crons.daily(

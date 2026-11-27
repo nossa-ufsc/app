@@ -2,7 +2,14 @@ import { v } from 'convex/values';
 import { mutation, type MutationCtx } from './_generated/server';
 import type { Doc, Id } from './_generated/dataModel';
 import { requireCurrentUser } from './lib/auth';
-import { canAccessPost, fail, getEnrollment, LIMITS, reportsNeededToHide } from './lib/community';
+import {
+  adjustCommentsCount,
+  canAccessPost,
+  fail,
+  getEnrollment,
+  LIMITS,
+  reportsNeededToHide,
+} from './lib/community';
 import { consumeRateLimit } from './lib/rateLimit';
 import { notify } from './notifications';
 
@@ -103,7 +110,21 @@ export const reportContent = mutation({
 
     const hidden = valid >= needed;
     if (hidden) {
-      await ctx.db.patch(target.doc._id, { status: 'hidden_by_reports' as const });
+      if (args.targetType === 'deadline') {
+        await ctx.db.patch(target.doc._id as Id<'sharedDeadlines'>, {
+          status: 'hidden_by_reports' as const,
+        });
+      } else {
+        // `updatedAt` põe o conteúdo no topo da fila da moderação (`admin.listHidden`).
+        await ctx.db.patch(target.doc._id as Id<'posts'> | Id<'comments'>, {
+          status: 'hidden_by_reports' as const,
+          updatedAt: Date.now(),
+        });
+      }
+      // Comentário oculto sai do contador do post (volta se a moderação restaurar).
+      if (args.targetType === 'comment') {
+        await adjustCommentsCount(ctx, (target.doc as Doc<'comments'>).postId, -1);
+      }
       // Avisa o autor (anônimo: não diz quem denunciou).
       await notify(ctx, {
         recipientId: target.authorId,

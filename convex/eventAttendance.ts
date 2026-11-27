@@ -40,9 +40,8 @@ async function loadVisibleEvent(ctx: QueryCtx, rawId: string) {
 }
 
 /**
- * Autores das linhas, sem contas suspensas/excluídas e sem bloqueio em nenhum sentido
- * (`getBlockedIds` já traz os dois): a lista diz onde a pessoa vai estar, então quem
- * bloqueou alguém também some para ele.
+ * Autores das linhas, sem contas suspensas/excluídas e sem bloqueio em nenhum sentido:
+ * a lista diz onde a pessoa vai estar, então quem bloqueou alguém também some para ele.
  */
 async function presentAttendees(
   ctx: QueryCtx,
@@ -93,8 +92,7 @@ export const getSummary = query({
         .withIndex('by_event_created', (q) => q.eq('eventId', event._id))
         .first());
 
-    // Os números não contradizem a lista: quem está bloqueado (em qualquer sentido) sai
-    // dos totais de quem olha. Com muitos bloqueios fica o total bruto (custo por linha).
+    // Totais descontam os bloqueados para bater com a lista (com muitos, fica o bruto).
     if (!listRemoved && rawTotal > 0 && blocked.size > 0 && blocked.size <= BLOCKED_DISCOUNT_MAX) {
       const hidden = await Promise.all(
         [...blocked].map((userId) =>
@@ -240,8 +238,7 @@ export const setAttending = mutation({
       await ctx.db.patch(user._id, { attendanceNoticeAt: Date.now() });
     }
 
-    // Lista já limpa (`purgeEnded`) e evento adiado: o total antigo é de quem não está
-    // mais na lista. Começa do zero, senão quem confirmar de novo conta duas vezes.
+    // Lista já limpa (`purgeEnded`) e evento adiado: zera, senão a reconfirmação conta 2x.
     const anyRow = await ctx.db
       .query('eventAttendees')
       .withIndex('by_event_created', (q) => q.eq('eventId', args.eventId))

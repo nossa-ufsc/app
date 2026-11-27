@@ -112,11 +112,7 @@ export function createAuthorLoader(ctx: DbCtx) {
   };
 }
 
-/**
- * Pessoas com bloqueio em qualquer sentido: quem eu bloqueei e quem me bloqueou. Um some
- * para o outro nas listas (posts, comentários, colegas, presença). Quem me bloqueou é
- * limitado ao mesmo teto, para a leitura continuar barata.
- */
+/** Bloqueio em qualquer sentido (quem eu bloqueei e quem me bloqueou), cada lado no mesmo teto. */
 export async function getBlockedIds(ctx: DbCtx, viewerId: Id<'users'> | undefined) {
   if (!viewerId) return new Set<string>();
   const [mine, againstMe] = await Promise.all([
@@ -133,6 +129,28 @@ export async function getBlockedIds(ctx: DbCtx, viewerId: Id<'users'> | undefine
     ...mine.map((row) => row.blockedUserId),
     ...againstMe.map((row) => row.blockerId),
   ]);
+}
+
+export async function isBlockedEitherWay(ctx: DbCtx, a: Id<'users'>, b: Id<'users'>) {
+  if (a === b) return false;
+  const pair = (blocker: Id<'users'>, blocked: Id<'users'>) =>
+    ctx.db
+      .query('blocks')
+      .withIndex('by_pair', (q) => q.eq('blockerId', blocker).eq('blockedUserId', blocked))
+      .first();
+  const [ab, ba] = await Promise.all([pair(a, b), pair(b, a)]);
+  return Boolean(ab || ba);
+}
+
+/** `commentsCount` conta só comentários `active`; recalcula o hotScore junto. */
+export async function adjustCommentsCount(ctx: MutationCtx, postId: Id<'posts'>, delta: number) {
+  const post = await ctx.db.get(postId);
+  if (!post) return;
+  const commentsCount = Math.max(0, post.commentsCount + delta);
+  await ctx.db.patch(post._id, {
+    commentsCount,
+    hotScore: computeHotScore(post.upvotesCount, commentsCount, post.createdAt),
+  });
 }
 
 /**
