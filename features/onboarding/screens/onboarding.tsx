@@ -10,12 +10,20 @@ export const OnboardingScreen = () => {
   const insets = useSafeAreaInsets();
 
   return (
-    <View
-      className="flex-1 bg-background"
-      style={{ paddingBottom: insets.bottom, paddingTop: insets.top }}>
-      {scene === 'login' && <OnboardingLoginScreen />}
-      {scene === 'campus' && <OnboardingCampusScreen onNext={() => setScene('login')} />}
-      {scene === 'initial' && <OnboardingInitialScreen onNext={() => setScene('campus')} />}
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+      {scene === 'initial' && (
+        <OnboardingInitialScreen
+          onNext={() => setScene('campus')}
+          onSkipToLogin={() => setScene('campus')}
+        />
+      )}
+      {scene === 'campus' && (
+        <OnboardingCampusScreen
+          onNext={() => setScene('login')}
+          onBack={() => setScene('initial')}
+        />
+      )}
+      {scene === 'login' && <OnboardingLoginScreen onBack={() => setScene('campus')} />}
     </View>
   );
 };
