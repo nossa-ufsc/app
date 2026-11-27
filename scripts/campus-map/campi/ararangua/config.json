@@ -1,0 +1,18 @@
+{
+ "key": "ararangua",
+ "nome": "UFSC Campus Araranguá · Unidade Jardim das Avenidas",
+ "curto": "Araranguá · Jardim das Avenidas",
+ "bbox": [-28.9540, -49.4713, -28.9478, -49.4638],
+ "campus": ["way/211185485"],
+ "destaques": [
+  ["way", 596714894, "centro", "Blocos A/B", "Blocos A e B · salas de aula, biblioteca, auditório e administração"],
+  ["way", 596714893, "centro", "Blocos A/B 2", "Blocos A e B", "Blocos A/B"],
+  ["way", 596714895, "centro", "Blocos A/B 3", "Blocos A e B · ligação", "Blocos A/B"],
+  ["way", 596714896, "centro", "Blocos A/B 4", "Blocos A e B", "Blocos A/B"],
+  ["way", 596714897, "centro", "Bloco C", "Bloco C · laboratórios de ensino (C1–C3)"],
+  ["way", 596714898, "centro", "Bloco C 2", "Bloco C · laboratórios", "Bloco C"],
+  ["way", 596714899, "centro", "Bloco C 3", "Bloco C · laboratórios", "Bloco C"],
+  ["way", 596714900, "centro", "Bloco C 4", "Bloco C · laboratórios", "Bloco C"],
+  ["way", 1175128283, "servico", "RU", "Restaurante Universitário"]
+ ]
+}

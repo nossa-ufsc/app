@@ -1,0 +1,11 @@
+{
+ "key": "blumenau-velha",
+ "nome": "Campus Blumenau · Sede Velha (laboratórios)",
+ "curto": "Blumenau · Velha",
+ "bbox": [-26.9230, -49.1013, -26.9184, -49.0962],
+ "campus": ["way/360392719"],
+ "destaques": [
+  ["way", 360392720, "centro", "Labs", "Prédio principal · laboratórios"],
+  ["way", 360392721, "centro", "Anexo", "Prédio anexo · laboratórios", "Labs"]
+ ]
+}

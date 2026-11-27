@@ -1,0 +1,13 @@
+{
+ "key": "ararangua-mato-alto",
+ "nome": "UFSC Campus Araranguá · Unidade Mato Alto",
+ "curto": "Araranguá · Mato Alto",
+ "bbox": [-28.9506, -49.5011, -28.9462, -49.4959],
+ "campus": ["way/594691298"],
+ "destaques": [
+  ["way", 559153371, "centro", "CTS01", "Prédio CTS01 · laboratórios de pesquisa e extensão"],
+  ["way", 559153373, "centro", "CTS01 2", "Prédio CTS01", "CTS01"],
+  ["way", 559153375, "centro", "CTS01 3", "Prédio CTS01", "CTS01"],
+  ["way", 559153377, "centro", "CTS01 4", "Prédio CTS01", "CTS01"]
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "key": "blumenau",
+ "nome": "Campus Blumenau · Sede Salto do Norte",
+ "curto": "Blumenau · Salto do Norte",
+ "bbox": [
+  -26.8752,
+  -49.0981,
+  -26.8698,
+  -49.0914
+ ],
+ "campus": [
+  "way/396563505"
+ ],
+ "destaques": [
+  [
+   "way",
+   396530719,
+   "centro",
+   "Bloco B",
+   "Bloco B · salas de aula, biblioteca e secretarias"
+  ],
+  [
+   "way",
+   396530718,
+   "centro",
+   "Bloco A",
+   "Bloco A · laboratórios"
+  ],
+  [
+   "way",
+   396530720,
+   "servico",
+   "Teatro",
+   "Teatro Michelangelo"
+  ]
+ ]
+}

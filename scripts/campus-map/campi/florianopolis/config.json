@@ -1,0 +1,421 @@
+{
+ "key": "florianopolis",
+ "nome": "Campus Reitor João David Ferreira Lima",
+ "curto": "Florianópolis · Trindade",
+ "bbox": [
+  -27.6075,
+  -48.528,
+  -27.5945,
+  -48.512
+ ],
+ "me": [
+  -27.60295,
+  -48.52084
+ ],
+ "aula": {
+  "code": "INE5402",
+  "title": "Programação Orientada a Objetos I",
+  "room": "CTC · sala 107",
+  "time": "10:10",
+  "short": "CTC"
+ },
+ "destaques": [
+  [
+   "way",
+   43216086,
+   "centro",
+   "CTC",
+   "Centro Tecnológico"
+  ],
+  [
+   "way",
+   43224854,
+   "centro",
+   "CCS",
+   "Centro de Ciências da Saúde"
+  ],
+  [
+   "way",
+   43224879,
+   "centro",
+   "CSE",
+   "Centro Socioeconômico"
+  ],
+  [
+   "way",
+   43224885,
+   "centro",
+   "CCE",
+   "Centro de Comunicação e Expressão"
+  ],
+  [
+   "way",
+   43224892,
+   "centro",
+   "CCJ",
+   "Centro de Ciências Jurídicas"
+  ],
+  [
+   "way",
+   43231252,
+   "centro",
+   "CED",
+   "Centro de Ciências da Educação"
+  ],
+  [
+   "way",
+   977102905,
+   "centro",
+   "CFH",
+   "Centro de Filosofia e Ciências Humanas"
+  ],
+  [
+   "way",
+   43241965,
+   "centro",
+   "CFM",
+   "Centro de Ciências Físicas e Matemáticas"
+  ],
+  [
+   "way",
+   893567688,
+   "centro",
+   "CCB",
+   "Centro de Ciências Biológicas"
+  ],
+  [
+   "way",
+   43238548,
+   "centro",
+   "CDS",
+   "Centro de Desportos"
+  ],
+  [
+   "way",
+   43224889,
+   "centro",
+   "INE",
+   "Departamento de Informática e Estatística"
+  ],
+  [
+   "relation",
+   2323969,
+   "servico",
+   "BU",
+   "Biblioteca Universitária"
+  ],
+  [
+   "relation",
+   21602219,
+   "servico",
+   "RU",
+   "Restaurante Universitário"
+  ],
+  [
+   "way",
+   43242697,
+   "servico",
+   "HU",
+   "Hospital Universitário"
+  ],
+  [
+   "way",
+   43231321,
+   "servico",
+   "Reitoria",
+   "Reitoria I"
+  ],
+  [
+   "way",
+   263222375,
+   "servico",
+   "Reitoria II",
+   "Reitoria II"
+  ],
+  [
+   "way",
+   43231289,
+   "servico",
+   "Convivência",
+   "Centro de Convivência"
+  ],
+  [
+   "way",
+   43231293,
+   "servico",
+   "Centro de Eventos",
+   "Centro de Cultura e Eventos"
+  ],
+  [
+   "way",
+   178694414,
+   "servico",
+   "EFI",
+   "Espaço Físico Integrado"
+  ],
+  [
+   "way",
+   193446099,
+   "servico",
+   "Teatro",
+   "Teatro da UFSC"
+  ],
+  [
+   "way",
+   43224878,
+   "servico",
+   "Concha Acústica",
+   "Concha Acústica"
+  ],
+  [
+   "way",
+   43224894,
+   "servico",
+   "Igrejinha",
+   "Centro Ecumênico"
+  ],
+  [
+   "way",
+   43226305,
+   "servico",
+   "Banco do Brasil",
+   "Banco do Brasil"
+  ],
+  [
+   "way",
+   43226308,
+   "servico",
+   "Caixa",
+   "Caixa Econômica Federal"
+  ],
+  [
+   "way",
+   43226306,
+   "servico",
+   "Farmácia Escola",
+   "Farmácia Escola UFSC"
+  ],
+  [
+   "way",
+   43231233,
+   "servico",
+   "MArquE",
+   "Museu de Arqueologia e Etnologia"
+  ],
+  [
+   "way",
+   43231270,
+   "servico",
+   "Aplicação",
+   "Colégio de Aplicação"
+  ],
+  [
+   "relation",
+   13084230,
+   "servico",
+   "Casa do Estudante",
+   "Casa do Estudante"
+  ],
+  [
+   "way",
+   685757121,
+   "servico",
+   "Segurança",
+   "Segurança Universitária"
+  ],
+  [
+   "way",
+   43231323,
+   "servico",
+   "SeTIC",
+   "Superintendência de Governança Eletrônica e TI"
+  ],
+  [
+   "way",
+   43242687,
+   "servico",
+   "PU",
+   "Prefeitura Universitária"
+  ],
+  [
+   "way",
+   43242010,
+   "servico",
+   "NDI",
+   "Núcleo de Desenvolvimento Infantil"
+  ],
+  [
+   "way",
+   43238579,
+   "servico",
+   "Certi",
+   "Fundação Certi"
+  ],
+  [
+   "way",
+   129756572,
+   "servico",
+   "Ginásio",
+   "Ginásio Engenheiro Telmo Thompson Flores"
+  ],
+  [
+   "way",
+   43238597,
+   "depto",
+   "ARQ",
+   "Departamento de Arquitetura e Urbanismo"
+  ],
+  [
+   "way",
+   43216083,
+   "depto",
+   "ECV",
+   "Departamento de Engenharia Civil"
+  ],
+  [
+   "way",
+   43231325,
+   "depto",
+   "EMC",
+   "Departamento de Engenharia Mecânica"
+  ],
+  [
+   "way",
+   43241970,
+   "depto",
+   "QMC",
+   "Departamento de Química"
+  ],
+  [
+   "way",
+   977102852,
+   "depto",
+   "FSC",
+   "Departamento de Física"
+  ],
+  [
+   "way",
+   43241993,
+   "depto",
+   "BOT",
+   "Departamento de Botânica"
+  ],
+  [
+   "way",
+   43246281,
+   "depto",
+   "EQA",
+   "Departamento de Engenharia Química e de Alimentos"
+  ],
+  [
+   "relation",
+   21826079,
+   "depto",
+   "EPS",
+   "Departamento de Engenharia de Produção e Sistemas"
+  ],
+  [
+   "relation",
+   21385303,
+   "depto",
+   "ENS",
+   "Departamento de Engenharia Sanitária e Ambiental"
+  ],
+  [
+   "way",
+   596599697,
+   "centro",
+   "CFH E",
+   "CFH · Bloco E",
+   "CFH"
+  ],
+  [
+   "way",
+   1528330077,
+   "centro",
+   "CFH F",
+   "CFH · Bloco F",
+   "CFH"
+  ],
+  [
+   "way",
+   780379276,
+   "centro",
+   "CED B",
+   "CED · Bloco B",
+   "CED"
+  ],
+  [
+   "way",
+   466423006,
+   "centro",
+   "CCE D",
+   "CCE · Bloco D",
+   "CCE"
+  ],
+  [
+   "way",
+   43242692,
+   "centro",
+   "Fritz Müller",
+   "CCB · Edifício Fritz Müller",
+   "CCB"
+  ],
+  [
+   "way",
+   418507582,
+   "centro",
+   "CDS Adm",
+   "CDS · Sede administrativa",
+   "CDS"
+  ],
+  [
+   "way",
+   1122302726,
+   "depto",
+   "ECV Ligação",
+   "ECV · Bloco de ligação",
+   "ECV"
+  ],
+  [
+   "way",
+   43231322,
+   "depto",
+   "EMC B",
+   "EMC · Bloco B",
+   "EMC"
+  ],
+  [
+   "way",
+   43241971,
+   "depto",
+   "QMC 2",
+   "Departamento de Química",
+   "QMC"
+  ],
+  [
+   "way",
+   43242686,
+   "depto",
+   "EQA 2",
+   "EQA · Engenharia Química",
+   "EQA"
+  ],
+  [
+   "way",
+   43238581,
+   "depto",
+   "Pavilhinho",
+   "ARQ · Pavilhinho da Arquitetura",
+   "ARQ"
+  ],
+  [
+   "way",
+   43242685,
+   "servico",
+   "PU 2",
+   "Prefeitura Universitária",
+   "PU"
+  ]
+ ]
+}

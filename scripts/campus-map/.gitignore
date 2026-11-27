@@ -1,0 +1,6 @@
+# caches e saídas intermediárias (regeráveis com run_campus.sh)
+campi/*/osm.json
+campi/*/sc/
+campi/*/data-*.js
+.venv/
+__pycache__/

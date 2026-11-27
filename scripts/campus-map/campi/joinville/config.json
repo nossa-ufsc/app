@@ -1,0 +1,37 @@
+{
+ "key": "joinville",
+ "nome": "Campus Joinville",
+ "curto": "Joinville",
+ "bbox": [
+  -26.239,
+  -48.8893,
+  -26.2316,
+  -48.8807
+ ],
+ "campus": [
+  "way/766673419"
+ ],
+ "destaques": [
+  [
+   "way",
+   766673423,
+   "centro",
+   "Bloco U",
+   "Bloco U — salas de aula, auditórios, administração e biblioteca"
+  ],
+  [
+   "way",
+   766673422,
+   "servico",
+   "Bloco C",
+   "Bloco C — Restaurante Universitário, convivência e vestiários"
+  ],
+  [
+   "way",
+   766673421,
+   "depto",
+   "Bloco L1",
+   "Bloco L1 — laboratórios e equipes de competição"
+  ]
+ ]
+}

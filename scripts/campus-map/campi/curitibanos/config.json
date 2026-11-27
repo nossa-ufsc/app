@@ -1,0 +1,54 @@
+{
+ "key": "curitibanos",
+ "nome": "Campus de Curitibanos",
+ "curto": "Curitibanos",
+ "bbox": [
+  -27.29,
+  -50.5414,
+  -27.28,
+  -50.529
+ ],
+ "me": [
+  -27.28505,
+  -50.535
+ ],
+ "destaques": [
+  [
+   "way",
+   360075885,
+   "centro",
+   "CBS-01",
+   "Bloco CBS-01 (sede)"
+  ],
+  [
+   "way",
+   366105178,
+   "centro",
+   "CBS-02",
+   "Bloco 2 de Salas de Aula e Laboratórios"
+  ],
+  [
+   "way",
+   366108843,
+   "depto",
+   "Casa de vegetação",
+   "Casas de vegetação"
+  ],
+  [
+   "way",
+   366108845,
+   "depto",
+   "Casa de vegetação 2",
+   "Casa de vegetação",
+   "Casa de vegetação"
+  ],
+  [
+   "way",
+   366108847,
+   "depto",
+   "Casa de vegetação 3",
+   "Casa de vegetação",
+   "Casa de vegetação"
+  ]
+ ]
+}
