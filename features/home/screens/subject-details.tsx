@@ -754,9 +754,8 @@ type AnnouncementsSheetHandle = { open: (content: ReaderContent) => void };
 
 /**
  * Um sheet para ler avisos: direto num aviso (vindo da lista de novos) ou no
- * histórico, com volta para a lista. Avisos abertos viram lidos ao fechar (a
- * linha não some por trás do sheet enquanto a pessoa lê), a não ser que ela
- * marque como não lido ali dentro.
+ * histórico, com volta para a lista. Abrir não marca como lido: só o botão do
+ * aviso, o swipe e o "Marcar como lidos" da seção.
  *
  * Abre de forma imperativa (`open`) e nunca limpa o conteúdo ao fechar: o
  * `onDismiss` chega depois da animação, e se limpasse o estado ele podia
@@ -774,17 +773,12 @@ const AnnouncementsSheet = ({
   const sheetRef = useRef<BottomSheetModal>(null);
   const pendingPresent = useRef(false);
   const [content, setContent] = useState<ReaderContent | null>(null);
-  /** Abertos nesta vez; viram lidos quando o sheet fecha. */
-  const viewed = useRef(new Set<number>());
   const announcements = useMoodleStore((s) => s.announcementsBySubjectId[subject.id]) ?? [];
   const read = useMoodleStore((s) => s.readAnnouncementIds[subject.id]);
   const markRead = useMoodleStore((s) => s.markAnnouncementsRead);
   const markUnread = useMoodleStore((s) => s.markAnnouncementUnread);
 
-  const show = (next: ReaderContent) => {
-    if (next.mode === 'item') viewed.current.add(next.item.id);
-    setContent(next);
-  };
+  const show = (next: ReaderContent) => setContent(next);
 
   useEffect(() => {
     if (content && pendingPresent.current) {
@@ -800,25 +794,15 @@ const AnnouncementsSheet = ({
     },
   }));
 
-  const handleDismiss = () => {
-    if (viewed.current.size > 0) {
-      markRead(subject.id, [...viewed.current]);
-      viewed.current = new Set();
-    }
-  };
-
   const readSet = new Set(read ?? []);
   const sorted = [...announcements].sort((a, b) => b.postedAt - a.postedAt);
 
   const toggleRead = (item: MoodleAnnouncement, fromList: boolean) => {
     Haptics.selectionAsync();
     if (readSet.has(item.id)) {
-      // Continua aberto e não volta a ser lido ao fechar.
-      viewed.current.delete(item.id);
       markUnread(subject.id, item.id);
       return;
     }
-    viewed.current.delete(item.id);
     markRead(subject.id, [item.id]);
     if (fromList) show({ mode: 'list' });
     else sheetRef.current?.dismiss();
@@ -829,7 +813,7 @@ const AnnouncementsSheet = ({
   const contentKey = content?.mode === 'item' ? `item-${content.item.id}` : 'list';
 
   return (
-    <Sheet ref={sheetRef} enableDynamicSizing onDismiss={handleDismiss}>
+    <Sheet ref={sheetRef} enableDynamicSizing>
       <BottomSheetScrollView key={contentKey} contentContainerClassName="pt-2 pb-10">
         {content?.mode === 'item' ? (
           <View className="px-5">
