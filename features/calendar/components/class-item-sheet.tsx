@@ -7,6 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
+import { useEnvironmentStore } from '@/utils/use-environment-store';
+import { ColorSwatchPicker, useColorName } from './color-swatch-picker';
+import { DEFAULT_TYPE_COLORS } from '../utils/calendar-colors';
 
 interface ClassItemSheetProps {
   item: CalendarClassItem;
@@ -17,6 +20,9 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
   const { t } = useTranslation();
   const { addAbsence, absences, removeAbsence, updateAbsence } = useSubjectAbsence(item.subject.id);
   const { bottom } = useSafeAreaInsets();
+  const classColor = useEnvironmentStore((state) => state.calendarTypeColors.class);
+  const setCalendarTypeColor = useEnvironmentStore((state) => state.setCalendarTypeColor);
+  const colorName = useColorName();
   const existingAbsence = absences.find((entry) => entry.date === item.date.toDateString());
 
   const maxAbsences = item.consecutiveClasses ? item.consecutiveClasses + 1 : 1;
@@ -93,6 +99,27 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
             </View>
           </View>
         )}
+
+        <View className="gap-2">
+          <View className="flex-row items-center justify-between">
+            <Text color="primary" variant="subhead">
+              {t('classItemSheet.color')}
+            </Text>
+            <Text variant="subhead" color="tertiary">
+              {colorName(classColor)}
+            </Text>
+          </View>
+          <ColorSwatchPicker
+            layout="row"
+            className="-mx-6"
+            value={classColor}
+            defaultColor={DEFAULT_TYPE_COLORS.class}
+            onChange={(color) => setCalendarTypeColor('class', color)}
+          />
+          <Text variant="caption2" color="tertiary">
+            {t('classItemSheet.colorHint')}
+          </Text>
+        </View>
 
         <View className="mb-4 gap-2">
           <View className="flex-row items-center justify-between">

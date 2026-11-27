@@ -9,6 +9,7 @@ export enum Campus {
 interface EventCreator {
   name: string;
   enrollmentNumber: string;
+  userId?: string | null;
 }
 
 export interface Event {
@@ -50,10 +51,13 @@ export type EventSource = 'user' | 'cheers' | 'ufsc';
 export type EventAgeRating = 'free' | '16' | '16_accompanied' | '18' | '18_accompanied';
 export type EventCategory =
   'festa' | 'palestra' | 'curso' | 'cultura' | 'academico' | 'esporte' | 'saude' | 'outro';
+export type EventCategoryFilter = EventCategory | 'all';
 
 export interface User {
   id: string;
+  convexUserId?: string;
   name: string;
+  displayName?: string;
   enrollmentNumber: string;
 }
 
@@ -144,6 +148,11 @@ export interface AcademicCalendar {
   holidays: AcademicCalendarDay[];
   /** Dias não letivos declarados (inclui o sábado do vestibular quando não conta). */
   nonClassDays: AcademicCalendarDay[];
+  /**
+   * YYYY-MM-DD — último resultado de ajustes de matrícula do DAE antes das aulas: a
+   * partir daí a grade do semestre já está no CAGR. Ausente em registros antigos.
+   */
+  enrollmentResultDate?: string | null;
   source: {
     resolution: string;
     url: string;
@@ -246,6 +255,8 @@ export interface MenuItem {
   data: string;
   itens: string[];
   pratos?: MenuDish[];
+  /** Café da manhã, quando o RU publica (Joinville). */
+  cafe?: string[];
 }
 
 export interface Menu {

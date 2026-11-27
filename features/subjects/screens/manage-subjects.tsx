@@ -1,20 +1,25 @@
-import { useState } from 'react';
-import { View, ScrollView, Pressable, Alert } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { Container } from '@/ui/container';
 import { Text } from '@/ui/text';
 import { Button } from '@/ui/button';
+import { HeaderTextButton } from '@/ui/header-text-button';
+import { Group, Row } from '@/ui/grouped-list';
+import { formatSubjectLabel } from '@/utils/subjects';
 import { Subject, SubjectTime } from '@/types';
 import { timeToMinutes, minutesToTime } from '@/utils/time-mapping';
 import { generateRandomId } from '@/utils/generate-random-id';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { useRebuildSchedule } from '@/utils/use-rebuild-schedule';
+import { useCalendar } from '@/features/calendar/hooks/use-calendar';
+import { useToast } from '@/ui/toast';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { SubjectCard } from '../components/subject-card';
+import { SubjectEditor } from '../components/subject-editor';
+import { useConfirmDiscard } from '@/utils/use-confirm-discard';
 
 // Default institutional class length, used to keep the end after the start.
 const DEFAULT_CLASS_MINUTES = 50;
@@ -34,6 +39,20 @@ const makeSlot = (): SubjectTime => ({
   room: '',
   classCount: 1,
 });
+
+const makeManualSubject = (id: string): Subject => ({
+  id,
+  name: '',
+  code: '',
+  classGroup: '',
+  weeklyClassCount: 1,
+  absences: [],
+  professors: [],
+  schedule: [makeSlot()],
+  manual: true,
+});
+
+const NEW_SUBJECT = 'new';
 
 const makeNextSlot = (schedule: SubjectTime[]): SubjectTime => {
   const last = schedule[schedule.length - 1];
@@ -57,162 +76,99 @@ const conflictsFor = (subject: Subject): number[] =>
           : []
       );
 
+/** Normaliza as disciplinas manuais antes de salvar. */
+const cleanSubjects = (subjects: Subject[]): Subject[] =>
+  subjects.map((subject) =>
+    subject.manual
+      ? {
+          ...subject,
+          name: subject.name.trim(),
+          code: subject.code.trim(),
+          classGroup: subject.classGroup.trim(),
+          weeklyClassCount: subject.schedule.reduce(
+            (total, slot) => total + (slot.classCount ?? 1),
+            0
+          ),
+        }
+      : subject
+  );
+
+/**
+ * Duas telas na mesma rota. Sem `subjectId`, a lista: cada disciplina com a
+ * chave de mostrar na agenda, e um toque abre a edição. Com `subjectId` (ou
+ * "new"), o formulário de uma disciplina, com Cancelar e Salvar no topo.
+ */
 export const ManageSubjectsScreen = () => {
   const router = useRouter();
   const { t } = useTranslation();
-  const { fromOnboarding, subjectId } = useLocalSearchParams<{
-    fromOnboarding?: string;
-    subjectId?: string;
-  }>();
   const { colors } = useColorScheme();
   const { bottom } = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ fromOnboarding?: string; subjectId?: string }>();
+  const fromOnboarding = params.fromOnboarding === 'true';
 
   const subjects = useEnvironmentStore((state) => state.subjects);
   const setSubjects = useEnvironmentStore((state) => state.setSubjects);
   const { rebuild } = useRebuildSchedule();
+  const { getItemsBySubject, restoreItem } = useCalendar();
+  const toast = useToast();
 
-  const [draft, setDraft] = useState<Subject[]>(() => toDraft(subjects));
-  const [isSaving, setIsSaving] = useState(false);
-  const [expandedIds, setExpandedIds] = useState<string[]>(subjectId ? [subjectId] : []);
-
-  const displayedDraft = subjectId ? draft.filter((subject) => subject.id === subjectId) : draft;
-  const isValid = displayedDraft.every(
-    (subject) =>
-      (!subject.manual || subject.name.trim().length > 0) && conflictsFor(subject).length === 0
+  // "new" vira um id de verdade uma vez só, para o rascunho não mudar de id.
+  const [editingId] = useState(() =>
+    params.subjectId === NEW_SUBJECT ? generateRandomId() : params.subjectId
   );
+  const isNew = params.subjectId === NEW_SUBJECT;
+  const [draft, setDraft] = useState<Subject[]>(() => {
+    const base = toDraft(subjects);
+    return isNew && editingId ? [...base, makeManualSubject(editingId)] : base;
+  });
+  const [isSaving, setIsSaving] = useState(false);
+  const dirty = useRef(false);
 
-  const toggleExpanded = (subjectId: string) => {
-    setExpandedIds((current) =>
-      current.includes(subjectId)
-        ? current.filter((id) => id !== subjectId)
-        : [...current, subjectId]
-    );
-  };
+  // Na lista, volta a ler o store quando a edição de uma disciplina salva.
+  useEffect(() => {
+    if (!editingId && !dirty.current) setDraft(toDraft(subjects));
+  }, [subjects, editingId]);
 
-  const toggleIgnored = (subjectId: string) => {
+  const editing = editingId ? draft.find((subject) => subject.id === editingId) : undefined;
+  const isValid = editingId
+    ? !!editing &&
+      (!editing.manual || editing.name.trim().length > 0) &&
+      conflictsFor(editing).length === 0
+    : true;
+
+  const patchSubject = (id: string, update: (subject: Subject) => Subject) => {
+    dirty.current = true;
     setDraft((current) =>
-      current.map((subject) =>
-        subject.id === subjectId ? { ...subject, ignored: !subject.ignored } : subject
-      )
+      current.map((subject) => (subject.id === id ? update(subject) : subject))
     );
   };
 
-  const updateSubjectField = (
-    subjectId: string,
-    patch: Partial<Pick<Subject, 'name' | 'code' | 'classGroup'>>
-  ) => {
-    setDraft((current) =>
-      current.map((subject) => (subject.id === subjectId ? { ...subject, ...patch } : subject))
-    );
+  const updateSlot = (id: string, slotIndex: number, patch: Partial<SubjectTime>) =>
+    patchSubject(id, (subject) => ({
+      ...subject,
+      schedule: subject.schedule.map((slot, index) => {
+        if (index !== slotIndex) return slot;
+        const next = { ...slot, ...patch };
+        if (timeToMinutes(next.endTime) <= timeToMinutes(next.startTime)) {
+          next.endTime = minutesToTime(timeToMinutes(next.startTime) + DEFAULT_CLASS_MINUTES);
+        }
+        return next;
+      }),
+    }));
+
+  const commit = async (next: Subject[]) => {
+    const cleaned = cleanSubjects(next);
+    setSubjects(cleaned);
+    await rebuild(cleaned);
+    dirty.current = false;
   };
 
-  const addSubject = () => {
-    const id = generateRandomId();
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setDraft((current) => [
-      ...current,
-      {
-        id,
-        name: '',
-        code: '',
-        classGroup: '',
-        weeklyClassCount: 1,
-        absences: [],
-        professors: [],
-        schedule: [makeSlot()],
-        manual: true,
-      },
-    ]);
-    setExpandedIds((current) => [...current, id]);
-  };
-
-  const addSlot = (subjectId: string) => {
-    setDraft((current) =>
-      current.map((subject) =>
-        subject.id === subjectId
-          ? { ...subject, schedule: [...subject.schedule, makeNextSlot(subject.schedule)] }
-          : subject
-      )
-    );
-  };
-
-  const removeSlot = (subjectId: string, slotIndex: number) => {
-    setDraft((current) =>
-      current.map((subject) =>
-        subject.id === subjectId
-          ? { ...subject, schedule: subject.schedule.filter((_, index) => index !== slotIndex) }
-          : subject
-      )
-    );
-  };
-
-  const deleteSubject = (subjectId: string) => {
-    const subject = draft.find((s) => s.id === subjectId);
-    Alert.alert(
-      t('subjects.deleteSubjectTitle'),
-      t('subjects.deleteSubjectMessage', { name: subject?.name || subject?.code || '' }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.delete'),
-          style: 'destructive',
-          onPress: () => {
-            setDraft((current) => current.filter((s) => s.id !== subjectId));
-            setExpandedIds((current) => current.filter((id) => id !== subjectId));
-          },
-        },
-      ]
-    );
-  };
-
-  const updateSlot = (subjectId: string, slotIndex: number, patch: Partial<SubjectTime>) => {
-    setDraft((current) =>
-      current.map((subject) =>
-        subject.id === subjectId
-          ? {
-              ...subject,
-              schedule: subject.schedule.map((slot, index) => {
-                if (index !== slotIndex) return slot;
-                const next = { ...slot, ...patch };
-                if (timeToMinutes(next.endTime) <= timeToMinutes(next.startTime)) {
-                  next.endTime = minutesToTime(
-                    timeToMinutes(next.startTime) + DEFAULT_CLASS_MINUTES
-                  );
-                }
-                return next;
-              }),
-            }
-          : subject
-      )
-    );
-  };
-
-  const handleSave = async () => {
+  const save = async () => {
     setIsSaving(true);
     try {
-      const cleaned = draft.map((subject) =>
-        subject.manual
-          ? {
-              ...subject,
-              name: subject.name.trim(),
-              code: subject.code.trim(),
-              classGroup: subject.classGroup.trim(),
-              weeklyClassCount: subject.schedule.reduce(
-                (total, slot) => total + (slot.classCount ?? 1),
-                0
-              ),
-            }
-          : subject
-      );
-
-      setSubjects(cleaned);
-      await rebuild(cleaned);
-
-      if (fromOnboarding === 'true') {
-        router.replace('/(app)/(tabs)/(home)');
-      } else {
-        router.back();
-      }
+      await commit(draft);
+      if (fromOnboarding) router.replace('/(app)/(tabs)/(home)');
+      else router.back();
     } catch (error) {
       console.error('Error saving subjects:', error);
       Alert.alert(t('common.error'), t('subjects.saveFailed'));
@@ -220,101 +176,185 @@ export const ManageSubjectsScreen = () => {
     }
   };
 
-  const showAddButton = !subjectId;
-  const showEmptyState = displayedDraft.length === 0;
-  const addButtonProminent = showEmptyState;
+  // Abrir outra disciplina salva antes as chaves mexidas na lista, para as duas
+  // telas não editarem rascunhos diferentes.
+  const openEditor = async (subjectId: string) => {
+    Haptics.selectionAsync();
+    if (dirty.current) {
+      try {
+        await commit(draft);
+      } catch (error) {
+        console.error('Error saving subjects:', error);
+      }
+    }
+    router.push({ pathname: '/manage-subjects', params: { subjectId } });
+  };
+
+  // Exclui na hora e oferece "Desfazer": volta a disciplina (com as faltas, que
+  // moram nela) na mesma posição e as tarefas/provas que o rebuild apagou.
+  const deleteSubject = async (subject: Subject) => {
+    const index = draft.findIndex((s) => s.id === subject.id);
+    const removedItems = getItemsBySubject(subject);
+    try {
+      await commit(draft.filter((s) => s.id !== subject.id));
+      router.back();
+    } catch (error) {
+      console.error('Error deleting subject:', error);
+      Alert.alert(t('common.error'), t('subjects.saveFailed'));
+      return;
+    }
+    toast.undoable({
+      message: t('subjects.deleted', { name: subject.name || subject.code || '' }),
+      undo: async () => {
+        const current = useEnvironmentStore.getState().subjects ?? [];
+        if (current.some((s) => s.id === subject.id)) return;
+        const restored = [...current];
+        restored.splice(Math.min(Math.max(index, 0), restored.length), 0, subject);
+        setSubjects(restored);
+        try {
+          await rebuild(restored);
+          for (const item of removedItems) await restoreItem(item);
+        } catch (error) {
+          console.error('Error restoring subject:', error);
+        }
+      },
+    });
+  };
+
+  const title = isNew
+    ? t('subjects.newSubject')
+    : editingId
+      ? t('subjects.editSubject')
+      : t('subjects.editSubjects');
+
+  const { cancel } = useConfirmDiscard(() => dirty.current);
+
+  const header = fromOnboarding ? null : (
+    <Stack.Screen
+      options={{
+        title,
+        headerLeft: () => (
+          <Pressable hitSlop={10} onPress={cancel} disabled={isSaving}>
+            <Text className="text-[17px]">{t('common.cancel')}</Text>
+          </Pressable>
+        ),
+        headerRight: () => (
+          <HeaderTextButton
+            label={t('common.save')}
+            onPress={save}
+            disabled={!isValid}
+            isLoading={isSaving}
+          />
+        ),
+      }}
+    />
+  );
+
+  const scrollProps = {
+    className: 'flex-1',
+    contentContainerClassName: 'px-4 pb-10 pt-5',
+    showsVerticalScrollIndicator: false,
+    keyboardShouldPersistTaps: 'handled' as const,
+    keyboardDismissMode: 'interactive' as const,
+    automaticallyAdjustKeyboardInsets: true,
+    contentInsetAdjustmentBehavior: 'automatic' as const,
+  };
+
+  if (editingId) {
+    return (
+      <Container>
+        {header}
+        <ScrollView {...scrollProps}>
+          {editing ? (
+            <SubjectEditor
+              subject={editing}
+              isNew={isNew}
+              conflictingSlotIndices={conflictsFor(editing)}
+              onToggleIgnored={() =>
+                patchSubject(editing.id, (subject) => ({ ...subject, ignored: !subject.ignored }))
+              }
+              onUpdateField={(patch) =>
+                patchSubject(editing.id, (subject) => ({ ...subject, ...patch }))
+              }
+              onAddSlot={() =>
+                patchSubject(editing.id, (subject) => ({
+                  ...subject,
+                  schedule: [...subject.schedule, makeNextSlot(subject.schedule)],
+                }))
+              }
+              onRemoveSlot={(slotIndex) =>
+                patchSubject(editing.id, (subject) => ({
+                  ...subject,
+                  schedule: subject.schedule.filter((_, index) => index !== slotIndex),
+                }))
+              }
+              onUpdateSlot={(slotIndex, patch) => updateSlot(editing.id, slotIndex, patch)}
+              onDelete={() => deleteSubject(editing)}
+            />
+          ) : (
+            <Text className="mt-8 text-center text-[15px] text-muted-foreground">
+              {t('subjects.noneToManage')}
+            </Text>
+          )}
+        </ScrollView>
+      </Container>
+    );
+  }
 
   return (
     <Container>
-      {fromOnboarding !== 'true' && (
-        <Stack.Screen
-          options={{
-            title: subjectId ? t('subjects.editSubject') : t('subjects.editSubjects'),
-            headerLeft: () => (
-              <Pressable
-                onPress={() => router.back()}
-                hitSlop={8}
-                style={{ alignItems: 'center', justifyContent: 'center' }}>
-                <MaterialCommunityIcons name="close" size={24} color={colors.primary} />
-              </Pressable>
-            ),
-          }}
-        />
-      )}
-
-      <ScrollView
-        className="flex-1 px-4"
-        contentContainerClassName="py-4"
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets>
-        {showEmptyState ? (
-          subjectId ? (
-            <Text variant="body" color="tertiary" className="mt-8 text-center">
-              {t('subjects.noneToManage')}
+      {header}
+      <ScrollView {...scrollProps}>
+        {draft.length === 0 ? (
+          <View className="items-center px-4 pb-8 pt-16">
+            <Text className="text-center text-[20px] font-semibold">
+              {t('subjects.emptyTitle')}
             </Text>
-          ) : (
-            <View className="items-center px-4 pt-24">
-              <Text variant="title3" className="text-center">
-                {t('subjects.emptyTitle')}
-              </Text>
-              <Text variant="subhead" color="tertiary" className="mt-2 text-center">
-                {t('subjects.emptySubtitle')}
-              </Text>
-            </View>
-          )
+            <Text className="mt-2 text-center text-[15px] text-muted-foreground">
+              {t('subjects.emptySubtitle')}
+            </Text>
+          </View>
         ) : (
-          <Text variant="footnote" color="tertiary" className="mb-4">
-            {t('subjects.helperText')}
-          </Text>
+          <View className="mb-8">
+            <Group footer={t('subjects.helperText')}>
+              {draft.map((subject) => (
+                <Row
+                  key={subject.id}
+                  title={subject.name || t('subjects.namePlaceholder')}
+                  subtitle={
+                    conflictsFor(subject).length > 0
+                      ? t('subjects.overlapShort')
+                      : formatSubjectLabel(subject, t)
+                  }
+                  onPress={() => openEditor(subject.id)}
+                  accessory={
+                    <Switch
+                      trackColor={{ true: colors.primary }}
+                      value={!subject.ignored}
+                      onValueChange={() => {
+                        Haptics.selectionAsync();
+                        patchSubject(subject.id, (s) => ({ ...s, ignored: !s.ignored }));
+                      }}
+                    />
+                  }
+                />
+              ))}
+            </Group>
+          </View>
         )}
 
-        {displayedDraft.map((subject) => (
-          <SubjectCard
-            key={subject.id}
-            subject={subject}
-            isExpanded={expandedIds.includes(subject.id)}
-            conflictingSlotIndices={conflictsFor(subject)}
-            onToggleExpanded={() => toggleExpanded(subject.id)}
-            onToggleIgnored={() => toggleIgnored(subject.id)}
-            onDelete={() => deleteSubject(subject.id)}
-            onUpdateField={(patch) => updateSubjectField(subject.id, patch)}
-            onAddSlot={() => addSlot(subject.id)}
-            onRemoveSlot={(slotIndex) => removeSlot(subject.id, slotIndex)}
-            onUpdateSlot={(slotIndex, patch) => updateSlot(subject.id, slotIndex, patch)}
-          />
-        ))}
-
-        {showAddButton && (
-          <Button
-            variant={addButtonProminent ? 'primary' : 'tonal'}
-            size="lg"
-            className={addButtonProminent ? 'mt-6' : ''}
-            onPress={addSubject}>
-            <View className="flex-row items-center gap-1">
-              <MaterialCommunityIcons
-                name="plus"
-                size={20}
-                color={addButtonProminent ? 'white' : colors.primary}
-              />
-              <Text
-                variant="body"
-                className={
-                  addButtonProminent ? 'font-medium text-white' : 'font-medium text-primary'
-                }>
-                {t('subjects.addSubject')}
-              </Text>
-            </View>
-          </Button>
-        )}
+        <Group>
+          <Row title={t('subjects.addSubject')} tint onPress={() => openEditor(NEW_SUBJECT)} />
+        </Group>
       </ScrollView>
 
-      <View className="border-t border-border px-4 pt-3" style={{ paddingBottom: bottom + 12 }}>
-        <Button size="lg" onPress={handleSave} disabled={isSaving || !isValid} isLoading={isSaving}>
-          <Text variant="body">{t('common.save')}</Text>
-        </Button>
-      </View>
+      {fromOnboarding ? (
+        <View className="border-t border-border px-4 pt-3" style={{ paddingBottom: bottom + 12 }}>
+          <Button size="lg" onPress={save} disabled={isSaving} isLoading={isSaving}>
+            <Text variant="body">{t('common.save')}</Text>
+          </Button>
+        </View>
+      ) : null}
     </Container>
   );
 };

@@ -1,7 +1,7 @@
 import { ScrollView, View, TouchableOpacity } from 'react-native';
 import { Text } from '@/ui/text';
 import { cn } from '@/utils/cn';
-import { useMemo, useRef, useEffect, useState } from 'react';
+import { useMemo, useRef, useEffect, useState, type ComponentRef } from 'react';
 import { CalendarClassItem, CalendarItem, SavedEvent } from '@/types';
 import { useSubjectAbsence } from '@/features/home/hooks/use-subject-absence';
 import { useFocusEffect, router } from 'expo-router';
@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { expandSavedEvent, type EventOccurrence } from '../utils/expand-saved-event';
 import { useCalendarColors, type CalendarPalette } from '../hooks/use-calendar-colors';
+import { isReduceMotionEnabled } from '@/utils/reduce-motion';
 
 interface CalendarDayViewProps {
   className?: string;
@@ -264,7 +265,7 @@ export const CalendarDayView = ({
   onPressItem,
   onPressClass,
 }: CalendarDayViewProps) => {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [currentHour, setCurrentHour] = useState(new Date().getHours());
   const [laneHeight, setLaneHeight] = useState(0);
   const palette = useCalendarColors();
@@ -423,7 +424,10 @@ export const CalendarDayView = ({
 
   useEffect(() => {
     const targetScroll = Math.max(0, currentHour * HOUR_HEIGHT - HOUR_HEIGHT + laneHeight);
-    setTimeout(() => scrollRef.current?.scrollTo({ y: targetScroll, animated: true }), 100);
+    setTimeout(
+      () => scrollRef.current?.scrollTo({ y: targetScroll, animated: !isReduceMotionEnabled() }),
+      100
+    );
   }, [currentHour, laneHeight]);
 
   return (

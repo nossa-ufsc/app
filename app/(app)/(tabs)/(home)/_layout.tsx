@@ -1,27 +1,18 @@
-import { getSettingsHeaderItems, HeaderButton } from '@/ui/header-button';
-import { getHeaderTitleItems, HeaderTitle } from '@/ui/header-title';
 import { useColorScheme } from '@/utils/use-color-scheme';
+import { useStackAnimation } from '@/utils/reduce-motion';
 import { NewsModal } from '@/features/news/news-modal';
-import { router, Stack } from 'expo-router';
+import { SemesterTransitionSheet } from '@/features/semester-transition/components/semester-transition-sheet';
+import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 export default function HomeLayout() {
   const { colors } = useColorScheme();
+  const animation = useStackAnimation('default');
   const { t } = useTranslation();
   return (
     <>
-      <Stack screenOptions={SCREEN_OPTIONS}>
-        <Stack.Screen
-          name="index"
-          options={{
-            headerRight: () => <HeaderButton onPress={() => router.push('/modal')} />,
-            unstable_headerRightItems: () => getSettingsHeaderItems(() => router.push('/modal')),
-            headerLeft: () => <HeaderTitle title={t('tabs.home')} />,
-            unstable_headerLeftItems: () => getHeaderTitleItems(t('tabs.home')),
-            title: '',
-            headerStyle: { backgroundColor: colors.background },
-          }}
-        />
+      <Stack screenOptions={{ ...SCREEN_OPTIONS, animation }}>
+        <Stack.Screen name="index" options={{ headerShown: false, title: t('tabs.home') }} />
         <Stack.Screen
           name="subject/[id]"
           options={{
@@ -32,11 +23,11 @@ export default function HomeLayout() {
         />
       </Stack>
       <NewsModal />
+      <SemesterTransitionSheet />
     </>
   );
 }
 
 const SCREEN_OPTIONS = {
-  animation: 'default',
   headerShadowVisible: false,
 } as const;

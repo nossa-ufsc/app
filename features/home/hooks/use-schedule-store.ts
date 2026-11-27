@@ -1,7 +1,30 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { timeToMinutes, areClassesConsecutive } from '@/utils/time-mapping';
 import { getActiveSubjects } from '@/utils/subjects';
+import type { Subject } from '@/types';
+
+export interface GroupedClassSlot {
+  subject: Subject;
+  classCount: number;
+  consecutiveClasses: number;
+  time: {
+    startTime: string;
+    endTime: string;
+    room: string;
+    center: string;
+  };
+}
+
+/** "CTC INE 101"; sem repetir o centro quando a sala já começa com ele ("CTC 107", não "CTC CTC 107"). */
+export const formatClassPlace = (center?: string, room?: string) => {
+  const c = (center ?? '').trim();
+  const r = (room ?? '').trim();
+  if (!c) return r;
+  if (!r) return c;
+  return r.toUpperCase().startsWith(c.toUpperCase()) ? r : `${c} ${r}`;
+};
 
 interface ScheduleState {
   selectedDay: number;
@@ -13,16 +36,16 @@ export const useScheduleStore = create<ScheduleState>()((set) => ({
   setSelectedDay: (day: number) => set({ selectedDay: day }),
 }));
 
-export const useClassesForDay = () => {
-  const selectedDay = useScheduleStore((state) => state.selectedDay);
-  const subjects = useEnvironmentStore((state) => state.subjects);
-
+export function getClassesForWeekDay(
+  subjects: Subject[] | null | undefined,
+  weekDay: number
+): GroupedClassSlot[] {
   if (!subjects) return [];
 
   const allClasses = getActiveSubjects(subjects)
     .flatMap((subject) =>
       (subject.schedule || [])
-        .filter((schedule) => schedule?.weekDay === selectedDay)
+        .filter((schedule) => schedule?.weekDay === weekDay)
         .map((schedule) => ({
           subject,
           classCount: schedule.classCount ?? 1,
@@ -36,13 +59,11 @@ export const useClassesForDay = () => {
     )
     .filter((classInfo) => classInfo.time.startTime && classInfo.time.endTime);
 
-  const sortedClasses = allClasses.sort((a, b) => {
-    return timeToMinutes(a.time.startTime) - timeToMinutes(b.time.startTime);
-  });
+  const sortedClasses = allClasses.sort(
+    (a, b) => timeToMinutes(a.time.startTime) - timeToMinutes(b.time.startTime)
+  );
 
-  const groupedClasses = sortedClasses.reduce<
-    ((typeof sortedClasses)[0] & { consecutiveClasses: number })[]
-  >((acc, currentClass, index) => {
+  return sortedClasses.reduce<GroupedClassSlot[]>((acc, currentClass, index) => {
     if (index === 0) {
       return [{ ...currentClass, consecutiveClasses: currentClass.classCount - 1 }];
     }
@@ -69,6 +90,12 @@ export const useClassesForDay = () => {
 
     return acc;
   }, []);
+}
 
-  return groupedClasses;
+export const useClassesForDay = (overrideWeekDay?: number) => {
+  const selectedDay = useScheduleStore((state) => state.selectedDay);
+  const subjects = useEnvironmentStore((state) => state.subjects);
+  const day = overrideWeekDay ?? selectedDay;
+
+  return useMemo(() => getClassesForWeekDay(subjects, day), [subjects, day]);
 };

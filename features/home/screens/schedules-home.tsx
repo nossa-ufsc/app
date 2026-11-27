@@ -73,7 +73,7 @@ export const SchedulesHome = () => {
                   />
                 ))
               ) : (
-                <NoClasses />
+                <NoClasses isToday={selectedDay === new Date().getDay()} />
               )}
             </View>
           </Container>

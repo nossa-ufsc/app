@@ -3,3 +3,5 @@ import { ManageSubjectsScreen } from '@/features/subjects/screens/manage-subject
 export default function ManageSubjects() {
   return <ManageSubjectsScreen />;
 }
+
+export { ErrorBoundary } from '@/ui/error-boundary';

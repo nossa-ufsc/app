@@ -55,6 +55,19 @@ export const useSubjectAbsence = (subjectId: string) => {
     setSubjects(updatedSubjects);
   };
 
+  /** Devolve uma falta removida (o "Desfazer"). Lê o estado atual, não o da renderização. */
+  const restoreAbsence = (entry: AbsenceEntry) => {
+    const current = useEnvironmentStore.getState().subjects;
+    if (!current) return;
+    setSubjects(
+      current.map((s) =>
+        s.id === subjectId && !(s.absences ?? []).some((e) => e.id === entry.id)
+          ? { ...s, absences: [...(s.absences ?? []), entry] }
+          : s
+      )
+    );
+  };
+
   const updateAbsence = async (entryId: string, count: number) => {
     if (!subjects) return;
 
@@ -91,11 +104,13 @@ export const useSubjectAbsence = (subjectId: string) => {
 
   return {
     absences,
+    totalClasses,
     totalAbsences,
     maxAbsences,
     remainingAbsences,
     addAbsence,
     removeAbsence,
+    restoreAbsence,
     updateAbsence,
     resetAbsences,
   };

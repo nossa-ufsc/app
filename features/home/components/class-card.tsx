@@ -4,16 +4,19 @@ import { Pressable, TouchableOpacity, View } from 'react-native';
 import { ProgressIndicator } from '@/ui/progress-indicator';
 import { cn } from '@/utils/cn';
 import { useSubjectAbsence } from '../hooks/use-subject-absence';
+import { formatClassPlace } from '../hooks/use-schedule-store';
 import { useCalendar } from '@/features/calendar/hooks/use-calendar';
 import { useCalendarColors } from '@/features/calendar/hooks/use-calendar-colors';
 import * as DropdownMenu from 'zeego/dropdown-menu';
 import { Ionicons } from '@expo/vector-icons';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { useActionSheet } from '@expo/react-native-action-sheet';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useActionSheet } from '@/ui/action-sheet';
+import { useToast } from '@/ui/toast';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
+
+const tabular = { fontVariant: ['tabular-nums'] as const };
 
 interface ClassCardProps {
   subject: Subject;
@@ -35,42 +38,34 @@ export const ClassCard = ({
   consecutiveClasses,
   currentDate,
 }: ClassCardProps) => {
-  const { absences, totalAbsences, maxAbsences, remainingAbsences, addAbsence, removeAbsence } =
-    useSubjectAbsence(subject.id);
+  const {
+    absences,
+    totalAbsences,
+    maxAbsences,
+    remainingAbsences,
+    addAbsence,
+    removeAbsence,
+    restoreAbsence,
+  } = useSubjectAbsence(subject.id);
   const isHighAbsence = remainingAbsences < Math.ceil(maxAbsences * 0.15);
   const isMediumAbsence = remainingAbsences < Math.ceil(maxAbsences * 0.4);
   const { getItemsByDateAndSubject } = useCalendar();
   const { colors } = useColorScheme();
   const { t } = useTranslation();
   const palette = useCalendarColors();
-  const { showActionSheetWithOptions } = useActionSheet();
-  const { bottom } = useSafeAreaInsets();
+  const { show: showActionSheet } = useActionSheet();
+  const toast = useToast();
 
   const handleAddAbsence = () => {
     if (consecutiveClasses > 0) {
-      const options = Array.from({ length: consecutiveClasses + 1 }, (_, i) =>
-        t('common.classCount', { count: i + 1 })
-      );
-      options.push(t('common.cancel'));
-      const cancelButtonIndex = options.length - 1;
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-      showActionSheetWithOptions(
-        {
-          options,
-          cancelButtonIndex,
-          title: t('classCard.addAbsenceTitle'),
-          message: t('classCard.howManyClasses'),
-          containerStyle: {
-            paddingBottom: bottom + 8,
-          },
-        },
-        (selectedIndex) => {
-          if (selectedIndex !== undefined && selectedIndex !== cancelButtonIndex) {
-            addAbsence(currentDate, selectedIndex + 1, false);
-          }
-        }
-      );
+      showActionSheet({
+        title: t('classCard.addAbsenceTitle'),
+        message: t('classCard.howManyClasses'),
+        actions: Array.from({ length: consecutiveClasses + 1 }, (_, i) => ({
+          label: t('common.classCount', { count: i + 1 }),
+          onPress: () => addAbsence(currentDate, i + 1, false),
+        })),
+      });
     } else {
       addAbsence(currentDate, 1, false);
     }
@@ -83,28 +78,48 @@ export const ClassCard = ({
   const todayItems = getItemsByDateAndSubject(currentDate, subject);
 
   const handleRemoveAbsence = () => {
-    removeAbsence(classAbsences[0].id);
+    const entry = classAbsences[0];
+    removeAbsence(entry.id);
+    toast.undoable({
+      message: t('classCard.absenceRemoved'),
+      icon: 'remove-circle-outline',
+      undo: () => restoreAbsence(entry),
+    });
   };
 
+  const room = formatClassPlace(time.center, time.room);
+  const absenceTone = isHighAbsence
+    ? 'text-destructive'
+    : isMediumAbsence
+      ? 'text-yellow-600 dark:text-yellow-500'
+      : 'text-muted-foreground';
+
   return (
-    <TouchableOpacity className="mb-4 rounded-2xl bg-card p-4 shadow-sm" onPress={onPress}>
-      <View className="mb-2 flex-row items-start justify-between">
-        <Pressable onPress={onPress} className="mr-3 flex-1 active:opacity-70">
-          <Text className="text-lg font-semibold" numberOfLines={1} adjustsFontSizeToFit>
+    <TouchableOpacity
+      activeOpacity={0.7}
+      className="mb-3 rounded-2xl bg-card px-4 py-3.5"
+      style={{ borderCurve: 'continuous' }}
+      onPress={onPress}>
+      <View className="flex-row items-start gap-3">
+        <View className="flex-1">
+          <Text className="text-[15px] font-medium text-muted-foreground" style={tabular}>
+            {time.startTime}–{time.endTime}
+          </Text>
+          <Text className="mt-0.5 text-[17px] font-semibold leading-[22px]" numberOfLines={2}>
             {subject.name}
           </Text>
-          <Text className="text-sm text-muted-foreground">
-            {subject.code} - {t('common.classGroup', { group: subject.classGroup })}
+          <Text className="mt-0.5 text-[13px] text-muted-foreground" numberOfLines={1}>
+            {[room, subject.code].filter(Boolean).join(' · ')}
           </Text>
-        </Pressable>
+        </View>
 
         <DropdownMenu.Root>
           <DropdownMenu.Trigger>
             <Pressable
               onPressIn={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-              hitSlop={24}
-              className="pt-1 active:opacity-50">
-              <Ionicons name="ellipsis-horizontal" size={20} color={colors.foreground} />
+              hitSlop={16}
+              className="-mr-1 h-7 w-7 items-center justify-center active:opacity-50">
+              <Ionicons name="ellipsis-horizontal" size={18} color={colors.grey} />
             </Pressable>
           </DropdownMenu.Trigger>
           <DropdownMenu.Content>
@@ -122,73 +137,46 @@ export const ClassCard = ({
         </DropdownMenu.Root>
       </View>
 
-      {hasAbsenceForClass && (
-        <View className="bg-destructive/10 mt-2 rounded-lg px-3 py-2">
-          <Text className="text-sm text-destructive">
-            {t('classCard.absenceRegistered', { count: classAbsences[0].count })}
-          </Text>
-        </View>
-      )}
-
-      <View className="mt-3 flex-row items-end justify-between">
-        <View className="flex-col items-center gap-1">
-          <View className="flex-row items-center">
-            <Text className="text-base font-medium">
-              {time.startTime} - {time.endTime}
-            </Text>
-          </View>
-          {!!time.room && (
-            <View className="flex-row items-center gap-1">
-              <Ionicons name="location" size={16} color={colors.grey2} />
-              <Text className="flex-1" variant="subhead" color="tertiary" numberOfLines={1}>
-                {time.room}
-              </Text>
-            </View>
-          )}
-        </View>
-        <View className="items-end pb-2">
-          <View className="flex-row items-center gap-1">
-            <Text
-              variant="footnote"
-              color="tertiary"
-              className={`font-medium ${isHighAbsence ? 'text-destructive' : isMediumAbsence ? 'text-yellow-500' : ''}`}>
-              {totalAbsences}
-            </Text>
-            <Text variant="caption2" color="tertiary">
-              {t('classCard.absencesLabel')}
-            </Text>
-          </View>
-          <View className="mt-1 w-16">
-            <ProgressIndicator
-              value={totalAbsences}
-              max={maxAbsences}
-              className={cn(
-                isHighAbsence
-                  ? 'bg-red-500/10'
+      <View className="mt-3 flex-row items-center gap-3">
+        <View className="flex-1">
+          <ProgressIndicator
+            value={totalAbsences}
+            max={maxAbsences}
+            className="bg-foreground/10 h-1"
+            indicatorClassName={cn(
+              totalAbsences === 0
+                ? 'bg-transparent'
+                : isHighAbsence
+                  ? 'bg-destructive'
                   : isMediumAbsence
-                    ? 'bg-yellow-500/10'
-                    : 'bg-secondary/10'
-              )}
-              indicatorClassName={cn(
-                isHighAbsence ? 'bg-red-500' : isMediumAbsence ? 'bg-yellow-500' : 'bg-primary'
-              )}
-            />
-          </View>
+                    ? 'bg-yellow-500'
+                    : 'bg-primary'
+            )}
+          />
         </View>
+        <Text className={cn('text-[13px]', absenceTone)} style={tabular}>
+          {t('classCard.absencesOf', { count: totalAbsences, max: maxAbsences })}
+        </Text>
       </View>
 
+      {hasAbsenceForClass && (
+        <Text className="mt-2 text-[13px] text-destructive">
+          {t('classCard.absenceRegistered', { count: classAbsences[0].count })}
+        </Text>
+      )}
+
       {!!todayItems?.length && (
-        <View className="mt-3 flex-col items-start gap-1 border-t border-border pt-3">
+        <View className="mt-3 gap-1.5 border-t border-border pt-3">
           {todayItems.map((item) => (
-            <View key={item.id} className="flex-row items-center gap-3">
+            <View key={item.id} className="flex-row items-center gap-2.5">
               <View
-                className="h-3 w-3 rounded-full"
+                className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: palette.item(item).accent }}
               />
-              <Text variant="subhead" className="flex-1 text-foreground" numberOfLines={1}>
+              <Text className="flex-1 text-[15px]" numberOfLines={1}>
                 {item.title}
               </Text>
-              <Text variant="subhead" color="tertiary" numberOfLines={1}>
+              <Text className="text-[13px] text-muted-foreground" style={tabular}>
                 {new Date(item.date).toLocaleTimeString(getDateLocale(), {
                   hour: '2-digit',
                   minute: '2-digit',

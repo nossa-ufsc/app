@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Container } from '@/ui/container';
 import { useRef, useState } from 'react';
 import { router } from 'expo-router';
@@ -17,6 +18,7 @@ import { Fab } from '@/ui/fab';
 import { NoSubjectsCta } from '@/features/subjects/components/no-subjects-cta';
 
 export const CalendarHome = () => {
+  const { t } = useTranslation();
   const classSheetRef = useRef<BottomSheetModal>(null);
 
   const { subjects } = useEnvironmentStore();
@@ -114,7 +116,7 @@ export const CalendarHome = () => {
         />
       </GestureDetector>
 
-      <Fab onPress={handleAddPress} />
+      <Fab onPress={handleAddPress} label={t('calendarItemSheet.addLabel')} />
 
       <Sheet
         onAnimate={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}

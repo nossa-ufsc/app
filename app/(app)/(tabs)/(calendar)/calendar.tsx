@@ -1,5 +1,7 @@
-import { CalendarHome } from '@/features/calendar/screens/calendar-home';
+import { AgendaHome } from '@/features/calendar/screens/agenda-home';
 
-export default function CalendarScreen() {
-  return <CalendarHome />;
+export default function Calendar() {
+  return <AgendaHome />;
 }
+
+export { ErrorBoundary } from '@/ui/error-boundary';

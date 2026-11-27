@@ -185,6 +185,9 @@ export const getSavedEvents = (): SavedEvent[] => useCalendarStore.getState().sa
 
 /** Assinaturas enxutas pros marcadores do seletor de mês (sem montar o `useCalendar`). */
 export const useSavedEventsList = () => useCalendarStore((state) => state.savedEvents);
+/** Eventos com salvamento em andamento (trava de duplo toque). */
+const savingEvents = new Set<string>();
+
 export const useCalendarItemsList = () => useCalendarStore((state) => state.items);
 
 export const useCalendar = () => {
@@ -212,13 +215,27 @@ export const useCalendar = () => {
   const { scheduleNotification, scheduleEventNotification, cancelItemNotification } =
     useCalendarNotifications();
 
+  /**
+   * Agenda o lembrete sem deixar uma falha (permissão negada, alarme exato no
+   * Android) impedir o item de ser salvo. `failed` avisa a tela para contar à pessoa.
+   */
+  const trySchedule = async (
+    schedule: () => Promise<string | undefined>
+  ): Promise<{ notificationId?: string; failed: boolean }> => {
+    try {
+      return { notificationId: await schedule(), failed: false };
+    } catch (error) {
+      console.warn('Lembrete não agendado:', error);
+      return { notificationId: undefined, failed: true };
+    }
+  };
+
+  /** Devolve `{ reminderFailed }` para a tela avisar quando o lembrete não foi agendado. */
   const addItem = async (newItem: Omit<CalendarItem, 'id'>) => {
     const id = generateRandomId();
-    let notificationId: string | undefined;
-
-    if (newItem.notificationEnabled) {
-      notificationId = await scheduleNotification({ ...newItem, id } as CalendarItem);
-    }
+    const { notificationId, failed } = newItem.notificationEnabled
+      ? await trySchedule(() => scheduleNotification({ ...newItem, id } as CalendarItem))
+      : { notificationId: undefined, failed: false };
 
     const itemWithNotification = {
       ...newItem,
@@ -228,6 +245,7 @@ export const useCalendar = () => {
     };
 
     addItemWithoutNotification(itemWithNotification);
+    return { reminderFailed: failed };
   };
 
   const removeItem = async (id: string) => {
@@ -240,20 +258,29 @@ export const useCalendar = () => {
     removeItemWithoutNotification(id);
   };
 
+  /** Devolve um item apagado (o "Desfazer"), com o mesmo id e o lembrete reagendado. */
+  const restoreItem = async (item: CalendarItem) => {
+    addItemWithoutNotification({ ...item, date: new Date(item.date), notificationId: undefined });
+    if (item.notificationEnabled && item.notificationDate) {
+      const notificationId = await scheduleNotification(item);
+      if (notificationId) updateItemWithoutNotification(item.id, { notificationId });
+    }
+  };
+
   const updateItem = async (id: string, updatedItem: Partial<CalendarItem>) => {
     const currentItem = items.find((item) => item.id === id);
 
     if (currentItem?.notificationId) {
-      await cancelItemNotification(currentItem.notificationId);
+      await cancelItemNotification(currentItem.notificationId).catch(() => {});
     }
 
-    let notificationId: string | undefined;
-    if (updatedItem.notificationEnabled) {
-      const newItem = { ...currentItem, ...updatedItem };
-      notificationId = await scheduleNotification(newItem as CalendarItem);
-    }
+    const newItem = { ...currentItem, ...updatedItem };
+    const { notificationId, failed } = updatedItem.notificationEnabled
+      ? await trySchedule(() => scheduleNotification(newItem as CalendarItem))
+      : { notificationId: undefined, failed: false };
 
     updateItemWithoutNotification(id, { ...updatedItem, notificationId });
+    return { reminderFailed: failed };
   };
 
   const clearCalendar = async () => {
@@ -268,8 +295,18 @@ export const useCalendar = () => {
 
   /** Salva o evento no calendário do app e agenda o lembrete padrão. Idempotente. */
   const saveEvent = async (event: Event) => {
-    if (getSavedEvent(event.id)) return;
+    // Dois toques rápidos passariam pelos dois `getSavedEvent` antes do primeiro
+    // `await` terminar e agendariam dois lembretes.
+    if (getSavedEvent(event.id) || savingEvents.has(event.id)) return { reminderFailed: false };
+    savingEvents.add(event.id);
+    try {
+      return await saveEventNow(event);
+    } finally {
+      savingEvents.delete(event.id);
+    }
+  };
 
+  const saveEventNow = async (event: Event) => {
     const snapshot = toSnapshot(event);
     const reminderDate = getDefaultReminderDate(snapshot);
     const saved: SavedEvent = {
@@ -280,8 +317,10 @@ export const useCalendar = () => {
       notificationDate: reminderDate?.toISOString(),
     };
 
-    saved.notificationId = await scheduleEventNotification(saved);
+    const { notificationId, failed } = await trySchedule(() => scheduleEventNotification(saved));
+    saved.notificationId = notificationId;
     saveEventWithoutNotification(saved);
+    return { reminderFailed: failed };
   };
 
   const unsaveEvent = async (eventId: string) => {
@@ -355,6 +394,7 @@ export const useCalendar = () => {
     getItemsByDateAndSubject,
     getItemsBySubject,
     removeItem,
+    restoreItem,
     updateItem,
     clearCalendar,
     clearCalendarWithoutNotification,

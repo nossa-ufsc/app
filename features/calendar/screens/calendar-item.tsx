@@ -1,12 +1,20 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Pressable, Alert, Switch, ScrollView, TextInput, Platform } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import * as DropdownMenu from 'zeego/dropdown-menu';
 import { useTranslation } from 'react-i18next';
+import * as Haptics from 'expo-haptics';
+import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { api } from '@/convex/_generated/api';
+import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
+import { communityErrorMessage, moderationMessage } from '@/features/community/utils/community';
+import { startOfToday } from '@/features/community/components/class-deadlines';
+import { ClassShareCard, findClassMatch, type ClassIntent } from '../components/class-share-card';
 import { CalendarColor, CalendarItem } from '@/types';
 import { Text } from '@/ui/text';
+import { useToast } from '@/ui/toast';
 import { Container } from '@/ui/container';
 import { DatePicker } from '@/ui/date-picker';
 import { HeaderTextButton, plainHeaderItem } from '@/ui/header-text-button';
@@ -38,7 +46,8 @@ export const CalendarItemScreen = () => {
   const { colors } = useColorScheme();
   const { itemId, subjectId, date: dateParam } = useLocalSearchParams<CalendarItemParams>();
   const allSubjects = useEnvironmentStore((state) => state.subjects) ?? [];
-  const { items, addItem, updateItem, removeItem } = useCalendar();
+  const { items, addItem, updateItem, removeItem, restoreItem } = useCalendar();
+  const toast = useToast();
 
   const initialItem = itemId ? items.find((item) => item.id === itemId) : undefined;
   const initialSubject = subjectId ? allSubjects.find((s) => s.id === subjectId) : undefined;
@@ -59,7 +68,18 @@ export const CalendarItemScreen = () => {
   const [type, setType] = useState<CalendarItem['type']>(initialItem?.type ?? 'exam');
   const [color, setColor] = useState<CalendarColor | undefined>(initialItem?.color);
   const colorPrefs = useCalendarColorPrefs();
+  const setCalendarTypeColor = useEnvironmentStore((state) => state.setCalendarTypeColor);
   const colorName = useColorName();
+  const kindDefaultColor = getKindDefaultColor(type, colorPrefs);
+  const canSetAsDefault = color !== undefined && color !== kindDefaultColor;
+
+  const handleSetAsDefault = () => {
+    if (!color) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCalendarTypeColor(type, color);
+    // O item passa a seguir o padrão, que agora é essa cor.
+    setColor(undefined);
+  };
   const [notificationEnabled, setNotificationEnabled] = useState(
     initialItem?.notificationEnabled ?? false
   );
@@ -72,8 +92,35 @@ export const CalendarItemScreen = () => {
       : new Date(date.getTime() - ONE_DAY_MS)
   );
 
+  // Turma da matéria (só ao criar): busca apenas a contagem + próximas datas, sem baixar colegas.
+  const { isAuthenticated } = useConvexAuth();
+  const [fromToday] = useState(() => startOfToday().toISOString());
+  const classroom = useQuery(
+    api.classrooms.getClassroomSummary,
+    !initialItem && subject && isAuthenticated
+      ? { subjectCode: subject.code, previewLimit: 0 }
+      : 'skip'
+  );
+  const upcomingDeadlines = useQuery(
+    api.classrooms.listUpcomingDeadlines,
+    !initialItem && subject && isAuthenticated
+      ? { subjectCode: subject.code, from: fromToday, limit: 30 }
+      : 'skip'
+  );
+  const { profile } = useMyProfile();
+  const shareDeadline = useAction(api.classrooms.shareDeadline);
+  const acceptGuidelines = useMutation(api.users.acceptGuidelines);
+  const toggleConfirmation = useMutation(api.classrooms.toggleDeadlineConfirmation);
+  const [classIntent, setClassIntent] = useState<ClassIntent>({ kind: 'none' });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
+  const classDeadlines = upcomingDeadlines?.items ?? [];
+  const classMatch =
+    classIntent.kind === 'link' ? undefined : findClassMatch(classDeadlines, date, type);
+
   const selectedType = ITEM_TYPES.find((itemType) => itemType.value === type);
-  const canSubmit = !!title && !!subject;
+  const canSubmit = !!title && !!subject && !isSubmitting;
 
   const handleDateChange = (_: DateTimePickerEvent, selectedDate?: Date) => {
     if (!selectedDate) return;
@@ -89,8 +136,56 @@ export const CalendarItemScreen = () => {
     setNotificationDateManuallySet(true);
   };
 
-  const handleSubmit = () => {
-    if (!canSubmit) return;
+  /** Publica ou confirma na turma. Devolve `false` se a pessoa deve continuar no formulário. */
+  const syncWithClass = async () => {
+    if (!subject || !classroom) return true;
+    try {
+      if (classIntent.kind === 'link') {
+        if (classIntent.confirm && !classIntent.deadline.confirmedByMe) {
+          await toggleConfirmation({ deadlineId: classIntent.deadline._id });
+        }
+        return true;
+      }
+      if (classIntent.kind === 'share') {
+        if (profile && !profile.acceptedGuidelinesAt) await acceptGuidelines({});
+        const result = await shareDeadline({
+          subjectCode: subject.code,
+          title: title.trim(),
+          type,
+          date: date.toISOString(),
+          description: description.trim() || undefined,
+        });
+        if (!result.ok) {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          return await askSaveOnlyMine(moderationMessage(t, result.moderation));
+        }
+      }
+      return true;
+    } catch (error) {
+      return await askSaveOnlyMine(communityErrorMessage(t, error));
+    }
+  };
+
+  /** A turma recusou: salvar só na agenda ou voltar e ajustar. */
+  const askSaveOnlyMine = (message: string) =>
+    new Promise<boolean>((resolve) =>
+      Alert.alert(t('shareDeadline.notShared'), message, [
+        { text: t('calendarItemSheet.class.edit'), style: 'cancel', onPress: () => resolve(false) },
+        { text: t('calendarItemSheet.class.saveOnlyMine'), onPress: () => resolve(true) },
+      ])
+    );
+
+  const handleSubmit = async () => {
+    // `canSubmit` só muda no próximo render; a ref segura o segundo toque rápido.
+    if (!canSubmit || submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    const proceed = await syncWithClass();
+    if (!proceed) {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+      return;
+    }
 
     const itemData = {
       title,
@@ -103,28 +198,28 @@ export const CalendarItemScreen = () => {
       notificationDate: notificationEnabled ? notificationDate : undefined,
     };
 
-    if (initialItem) {
-      updateItem(initialItem.id, itemData);
-    } else {
-      addItem(itemData);
-    }
+    const { reminderFailed } = initialItem
+      ? await updateItem(initialItem.id, itemData)
+      : await addItem(itemData);
 
     router.back();
+    if (reminderFailed) {
+      toast.show({
+        message: t('calendarItemSheet.reminderFailed'),
+        icon: 'notifications-off-outline',
+      });
+    }
   };
 
   const handleRemove = () => {
     if (!initialItem) return;
-    Alert.alert(t('calendarItemSheet.deleteTitle'), t('calendarItemSheet.deleteMessage'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'),
-        style: 'destructive',
-        onPress: () => {
-          removeItem(initialItem.id);
-          router.back();
-        },
-      },
-    ]);
+    const removed = initialItem;
+    removeItem(removed.id);
+    router.back();
+    toast.undoable({
+      message: t('calendarItemSheet.deleted'),
+      undo: () => restoreItem(removed),
+    });
   };
 
   const inputStyle = { backgroundColor: colors.card, color: colors.foreground };
@@ -137,6 +232,7 @@ export const CalendarItemScreen = () => {
       label={initialItem ? t('common.save') : t('common.add')}
       onPress={handleSubmit}
       disabled={!canSubmit}
+      isLoading={isSubmitting}
     />
   );
   const typeSelector = (
@@ -177,6 +273,7 @@ export const CalendarItemScreen = () => {
       />
       <Container>
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           className="flex-1 px-4"
           contentContainerClassName="py-4 pb-10"
           keyboardShouldPersistTaps="handled"
@@ -266,9 +363,19 @@ export const CalendarItemScreen = () => {
               layout="row"
               className="mt-3"
               value={color}
-              defaultColor={getKindDefaultColor(type, colorPrefs)}
+              defaultColor={kindDefaultColor}
               onChange={setColor}
             />
+            {canSetAsDefault && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleSetAsDefault}
+                className="mt-3 border-t border-gray-400/20 px-4 pt-3 active:opacity-50 dark:border-gray-200/10">
+                <Text variant="subhead" color="primary">
+                  {t(`calendarColors.setAsDefault.${type}`)}
+                </Text>
+              </Pressable>
+            )}
           </View>
 
           {!initialSubject && (
@@ -288,7 +395,10 @@ export const CalendarItemScreen = () => {
                       <DropdownMenu.CheckboxItem
                         key={s.id}
                         value={s.id === subject?.id}
-                        onValueChange={() => setSubject(s)}>
+                        onValueChange={() => {
+                          setSubject(s);
+                          setClassIntent({ kind: 'none' });
+                        }}>
                         <DropdownMenu.ItemIndicator />
                         <DropdownMenu.ItemTitle>{s.name}</DropdownMenu.ItemTitle>
                       </DropdownMenu.CheckboxItem>
@@ -298,6 +408,15 @@ export const CalendarItemScreen = () => {
               </View>
             </View>
           )}
+
+          {classroom && !initialItem ? (
+            <ClassShareCard
+              classroom={classroom}
+              intent={classIntent}
+              match={classMatch}
+              onChange={setClassIntent}
+            />
+          ) : null}
 
           {initialItem && (
             <Pressable

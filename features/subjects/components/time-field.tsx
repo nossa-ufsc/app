@@ -1,12 +1,9 @@
-import { useState } from 'react';
-import { TouchableOpacity, Modal, Pressable, Platform } from 'react-native';
+import { Platform, Pressable } from 'react-native';
 import DateTimePicker, {
   DateTimePickerAndroid,
   DateTimePickerEvent,
 } from '@react-native-community/datetimepicker';
-import { useTranslation } from 'react-i18next';
 import { Text } from '@/ui/text';
-import { Button } from '@/ui/button';
 import { minutesToTime } from '@/utils/time-mapping';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
@@ -21,11 +18,11 @@ const timeStringToDate = (time: string): Date => {
 const dateToTimeString = (date: Date): string =>
   minutesToTime(date.getHours() * 60 + date.getMinutes());
 
-// A tappable "HH:MM" pill that opens the native time picker only when pressed.
-// Mounting the native picker lazily (instead of an always-on inline picker) keeps
-// expanding a subject snappy, and the pill stays readable in both light/dark.
-// The whole interface stays in the "HH:MM" string domain; Date conversion is an
-// internal detail.
+/**
+ * Horário "HH:MM". No iOS é o seletor compacto nativo (o mesmo do Calendário);
+ * no Android, um botão que abre o diálogo do sistema. A interface fica sempre em
+ * string; a conversão para Date é detalhe interno.
+ */
 export const TimeField = ({
   value,
   minimumTime,
@@ -36,8 +33,6 @@ export const TimeField = ({
   onChange: (time: string) => void;
 }) => {
   const { colorScheme } = useColorScheme();
-  const { t } = useTranslation();
-  const [showIOSPicker, setShowIOSPicker] = useState(false);
   const date = timeStringToDate(value);
   const minimumDate = minimumTime ? timeStringToDate(minimumTime) : undefined;
 
@@ -45,56 +40,35 @@ export const TimeField = ({
     if (selected) onChange(dateToTimeString(selected));
   };
 
-  const open = () => {
-    if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({
-        value: date,
-        mode: 'time',
-        is24Hour: true,
-        minimumDate,
-        onChange: handleChange,
-      });
-    } else {
-      setShowIOSPicker(true);
-    }
-  };
+  if (Platform.OS === 'ios') {
+    return (
+      <DateTimePicker
+        value={date}
+        mode="time"
+        display="compact"
+        locale={getDateLocale()}
+        themeVariant={colorScheme}
+        minimumDate={minimumDate}
+        onChange={handleChange}
+      />
+    );
+  }
 
   return (
-    <>
-      <TouchableOpacity
-        onPress={open}
-        className="min-w-[80px] rounded-lg bg-background px-3 py-1.5">
-        <Text variant="body" className="text-center">
-          {value}
-        </Text>
-      </TouchableOpacity>
-
-      {Platform.OS === 'ios' && showIOSPicker && (
-        <Modal
-          transparent
-          visible
-          animationType="fade"
-          onRequestClose={() => setShowIOSPicker(false)}>
-          <Pressable
-            className="flex-1 justify-end bg-black/40"
-            onPress={() => setShowIOSPicker(false)}>
-            <Pressable className="rounded-t-3xl bg-card px-4 pb-10 pt-3" onPress={() => {}}>
-              <DateTimePicker
-                value={date}
-                mode="time"
-                display="spinner"
-                locale={getDateLocale()}
-                themeVariant={colorScheme}
-                minimumDate={minimumDate}
-                onChange={handleChange}
-              />
-              <Button size="lg" onPress={() => setShowIOSPicker(false)}>
-                {t('subjects.done')}
-              </Button>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      )}
-    </>
+    <Pressable
+      onPress={() =>
+        DateTimePickerAndroid.open({
+          value: date,
+          mode: 'time',
+          is24Hour: true,
+          minimumDate,
+          onChange: handleChange,
+        })
+      }
+      className="bg-foreground/5 rounded-lg px-3 py-1.5 active:opacity-60">
+      <Text className="text-[17px]" style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
+      </Text>
+    </Pressable>
   );
 };

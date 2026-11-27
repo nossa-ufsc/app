@@ -1,5 +1,7 @@
-import { SchedulesHome } from '@/features/home';
+import { HomeHub } from '@/features/home/screens/home-hub';
 
-export default function HomeScreen() {
-  return <SchedulesHome />;
+export default function Home() {
+  return <HomeHub />;
 }
+
+export { ErrorBoundary } from '@/ui/error-boundary';
