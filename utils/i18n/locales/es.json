@@ -647,6 +647,10 @@
         "title": "Mapa 3D del campus",
         "subtitle": "Muestra la ruta a pie hasta tu edificio con los minutos que toma. También avisa cuándo pasa el bus."
       },
+      "profile": {
+        "title": "Arma tu perfil",
+        "subtitle": "Si quieres, agrega foto, bio y tus redes, como Instagram y LinkedIn. La carrera ya viene de tu matrícula."
+      },
       "classroom": {
         "title": "Una sala para cada materia",
         "subtitle": "Solo para matriculados. Confirman fechas de exámenes y entregas, además de compartir dudas y apuntes."
@@ -744,6 +748,9 @@
         "bus": "La línea 185 pasa por la parada del CTC a las 12:34",
         "destination": "CTC 107 · POO I",
         "eta": "6 min a pie · llegas 8 min antes"
+      },
+      "profile": {
+        "bio": "Cuarto semestre. Me gusta dibujar a mano, hacer maquetas y el café del centro de estudiantes."
       },
       "classroom": {
         "dates": "Próximas fechas",

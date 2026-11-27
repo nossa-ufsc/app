@@ -647,6 +647,10 @@
         "title": "3D campus map",
         "subtitle": "Shows the walking route to your building with travel time, plus when the next bus hits the stop."
       },
+      "profile": {
+        "title": "Set up your profile",
+        "subtitle": "If you want, add a photo, bio and your socials like Instagram and LinkedIn. Your program comes from enrollment."
+      },
       "classroom": {
         "title": "A room for every subject",
         "subtitle": "Enrolled students only. Your class shares and confirms exam dates, plus swaps questions and notes."
@@ -745,6 +749,9 @@
         "bus": "Line 185 stops near CTC at 12:34",
         "destination": "CTC 107 · OOP I",
         "eta": "6 min walk · 8 min early"
+      },
+      "profile": {
+        "bio": "Fourth semester. Into hand drawing, models and coffee at the student center."
       },
       "classroom": {
         "dates": "Upcoming dates",

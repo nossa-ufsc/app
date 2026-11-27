@@ -30,6 +30,7 @@ import {
 } from './scene-kit';
 import { useReduceMotion } from '@/utils/reduce-motion';
 import { MoodleLogo } from '@/features/moodle/components/moodle-logo';
+import { UserAvatar } from '@/features/profile/components/user-avatar';
 
 /**
  * Cenas do onboarding: cada uma é uma prévia animada de uma tela real do app,
@@ -921,6 +922,84 @@ export const MapScene = ({ active }: SceneProps) => {
           </View>
         </Reveal>
       </Panel>
+    </View>
+  );
+};
+
+// ───────────────────────────────────────────────────────────────── Perfil
+
+const PROFILE_SOCIALS: {
+  key: string;
+  label: string;
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  color: string;
+  value: string;
+}[] = [
+  {
+    key: 'instagram',
+    label: 'Instagram',
+    icon: 'instagram',
+    color: '#E1306C',
+    value: '@alizambon',
+  },
+  { key: 'linkedin', label: 'LinkedIn', icon: 'linkedin', color: '#0A66C2', value: 'aliciazambon' },
+];
+
+export const ProfileScene = ({ active }: SceneProps) => {
+  const { t } = useTranslation();
+  const { colors } = useColorScheme();
+  const progress = useSceneProgress(active);
+
+  return (
+    <View className="w-full gap-3">
+      <Panel className="items-center px-5 pb-5 pt-6">
+        <Reveal progress={progress} at={0.02} span={0.24} from="scale">
+          <UserAvatar name="Alicia Zambon" size={72} verified />
+        </Reveal>
+        <Reveal progress={progress} at={0.12} span={0.22} className="items-center">
+          <Text className="mt-3 text-[20px] font-semibold">Alicia Zambon</Text>
+          <Text className="mt-0.5 text-[14px] text-muted-foreground">
+            Arquitetura e Urbanismo · Florianópolis
+          </Text>
+        </Reveal>
+        <Reveal progress={progress} at={0.24} span={0.2} from="scale" className="mt-2.5">
+          <View className="bg-foreground/5 flex-row items-center gap-1 rounded-full px-2.5 py-1">
+            <Ionicons name="shield-checkmark" size={12} color={colors.grey} />
+            <Text className="text-[13px] text-muted-foreground">
+              {t('profile.badges.verified_ufsc')}
+            </Text>
+          </View>
+        </Reveal>
+        <Reveal progress={progress} at={0.36} span={0.24}>
+          <Text className="mt-3 text-center text-[15px] leading-5">
+            {t('onboarding.scenes.profile.bio')}
+          </Text>
+        </Reveal>
+      </Panel>
+
+      <Reveal progress={progress} at={0.52} span={0.22}>
+        <Panel>
+          <View className="border-b border-border px-4 py-3">
+            <Text className="text-[15px] font-semibold">{t('profile.socials')}</Text>
+          </View>
+          {PROFILE_SOCIALS.map((item, idx) => (
+            <Reveal key={item.key} progress={progress} at={0.6 + idx * 0.12} span={0.2} from="left">
+              <View
+                className={cn(
+                  'flex-row items-center gap-3 px-4 py-3',
+                  idx < PROFILE_SOCIALS.length - 1 && 'border-b border-border'
+                )}>
+                <MaterialCommunityIcons name={item.icon} size={18} color={item.color} />
+                <Text className="flex-1 text-[15px]">{item.label}</Text>
+                <Text className="text-[15px] text-muted-foreground" numberOfLines={1}>
+                  {item.value}
+                </Text>
+                <Ionicons name="chevron-forward" size={15} color={colors.grey3} />
+              </View>
+            </Reveal>
+          ))}
+        </Panel>
+      </Reveal>
     </View>
   );
 };

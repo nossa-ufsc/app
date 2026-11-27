@@ -655,6 +655,10 @@
         "title": "Mapa 3D do campus",
         "subtitle": "Mostra a rota a pé até o prédio e quantos minutos leva. Também diz quando o ônibus passa no ponto."
       },
+      "profile": {
+        "title": "Monte seu perfil",
+        "subtitle": "Se quiser, coloque foto, bio e suas redes, como Instagram e LinkedIn. O curso já vem da matrícula."
+      },
       "classroom": {
         "title": "Uma sala pra cada matéria",
         "subtitle": "Só pra quem é da turma. Dá pra confirmar datas de prova e entrega, além de trocar dúvidas e material."
@@ -752,6 +756,9 @@
         "bus": "Linha 185 passa no ponto do CTC às 12:34",
         "destination": "CTC 107 · Programação OO I",
         "eta": "6 min a pé · chega 8 min antes"
+      },
+      "profile": {
+        "bio": "Quarta fase. Curto desenho à mão, maquete e café do CA."
       },
       "classroom": {
         "dates": "Próximas datas",

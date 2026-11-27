@@ -31,6 +31,7 @@ import {
   MenuScene,
   MoodleScene,
   OpenSourceScene,
+  ProfileScene,
   ScheduleScene,
   WidgetsScene,
   type SceneProps,
@@ -38,7 +39,7 @@ import {
 import { useReduceMotion } from '@/utils/reduce-motion';
 
 /**
- * Roteiro: abertura → horários → Moodle → RU → widgets → mapa → turma → comunidade →
+ * Roteiro: abertura → horários → Moodle → RU → widgets → mapa → perfil → turma → comunidade →
  * eventos → código aberto. Cada página é uma prévia animada da tela de verdade.
  */
 const SLIDES: { key: string; Scene: ComponentType<SceneProps> }[] = [
@@ -48,6 +49,7 @@ const SLIDES: { key: string; Scene: ComponentType<SceneProps> }[] = [
   { key: 'menu', Scene: MenuScene },
   { key: 'widgets', Scene: WidgetsScene },
   { key: 'map', Scene: MapScene },
+  { key: 'profile', Scene: ProfileScene },
   { key: 'classroom', Scene: ClassroomScene },
   { key: 'community', Scene: CommunityScene },
   { key: 'events', Scene: EventsScene },
