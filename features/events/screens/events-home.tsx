@@ -23,17 +23,11 @@ export const EventsHome = () => {
   const { colors } = useColorScheme();
   // Filtro não persiste de propósito: começa em "Todos" a cada visita à aba.
   const [category, setCategory] = useState<Filter>('all');
-  const { results, status, loadMore, categories, categoriesLoaded, isLoading, refetch } =
+  // `now` vem por minuto: estável para o `React.memo` do `EventCard`; o que já acabou não vem.
+  const { results, now, status, loadMore, categories, categoriesLoaded, isLoading, refetch } =
     usePaginatedEvents(category);
 
   useSyncSavedEvents();
-
-  // Estabiliza `now` por minuto para não invalidar `React.memo` do `EventCard` a cada render.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
 
   const visible = useMemo(() => sortEventsForList(results, now), [results, now]);
 

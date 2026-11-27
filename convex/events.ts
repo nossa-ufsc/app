@@ -62,7 +62,8 @@ async function serializeEvent(ctx: QueryCtx, doc: Doc<'events'>) {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_LISTED_EVENTS = 300;
-const ISO_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** `YYYY-MM-DD` (versões antigas) ou instante UTC `YYYY-MM-DDTHH:MM:SS` (meia-noite local). */
+const CUTOFF_PATTERN = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$/;
 const CANONICAL_CATEGORIES = [
   'festa',
   'palestra',
@@ -82,10 +83,15 @@ function effectiveCategory(doc: Pick<Doc<'events'>, 'category' | 'source'>): Can
   return doc.source === 'ufsc' ? 'outro' : 'festa';
 }
 
+/**
+ * Corte de `endDate` (texto ISO em UTC, comparado por ordem lexicográfica). O app manda a
+ * meia-noite local já em UTC: só o dia local (`2026-11-27`) deixava passar o que terminou
+ * entre 21h e 23:59 de ontem em Brasília, que em UTC já é o dia seguinte.
+ */
 function resolveCutoff(minEndDateIso: string | undefined) {
-  const floor = new Date(Date.now() - 2 * DAY_MS).toISOString().slice(0, 10);
-  const requested = minEndDateIso?.slice(0, 10) ?? '';
-  return ISO_DAY_PATTERN.test(requested) && requested > floor ? requested : floor;
+  const floor = new Date(Date.now() - 2 * DAY_MS).toISOString().slice(0, 19);
+  const requested = minEndDateIso?.replace(/(\.\d+)?Z$/, '') ?? '';
+  return CUTOFF_PATTERN.test(requested) && requested > floor ? requested : floor;
 }
 
 /**
@@ -324,8 +330,9 @@ export const createUserEvent = mutation({
     const eventId = await ctx.db.insert('events', {
       name,
       location,
-      startDate: args.startDate,
-      endDate: args.endDate,
+      // Sempre em UTC: as listas filtram e ordenam `endDate` como texto.
+      startDate: new Date(start).toISOString(),
+      endDate: new Date(end).toISOString(),
       campus: user.campus!,
       imageStorageId: args.imageStorageId,
       createdByUserId: user._id,
