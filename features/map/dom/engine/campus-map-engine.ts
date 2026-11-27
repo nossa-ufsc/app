@@ -80,6 +80,7 @@ export class CampusMapEngine {
   });
   private facadeLight: THREE.CanvasTexture;
   private facadeDark: THREE.CanvasTexture;
+  private readonly edgeHalf: { value: THREE.Vector2 };
   private readonly treeTime = { value: 0 };
   private readonly pulseTime = { value: 0 };
   private readonly ringMat: THREE.MeshBasicMaterial;
@@ -138,6 +139,8 @@ export class CampusMapEngine {
 
   private resizeObs: ResizeObserver;
   private down: [number, number] | null = null;
+  private readonly activePointers = new Set<number>();
+  private hadMultiTouch = false;
   private disposed = false;
 
   // contexto WebGL perdido (GPU reiniciada, pressão de memória): o three se refaz no "restored"
@@ -177,7 +180,7 @@ export class CampusMapEngine {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: guess !== 'low',
-      alpha: true,
+      alpha: false,
       powerPreference: 'high-performance',
     });
     this.canvas = canvas;
@@ -185,26 +188,21 @@ export class CampusMapEngine {
     canvas.addEventListener('webglcontextrestored', this.onContextRestored, false);
     document.addEventListener('visibilitychange', this.onVisibility);
     const initial = forced ?? lower(guess, gpuQuality(this.renderer.getContext()));
-    this.cheap = initial === 'low';
+    // no mobile a maquete fosca usa Lambert por fragmento (muito mais leve que PBR com o mesmo visual)
+    this.cheap = initial === 'low' || this.mobile;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // a cena é estática e o sol não se move: o mapa de sombra só é refeito quando algo que faz
     // sombra muda (árvores entrando, detalhes dos prédios, qualidade)
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // ruas, rios, áreas e linhas de ônibus seguem além da área do mapa e vão sumindo numa faixa
-    // de EDGE_FADE; os 4 planos globais cortam no fim dela (4 produtos escalares por pixel)
-    {
-      const [hw, hh] = data.half.map((v) => v + EDGE_FADE);
-      this.renderer.clippingPlanes = [
-        new THREE.Plane(new THREE.Vector3(-1, 0, 0), hw),
-        new THREE.Plane(new THREE.Vector3(1, 0, 0), hw),
-        new THREE.Plane(new THREE.Vector3(0, 0, -1), hh),
-        new THREE.Plane(new THREE.Vector3(0, 0, 1), hh),
-      ];
-    }
+    this.edgeHalf = {
+      value: new THREE.Vector2(data.half[0] + EDGE_FADE, data.half[1] + EDGE_FADE),
+    };
+    this.applyEdgeFade(this.edgeMat);
 
     const R = this.R;
-    this.scene.fog = new THREE.Fog(LIGHT.fog, R * 6.6, R * 11.5);
+    this.scene.background = new THREE.Color(LIGHT.fog);
+    this.scene.fog = new THREE.Fog(LIGHT.fog, R * 3.8, R * 6.5);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xc9c4b8, 1.55);
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff4e2, 2.1);
@@ -219,7 +217,7 @@ export class CampusMapEngine {
     });
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.6;
-    this.sun.shadow.radius = 2.5; // borda suave (PCFSoftShadowMap saiu do three)
+    this.sun.shadow.radius = this.mobile ? 1.5 : 2.5; // borda suave (PCFSoftShadowMap saiu do three)
     this.scene.add(this.sun);
 
     this.facadeLight = this.facadeTexture(LIGHT.facade);
@@ -256,12 +254,15 @@ export class CampusMapEngine {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.2;
     // pinça rende mais que o movimento dos dedos (1 = proporcional), pra atravessar o campus rápido
-    this.controls.zoomSpeed = 1.3;
+    this.controls.zoomSpeed = 1.25;
     this.controls.minDistance = 90;
-    this.controls.maxDistance = Math.max(5200, R * 6.6);
+    this.controls.maxDistance = Math.max(950, R * 3.4);
+    this.camera.far = Math.max(5000, this.controls.maxDistance * 2.5);
     this.controls.maxPolarAngle = 1.2;
     this.controls.minPolarAngle = 0;
-    this.controls.zoomToCursor = true;
+    // no toque, dois dedos fazem zoom + arraste (DOLLY_PAN) sem disputar com zoomToCursor/reflow
+    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+    this.controls.zoomToCursor = !this.mobile;
     // gestos só arrastam e dão zoom; girar é pelo slider e inclinar pelo botão 2D/3D
     this.controls.enableRotate = false;
     // vista inicial: em cima do campus, centrada no prédio "de casa" ou nos destaques
@@ -271,18 +272,52 @@ export class CampusMapEngine {
     this.controls.target.copy(this.HOME.target);
     queueMicrotask(() => this.reportHeading());
     const [HW, HH] = data.half;
-    this.controls.addEventListener('start', () => (this.touched = true));
+    this.controls.addEventListener('start', () => {
+      this.touched = true;
+      this.fly = null;
+    });
     this.controls.addEventListener('end', () => this.reportHeading());
     this.controls.addEventListener('change', () => {
-      this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -HW, HW);
-      this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -HH, HH);
+      const tx = THREE.MathUtils.clamp(this.controls.target.x, -HW, HW);
+      const tz = THREE.MathUtils.clamp(this.controls.target.z, -HH, HH);
+      const dx = tx - this.controls.target.x;
+      const dz = tz - this.controls.target.z;
+      if (dx !== 0 || dz !== 0) {
+        this.controls.target.x = tx;
+        this.controls.target.z = tz;
+        this.camera.position.x += dx;
+        this.camera.position.z += dz;
+      }
       this.controls.target.y = 0;
       this.wake(); // o loop compara a pose e decide se redesenha
     });
 
-    // toque num prédio (sem arrastar)
-    canvas.addEventListener('pointerdown', (e) => (this.down = [e.clientX, e.clientY]));
-    canvas.addEventListener('pointerup', (e) => this.onTap(e));
+    // toque num prédio (sem arrastar nem após pinça com dois dedos)
+    canvas.addEventListener('pointerdown', (e) => {
+      this.activePointers.add(e.pointerId);
+      if (this.activePointers.size > 1) {
+        this.hadMultiTouch = true;
+        this.down = null;
+      } else {
+        this.hadMultiTouch = false;
+        this.down = [e.clientX, e.clientY];
+      }
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (!this.hadMultiTouch) this.onTap(e);
+      if (this.activePointers.size === 0) {
+        this.hadMultiTouch = false;
+        this.down = null;
+      }
+    });
+    canvas.addEventListener('pointercancel', (e) => {
+      this.activePointers.delete(e.pointerId);
+      if (this.activePointers.size === 0) {
+        this.hadMultiTouch = false;
+        this.down = null;
+      }
+    });
 
     this.applyQuality(initial, true);
     this.resizeObs = new ResizeObserver(() => this.resize());
@@ -434,6 +469,7 @@ export class CampusMapEngine {
       const cap = shortStop(s.name);
       el.className = 'stop';
       el.style.opacity = '0';
+      el.style.visibility = 'hidden';
       el.style.pointerEvents = 'none';
       el.innerHTML = `<div class="ic">${BUS_SVG}</div><div class="cap">${escapeHtml(cap)}${sum}</div>`;
       el.addEventListener('click', () => this.cb.onSelect(place));
@@ -730,8 +766,16 @@ export class CampusMapEngine {
   setActive(active: boolean) {
     if (this.active === active) return;
     this.active = active;
-    if (!active) clearTimeout(this.lostTimer);
-    else if (this.contextLost) this.armLostTimer();
+    if (!active) {
+      clearTimeout(this.lostTimer);
+      if (this.raf) {
+        cancelAnimationFrame(this.raf);
+        this.raf = 0;
+      }
+    } else {
+      if (this.contextLost) this.armLostTimer();
+      this.wake();
+    }
   }
 
   private onVisibility = () => {
@@ -836,13 +880,61 @@ export class CampusMapEngine {
   // Construção da cena
   // -------------------------------------------------------------------------
 
-  /** MeshStandard (visual aprovado) ou Lambert no aparelho fraco (shader bem mais barato). */
+  /**
+   * Dissolve a borda do mapa na cor da névoa/fundo sem usar `clippingPlanes` nem `discard`
+   * (que desligam Early-Z/HSR nas GPUs mobile, especialmente Apple Silicon).
+   */
+  private applyEdgeFade(
+    mat: THREE.Material,
+    extra?: (sh: THREE.WebGLProgramParametersWithUniforms) => void,
+    cacheKey = 'cm-edge'
+  ) {
+    const edgeHalf = this.edgeHalf;
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uCmHalf = edgeHalf;
+      sh.vertexShader =
+        'varying vec2 vCmXZ;\n' +
+        sh.vertexShader.replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+          {
+            vec4 cmWp = vec4(transformed, 1.0);
+            #ifdef USE_INSTANCING
+              cmWp = instanceMatrix * cmWp;
+            #endif
+            vCmXZ = (modelMatrix * cmWp).xz;
+          }`
+        );
+      sh.fragmentShader =
+        'uniform vec2 uCmHalf;\nvarying vec2 vCmXZ;\n' +
+        sh.fragmentShader.replace(
+          '#include <fog_fragment>',
+          `#include <fog_fragment>
+          #ifdef USE_FOG
+            vec2 cmDist = uCmHalf - abs(vCmXZ);
+            float cmFade = smoothstep(0.0, ${EDGE_FADE.toFixed(1)}, min(cmDist.x, cmDist.y));
+            cmFade *= cmFade;
+            gl_FragColor.rgb = mix(fogColor, gl_FragColor.rgb, cmFade);
+          #endif`
+        );
+      extra?.(sh);
+    };
+    mat.customProgramCacheKey = () => cacheKey;
+  }
+
+  /** MeshStandard (desktop) ou Lambert por fragmento (mobile/aparelho fraco: bem mais leve). */
   private lit(p: THREE.MeshStandardMaterialParameters): LitMaterial {
-    if (!this.cheap) return new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...p });
-    const q = { ...p };
-    delete q.roughness;
-    delete q.metalness;
-    return new THREE.MeshLambertMaterial(q as THREE.MeshLambertMaterialParameters);
+    let m: LitMaterial;
+    if (!this.cheap) {
+      m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...p });
+    } else {
+      const q = { ...p };
+      delete q.roughness;
+      delete q.metalness;
+      m = new THREE.MeshLambertMaterial(q as THREE.MeshLambertMaterialParameters);
+    }
+    this.applyEdgeFade(m);
+    return m;
   }
 
   private mat(key: string, color: number, opts: THREE.MeshStandardMaterialParameters = {}) {
@@ -851,7 +943,11 @@ export class CampusMapEngine {
   }
 
   private basic(key: string, color: number) {
-    if (!this.mats[key]) this.mats[key] = new THREE.MeshBasicMaterial({ color });
+    if (!this.mats[key]) {
+      const m = new THREE.MeshBasicMaterial({ color });
+      this.applyEdgeFade(m);
+      this.mats[key] = m;
+    }
     return this.mats[key] as THREE.MeshBasicMaterial;
   }
 
@@ -1308,47 +1404,47 @@ export class CampusMapEngine {
     };
     const SHAPES = {
       round: canopyGeo([
-        [0, 0, 0, 1],
-        [0.62, -0.18, 0.25, 0.72],
-        [-0.58, -0.12, -0.3, 0.76],
-        [0.1, 0.5, -0.12, 0.66],
-        [-0.2, -0.25, 0.6, 0.6],
+        [0, 0.08, 0, 1.05],
+        [0.58, -0.16, 0.24, 0.74],
+        [-0.54, -0.14, -0.26, 0.76],
       ]),
       tall: canopyGeo([
-        [0, 0, 0, 0.8],
-        [0, 0.75, 0.05, 0.62],
-        [0.15, -0.7, -0.1, 0.7],
-        [-0.35, 0.25, 0.2, 0.5],
-        [0.3, 0.2, -0.3, 0.5],
+        [0, 0, 0, 0.84],
+        [0, 0.76, 0.05, 0.64],
+        [0.14, -0.68, -0.1, 0.72],
       ]),
       bush: canopyGeo([
-        [0, 0, 0, 1],
-        [0.55, -0.25, 0.1, 0.7],
-        [-0.5, -0.2, 0.15, 0.7],
+        [0, 0, 0, 1.02],
+        [0.52, -0.2, 0.12, 0.72],
       ]),
     };
-    const trunkGeo = new THREE.CylinderGeometry(0.55, 1, 1, 6);
+    const trunkGeo = new THREE.CylinderGeometry(0.55, 1, 1, 5);
     trunkGeo.translate(0, 0.5, 0);
+    // IcosahedronGeometry(r, 0) já é não-indexada com normais por face: dispensa flatShading
+    // (evita derivadas dFdx/dFdy por pixel no fragment shader)
     const canopyMat = this.mat('canopy', this.palette.canopy, {
       vertexColors: true,
-      flatShading: true,
       roughness: 0.95,
     });
     const treeTime = this.treeTime;
-    // vento: balança a copa conforme a altura, com fase por árvore
-    canopyMat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = treeTime;
-      sh.vertexShader =
-        'uniform float uTime;\n' +
-        sh.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
+    // vento: balança a copa conforme a altura, com fase por árvore (encadeado com o edge fade)
+    this.applyEdgeFade(
+      canopyMat,
+      (sh) => {
+        sh.uniforms.uTime = treeTime;
+        sh.vertexShader =
+          'uniform float uTime;\n' +
+          sh.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
           float ph = instanceMatrix[3].x * 0.07 + instanceMatrix[3].z * 0.05;
           float sway = sin(uTime * 1.1 + ph) * 0.045 + sin(uTime * 2.3 + ph * 1.7) * 0.02;
           transformed.x += sway * (transformed.y + 1.0);
           transformed.z += sway * 0.6 * (transformed.y + 1.0);`
-        );
-    };
+          );
+      },
+      'cm-edge-wind'
+    );
     const trunkMat = this.mat('trunk', this.palette.trunk);
     const GREENS = [0x86b25c, 0x95be68, 0x79a855, 0xa3c873, 0x8ab862, 0xafcf7e];
     const BLOOM = [0xe7c84b, 0xe9a9c0]; // alguns ipês amarelos e rosa, como no campus
@@ -1406,14 +1502,14 @@ export class CampusMapEngine {
         mesh.setColorAt(j, col);
       });
       mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = false;
       this.scene.add(mesh);
       this.trees.push({ mesh, full: list.length, lite: list.filter((t) => lite[t.i]).length });
     }
     const order = placed.map((t) => t.i);
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, order.length);
     order.forEach((i, j) => trunks.setMatrixAt(j, trunkM[i]));
-    trunks.castShadow = true;
+    trunks.castShadow = false;
     this.scene.add(trunks);
     this.trees.push({
       mesh: trunks,
@@ -1471,6 +1567,7 @@ export class CampusMapEngine {
         const bw = 16 + b.short.length * 7;
         el.style.minWidth = `${bw}px`;
         el.style.opacity = '0';
+        el.style.visibility = 'hidden';
         el.style.pointerEvents = 'none';
         frag.appendChild(el);
         this.labels.push({
@@ -1506,6 +1603,7 @@ export class CampusMapEngine {
     const p = this.palette;
     this.root.classList.toggle('dark', dark);
     this.root.style.background = p.bg;
+    (this.scene.background as THREE.Color).setHex(p.fog);
     (this.scene.fog as THREE.Fog).color.setHex(p.fog);
     this.hemi.color.setHex(p.hemiSky);
     this.hemi.groundColor.setHex(p.hemiGround);
@@ -1738,10 +1836,7 @@ export class CampusMapEngine {
     const pts = this.buildings.filter((b) => b.cat && !b.parent).map((b) => b.c);
     if (focus) return this.viewAt(focus, 1000, az, polar);
     if (!pts.length) {
-      return {
-        target: new THREE.Vector3(0, 0, 0),
-        pos: new THREE.Vector3(R * 1.58, R * 3.67, R * 4.43),
-      };
+      return this.viewAt([0, 0], Math.min(R * 3.0, this.controls.maxDistance), az, polar);
     }
     const med = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
     const c: XY = [med(pts.map((p) => p[0])), med(pts.map((p) => p[1]))];
@@ -1851,7 +1946,7 @@ export class CampusMapEngine {
         y1 = Math.max(y1, q.y);
       }
       const k = Math.max((x1 - x0) / 1.6, (y1 - y0) / Math.max(0.2, (top - bottom) * 0.85), 0.05);
-      d = THREE.MathUtils.clamp(d * (0.5 + 0.5 * k), 150, 5000);
+      d = THREE.MathUtils.clamp(d * (0.5 + 0.5 * k), 150, this.controls.maxDistance);
       const dy = (y0 + y1) / 2 - (top + bottom) / 2;
       const dx = (x0 + x1) / 2;
       t.addScaledVector(fwd, dy * d * 0.35).addScaledVector(right, dx * d * 0.22);
@@ -1895,9 +1990,19 @@ export class CampusMapEngine {
           b.prio - a.prio ||
           (b.lines?.length ?? 0) - (a.lines?.length ?? 0)
       );
-    const taken: number[][] = [];
-    const hits = (r: number[]) =>
-      taken.some((t) => r[0] < t[2] + 3 && r[2] > t[0] - 3 && r[1] < t[3] + 2 && r[3] > t[1] - 2);
+    const taken: number[] = [];
+    const hits = (r0: number, r1: number, r2: number, r3: number) => {
+      for (let i = 0; i < taken.length; i += 4) {
+        if (
+          r0 < taken[i + 2] + 3 &&
+          r2 > taken[i] - 3 &&
+          r1 < taken[i + 3] + 2 &&
+          r3 > taken[i + 1] - 2
+        )
+          return true;
+      }
+      return false;
+    };
     const minY = this.insets.top + 4;
     const maxY = h - this.insets.bottom - 6;
     for (const L of this.labelOrder) {
@@ -1917,26 +2022,27 @@ export class CampusMapEngine {
       }
       const bw = L.kind === 'stop' ? S : L.bw;
       const bh = L.kind === 'stop' ? S : L.bh;
-      let rect =
-        L.kind === 'stop'
-          ? [x - S / 2, y - S / 2, x + S / 2, y + S / 2]
-          : [x - bw / 2, y - bh, x + bw / 2, y];
+      const r0 = x - bw / 2;
+      const r1 = L.kind === 'stop' ? y - S / 2 : y - bh;
+      let r2 = x + bw / 2;
+      const r3 = L.kind === 'stop' ? y + S / 2 : y;
       if (L.kind === 'stop' && focus) {
         // tenta com legenda; se bater em outra, mostra só o ícone
-        const withCap = [rect[0], rect[1], rect[2] + 5 + (L.capW ?? 0), rect[3]];
-        const capOk = show && (selected || !hits(withCap));
+        const capR2 = r2 + 5 + (L.capW ?? 0);
+        const capOk = show && (selected || !hits(r0, r1, capR2, r3));
         if (L.nocap !== !capOk) {
           L.nocap = !capOk;
           L.el.classList.toggle('nocap', !capOk);
         }
-        if (capOk) rect = withCap;
+        if (capOk) r2 = capR2;
       }
-      if (show && !selected && hits(rect)) show = false;
-      if (show) taken.push(rect);
+      if (show && !selected && hits(r0, r1, r2, r3)) show = false;
+      if (show) taken.push(r0, r1, r2, r3);
       // só escreve no DOM o que mudou (estilo inline força recálculo de estilo na WebView)
       if (L.shown !== show) {
         L.shown = show;
         L.el.style.opacity = show ? '1' : '0';
+        L.el.style.visibility = show ? 'visible' : 'hidden';
         L.el.style.pointerEvents = show ? 'auto' : 'none';
       }
       if (L.sel !== selected) {
@@ -1944,19 +2050,21 @@ export class CampusMapEngine {
         L.el.classList.toggle('sel', selected);
       }
       if (show) {
-        const tx = Math.round((x - bw / 2) * 10) / 10;
-        const ty = Math.round((L.kind === 'stop' ? y - S / 2 : y - bh) * 10) / 10;
+        const tx = Math.round(r0 * 2) / 2;
+        const ty = Math.round(r1 * 2) / 2;
         if (tx !== L.tx || ty !== L.ty) {
           L.tx = tx;
           L.ty = ty;
-          L.el.style.transform = `translate(${tx}px,${ty}px)`;
+          L.el.style.transform = `translate3d(${tx}px,${ty}px,0)`;
         }
       }
     }
     const put = (el: HTMLElement, p: THREE.Vector3) => {
       if (el.classList.contains('cm-hidden')) return;
       this.v.copy(p).project(this.camera);
-      el.style.transform = `translate(${((this.v.x + 1) / 2) * w}px,${((1 - this.v.y) / 2) * h}px)`;
+      const px = Math.round(((this.v.x + 1) / 2) * w * 2) / 2;
+      const py = Math.round(((1 - this.v.y) / 2) * h * 2) / 2;
+      el.style.transform = `translate3d(${px}px,${py}px,0)`;
     };
     if (this.user) put(this.meEl, this.userPos);
     if (this.routeEnd) put(this.pinEl, this.routeEnd);
@@ -1967,7 +2075,7 @@ export class CampusMapEngine {
    *  de profundidade lá no chão caía para dezenas de centímetros e as camadas brigavam. */
   private fitNear() {
     const near = Math.max(5, this.camera.position.distanceTo(this.controls.target) * 0.08);
-    if (Math.abs(near - this.camera.near) / this.camera.near > 0.05) {
+    if (Math.abs(near - this.camera.near) / this.camera.near > 0.15) {
       this.camera.near = near;
       this.camera.updateProjectionMatrix();
     }
@@ -1975,7 +2083,7 @@ export class CampusMapEngine {
 
   private loop = (now: number) => {
     this.raf = 0;
-    if (this.disposed) return;
+    if (this.disposed || !this.active) return;
     const dt = this.lastFrame ? now - this.lastFrame : 16;
     this.lastFrame = now;
     let moving = false;

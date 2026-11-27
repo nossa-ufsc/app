@@ -21,6 +21,7 @@ const DOM_PROPS: CampusMap3DProps['dom'] = {
   useExpoDOMWebView: false,
   scrollEnabled: false,
   bounces: false,
+  scalesPageToFit: false,
   overScrollMode: 'never',
   showsVerticalScrollIndicator: false,
   showsHorizontalScrollIndicator: false,

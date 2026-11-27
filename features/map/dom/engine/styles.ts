@@ -4,22 +4,22 @@ export const CSS = `
 .cm-root { position: absolute; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
 .cm-root canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.cm-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.cm-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
 .cm-root { --blue: #0A4FA0; --pill: rgba(255,255,255,.94); --ink: #111; --ink2: #3A3A3C; --halo: #fff; }
 .cm-root.dark { --blue: #7DB0F2; --pill: rgba(28,30,34,.94); --ink: #F2F2F7; --ink2: #D1D1D6; --halo: #0B0D10; }
 .lbl { position: absolute; left: 0; top: 0; pointer-events: auto; white-space: nowrap; display: flex; flex-direction: column;
-  align-items: center; transition: opacity .15s; color: var(--ink); }
+  align-items: center; color: var(--ink); will-change: transform; contain: layout style; }
 .lbl .pill { display: flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--pill);
   font-size: 11.5px; font-weight: 600; letter-spacing: -.1px; box-shadow: 0 1px 3px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.06); }
 .lbl .stem { width: 1px; height: 8px; background: rgba(127,127,127,.45); }
 .lbl.servico .pill { background: none; box-shadow: none; height: 18px; padding: 0 2px; font-size: 11px; color: var(--ink2);
-  text-shadow: 0 0 2px var(--halo), 0 0 3px var(--halo), 0 0 5px var(--halo), 0 0 8px var(--halo); }
+  text-shadow: 0 0 3px var(--halo), 0 1px 2px var(--halo); }
 .lbl.servico .stem { display: none; }
 .lbl.sel .pill { background: var(--blue) !important; color: #fff !important; text-shadow: none !important; height: 22px; padding: 0 8px;
   border-radius: 11px; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
 .cm-root.dark .lbl.sel .pill { color: #0B0D10 !important; }
 .stop { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 5px; pointer-events: auto; white-space: nowrap;
-  transition: opacity .15s; }
+  will-change: transform; contain: layout style; }
 .stop .ic { width: 18px; height: 18px; border-radius: 6px; background: var(--pill); display: grid; place-items: center; flex: none;
   box-shadow: 0 1px 3px rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.08); transition: width .2s, height .2s, background .2s; }
 .stop svg { width: 12px; height: 12px; transition: width .2s, height .2s; }
@@ -41,8 +41,8 @@ export const CSS = `
 .cm-root.still .me::after { animation: none; opacity: 0; }
 .cm-root.still, .cm-root.still * { transition: none !important; }
 .door { position: absolute; left: 0; top: 0; height: 12px; margin: -6px 0 0 -4px; display: flex; align-items: center; gap: 4px;
-  font-size: 10.5px; font-weight: 500; color: var(--ink2); white-space: nowrap; pointer-events: none;
-  text-shadow: 0 0 2px var(--halo), 0 0 3px var(--halo), 0 0 5px var(--halo); }
+  font-size: 10.5px; font-weight: 500; color: var(--ink2); white-space: nowrap; pointer-events: none; will-change: transform;
+  text-shadow: 0 0 3px var(--halo), 0 1px 2px var(--halo); }
 .door i { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: var(--halo); border: 2px solid var(--blue); flex: none; }
 .pin { position: absolute; left: 0; top: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff;
   border: 4px solid var(--blue); box-shadow: 0 1px 4px rgba(0,0,0,.3); }

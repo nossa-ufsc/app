@@ -151,6 +151,14 @@ export default function CampusMap3D(props: CampusMap3DProps) {
       'margin:0;height:100%;overflow:hidden;background:transparent';
     document.body.style.cssText =
       'margin:0;height:100%;overflow:hidden;background:transparent;overscroll-behavior:none';
+    // garante que a pinça nativa da WKWebView não dispute o zoom com o canvas WebGL
+    let vp = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!vp) {
+      vp = document.createElement('meta');
+      vp.name = 'viewport';
+      document.head.appendChild(vp);
+    }
+    vp.content = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no';
     let cancelled = false;
     let created: CampusMapEngine | null = null;
     (async () => {

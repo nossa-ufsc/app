@@ -23,7 +23,7 @@ export const QUALITY: Record<MapQuality, QualitySpec> = {
   high: {
     maxDpr: 2,
     shadows: true,
-    shadowMobile: 2048,
+    shadowMobile: 1024,
     shadowDesktop: 4096,
     wind: true,
     anim: true,
@@ -33,7 +33,7 @@ export const QUALITY: Record<MapQuality, QualitySpec> = {
   medium: {
     maxDpr: 1.5,
     shadows: true,
-    shadowMobile: 1024,
+    shadowMobile: 512,
     shadowDesktop: 2048,
     wind: true,
     anim: true,

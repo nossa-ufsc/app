@@ -32,27 +32,6 @@ export const BAY = 2.4;
 /** Faixa (m) além da área do mapa em que ruas, chão e linhas vão sumindo até o fundo. */
 export const EDGE_FADE = 200;
 
-// Borda que dissolve: em vez de cortar a maquete num degrau, tudo perto dos planos de recorte vai
-// ficando transparente até mostrar o fundo da página. A distância até cada plano sai de graça do
-// vClipPosition (espaço da câmera, então em metros). Material opaco não faz blending: escrever a
-// cor já pré-multiplicada (alpha < 1) deixa o canvas transparente ali e não precisa ordenar nada.
-if (!THREE.ShaderChunk.dithering_fragment.includes('cmEdge')) {
-  THREE.ShaderChunk.dithering_fragment += `
-#if NUM_CLIPPING_PLANES > 0
-  float cmEdge = 1e6;
-  for (int i = 0; i < NUM_CLIPPING_PLANES; i++)
-    cmEdge = min(cmEdge, clippingPlanes[i].w - dot(vClipPosition, clippingPlanes[i].xyz));
-  float cmFade = smoothstep(0.0, ${EDGE_FADE.toFixed(1)}, cmEdge);
-  cmFade *= cmFade;
-  #ifdef OPAQUE
-    gl_FragColor *= cmFade;
-  #else
-    gl_FragColor.a *= cmFade;
-  #endif
-#endif
-`;
-}
-
 /** Cor por vértice (cinza `k(y)`), multiplicada pela cor do material. */
 export function shade(g: THREE.BufferGeometry, k: (y: number) => number) {
   const pos = g.attributes.position;
