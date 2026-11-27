@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 import { usePaginatedQuery, useQuery as useConvexQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import { isConvexConfigured } from '@/utils/convex';
@@ -7,6 +8,8 @@ import type { Event, EventCategory } from '@/types';
 import type { EventCategoryFilter } from '../utils/event-list';
 
 export const EVENTS_PAGE_SIZE = 15;
+/** Teto de `limit` em `events.listPreview`. */
+const PREVIEW_MAX_LIMIT = 20;
 
 /** Data local `YYYY-MM-DD`: precisão de dia para a consulta ser compartilhada no cache. */
 export const localDay = () => {
@@ -41,7 +44,23 @@ export const useEvents = () => {
 /** Prévia enxuta para o carrossel da Home (em vez de baixar todos os eventos do campus). */
 export const useEventsPreview = (limit = 8, category: EventCategoryFilter = 'all') => {
   const campus = useEnvironmentStore((state) => state.campus);
-  const [cutoffDay] = useState(localDay);
+  // A Home fica montada por dias: o corte acompanha a virada do dia e a volta do fundo.
+  const [cutoffDay, setCutoffDay] = useState(localDay);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const tick = () => {
+      setCutoffDay(localDay());
+      setNowMs(Date.now());
+    };
+    const timer = setInterval(tick, 5 * 60 * 1000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, []);
 
   const shouldQuery = isConvexConfigured && !!campus;
   const result = useConvexQuery(
@@ -50,7 +69,8 @@ export const useEventsPreview = (limit = 8, category: EventCategoryFilter = 'all
       ? {
           campus: campus!,
           minEndDateIso: cutoffDay,
-          limit,
+          // folga para o filtro de encerrados abaixo
+          limit: Math.min(limit * 2, PREVIEW_MAX_LIMIT),
           category: category === 'all' ? undefined : category,
         }
       : 'skip'
@@ -61,8 +81,17 @@ export const useEventsPreview = (limit = 8, category: EventCategoryFilter = 'all
     shouldQuery ? { campus: campus!, minEndDateIso: cutoffDay } : 'skip'
   );
 
+  // O servidor corta por dia; o que já acabou hoje (end_date < agora) sai aqui.
+  const data = useMemo(
+    () =>
+      (result as Event[] | undefined)
+        ?.filter((event) => !(new Date(event.end_date).getTime() < nowMs))
+        .slice(0, limit),
+    [result, nowMs, limit]
+  );
+
   return {
-    data: (result as Event[] | undefined) ?? (shouldQuery ? undefined : []),
+    data: data ?? (shouldQuery ? undefined : []),
     isLoading: shouldQuery && result === undefined,
     categories: (categories as EventCategory[] | undefined) ?? [],
     categoriesLoaded: !shouldQuery || categories !== undefined,

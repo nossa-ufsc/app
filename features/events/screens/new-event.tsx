@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation as useConvexMutation } from 'convex/react';
 import { useTranslation } from 'react-i18next';
+import { ConvexError } from 'convex/values';
 import { Text } from '@/ui/text';
 import { Container } from '@/ui/container';
 import { DatePicker } from '@/ui/date-picker';
@@ -20,6 +21,15 @@ import { EventCard } from '../components/event-card';
 import { uploadEventImage } from '../utils/upload-image';
 import { normalizeUrl } from '../utils/format-date-time';
 import { useConfirmDiscard } from '@/utils/use-confirm-discard';
+import { communityErrorMessage } from '@/features/community/utils/community';
+
+const HOUR_MS = 60 * 60 * 1000;
+
+const nextFullHour = () => {
+  const date = new Date();
+  date.setMinutes(0, 0, 0);
+  return new Date(date.getTime() + HOUR_MS);
+};
 
 export const NewEvent = () => {
   const { t } = useTranslation();
@@ -30,8 +40,8 @@ export const NewEvent = () => {
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [ticketLink, setTicketLink] = useState('');
-  const [startDate, setStartDate] = useState(new Date());
-  const [endDate, setEndDate] = useState(new Date());
+  const [startDate, setStartDate] = useState(nextFullHour);
+  const [endDate, setEndDate] = useState(() => new Date(nextFullHour().getTime() + 2 * HOUR_MS));
   const [image, setImage] = useState<{ uri: string } | null>(null);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -66,6 +76,11 @@ export const NewEvent = () => {
       return;
     }
 
+    if (endDate.getTime() <= Date.now()) {
+      Alert.alert(t('common.error'), t('events.endDateInPast'));
+      return;
+    }
+
     if (ticketLink.trim() && !normalizeUrl(ticketLink)) {
       Alert.alert(t('common.error'), t('events.invalidUrl'));
       return;
@@ -94,6 +109,12 @@ export const NewEvent = () => {
       return;
     }
 
+    // O tempo pode ter passado na prévia: confere de novo antes de subir a imagem.
+    if (endDate.getTime() <= Date.now()) {
+      Alert.alert(t('common.error'), t('events.endDateInPast'));
+      return;
+    }
+
     try {
       setIsPublishing(true);
       const imageStorageId = await uploadEventImage(image!.uri);
@@ -111,12 +132,17 @@ export const NewEvent = () => {
       Alert.alert(
         t('events.submittedTitle'),
         t('events.submittedMessage'),
-        [{ text: 'OK', onPress: leave }],
-        { cancelable: false, onDismiss: leave }
+        [{ text: 'OK', onPress: () => leave() }],
+        { cancelable: false, onDismiss: () => leave() }
       );
     } catch (error) {
       console.error('Error publishing event:', error);
-      Alert.alert(t('common.error'), t('events.createEventFailed'));
+      Alert.alert(
+        t('common.error'),
+        error instanceof ConvexError
+          ? communityErrorMessage(t, error)
+          : t('events.createEventFailed')
+      );
     } finally {
       setIsPublishing(false);
     }
@@ -232,7 +258,11 @@ export const NewEvent = () => {
               <DatePicker
                 locale={getDateLocale()}
                 mode="datetime"
-                onChange={(_, date) => date && setStartDate(date)}
+                onChange={(_, date) => {
+                  if (!date) return;
+                  setStartDate(date);
+                  if (endDate <= date) setEndDate(new Date(date.getTime() + 2 * HOUR_MS));
+                }}
                 value={startDate}
                 minimumDate={new Date()}
                 minuteInterval={5}

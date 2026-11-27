@@ -187,9 +187,8 @@ export const EventDetails = () => {
     }
   };
 
-  // Sem esperar o servidor: offline a mutation fica na fila até reconectar, e a
-  // atualização otimista já mostra a presença. `setAttending` grava um valor (não
-  // alterna), então toques seguidos chegam ao servidor na ordem e sem efeito dobrado.
+  // Não espera o servidor: offline a mutation fica na fila. `setAttending` grava um
+  // valor (não alterna), então toques seguidos não dobram o efeito.
   const confirmAttendance = (acknowledgeNotice?: boolean) => {
     if (!event) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -197,8 +196,7 @@ export const EventDetails = () => {
     clearTimeout(celebrateTimer.current ?? undefined);
     celebrateTimer.current = setTimeout(() => setCelebrating(false), 1100);
 
-    // Quem vai quer o evento na agenda; cancelar a presença não tira de lá. A agenda
-    // é local, então salva na hora; se o servidor recusar, desfaz o que salvou aqui.
+    // Cancelar a presença não tira da agenda; se o servidor recusar, desfaz o que salvou.
     const savedNow = !saved;
     const saving = savedNow
       ? saveEvent(event).catch(() => ({ reminderFailed: true }))
@@ -214,7 +212,7 @@ export const EventDetails = () => {
           await unsaveEvent(event.id).catch(() => {});
         }
         if (!mounted.current) {
-          // Resposta atrasada (offline) com a tela já fechada: aviso discreto, sem Alert.
+          // Resposta atrasada (offline) com a tela já fechada: toast, sem Alert.
           globalToast.show({ message: communityErrorMessage(t, error) });
           return;
         }
@@ -226,8 +224,7 @@ export const EventDetails = () => {
     );
 
     if (!savedNow) return;
-    // Espera um instante pela resposta: recusa rápida não mostra "adicionado". Offline,
-    // o aviso sai assim mesmo (a presença fica na fila).
+    // Recusa rápida não mostra "adicionado"; offline o aviso sai mesmo assim.
     const wait = new Promise((resolve) => setTimeout(resolve, 1500));
     Promise.all([saving, Promise.race([request, wait])]).then(([result]) => {
       if (rejected || !mounted.current) return;

@@ -410,6 +410,7 @@
     "tapToSelectImage": "Tap to select an image",
     "fillRequiredFields": "Fill in all required fields",
     "endDateAfterStart": "The end date must be after the start date",
+    "endDateInPast": "This event would have already ended. Check the end date and time.",
     "devPublishBlocked": "Events can't be published from the development environment",
     "createEventFailed": "Couldn't create the event. Please try again.",
     "previewDisclaimer": "Check that everything is correct before submitting. Your name will be shown as the event creator.",

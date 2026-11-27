@@ -418,6 +418,7 @@
     "tapToSelectImage": "Toque para selecionar uma imagem",
     "fillRequiredFields": "Preencha todos os campos obrigatórios",
     "endDateAfterStart": "A data de término deve ser posterior à data de início",
+    "endDateInPast": "O fim do evento já passou. Confira a data e o horário de término.",
     "devPublishBlocked": "Não é possível publicar eventos no ambiente de desenvolvimento",
     "createEventFailed": "Não foi possível criar o evento. Tente novamente.",
     "previewDisclaimer": "Confira se as informações estão corretas antes de enviar. Seu nome será exibido como criador do evento.",
