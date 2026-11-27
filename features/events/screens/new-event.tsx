@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation as useConvexMutation } from 'convex/react';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 import { ConvexError } from 'convex/values';
 import { Text } from '@/ui/text';
 import { Container } from '@/ui/container';
@@ -38,6 +39,7 @@ export const NewEvent = () => {
   // Evento só se divulga no campus de vínculo, mesmo vendo outro (o servidor confere).
   const campus = homeCampus ?? viewingCampus;
   const createUserEvent = useConvexMutation(api.events.createUserEvent);
+  const posthog = usePostHog();
 
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
@@ -129,6 +131,7 @@ export const NewEvent = () => {
         imageStorageId,
         ticketUrl: normalizeUrl(ticketLink),
       });
+      posthog.capture('event_created');
 
       Alert.alert(
         t('events.submittedTitle'),

@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useAction } from 'convex/react';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -44,6 +45,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
   const { profile, isLoading, isAuthLoading, isRemote } = useMyProfile();
   const { user, setUser } = useEnvironmentStore();
   const updateProfile = useAction(api.users.updateProfile);
+  const posthog = usePostHog();
 
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
@@ -151,6 +153,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
     if (isConvexConfigured) {
       updateProfile({ markProfileCompleted: true }).catch(() => {});
     }
+    posthog.capture('profile_setup_completed', { skipped: true });
     navigateAfterSetup();
   };
 
@@ -210,6 +213,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (mode === 'setup') {
+        posthog.capture('profile_setup_completed', { skipped: false });
         navigateAfterSetup();
       } else {
         leave();

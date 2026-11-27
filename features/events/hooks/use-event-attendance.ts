@@ -1,4 +1,5 @@
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { usePostHog } from 'posthog-react-native';
 import type { FunctionReturnType } from 'convex/server';
 import { api } from '@/convex/_generated/api';
 import type { Id } from '@/convex/_generated/dataModel';
@@ -15,6 +16,7 @@ export type Attendee = AttendanceSummary['preview'][number];
  */
 export const useEventAttendance = (eventId: string | undefined) => {
   const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  const posthog = usePostHog();
   const enabled = isConvexConfigured && isAuthenticated && !!eventId;
   const summary = useQuery(
     api.eventAttendance.getSummary,
@@ -46,7 +48,10 @@ export const useEventAttendance = (eventId: string | undefined) => {
     summary: summary ?? null,
     /** Inclui o login ainda resolvendo, para não piscar o estado de "sem login". */
     isLoading: (isConvexConfigured && authLoading) || (enabled && summary === undefined),
-    setAttending: (attending: boolean, acknowledgeNotice?: boolean) =>
-      setAttending({ eventId: eventId as Id<'events'>, attending, acknowledgeNotice }),
+    // Conta no toque: offline a mutation fica na fila e o PostHog também guarda o evento.
+    setAttending: (attending: boolean, acknowledgeNotice?: boolean) => {
+      posthog.capture('event_attendance_set', { attending });
+      return setAttending({ eventId: eventId as Id<'events'>, attending, acknowledgeNotice });
+    },
   };
 };

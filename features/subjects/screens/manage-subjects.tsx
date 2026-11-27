@@ -4,6 +4,7 @@ import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 import { Container } from '@/ui/container';
 import { Text } from '@/ui/text';
 import { Button } from '@/ui/button';
@@ -112,6 +113,7 @@ export const ManageSubjectsScreen = () => {
   const { rebuild } = useRebuildSchedule();
   const { getItemsBySubject, restoreItem } = useCalendar();
   const toast = useToast();
+  const posthog = usePostHog();
 
   // "new" vira um id de verdade uma vez só, para o rascunho não mudar de id.
   const [editingId] = useState(() =>
@@ -181,12 +183,14 @@ export const ManageSubjectsScreen = () => {
     setSubjects(cleaned);
     await rebuild(cleaned);
     dirty.current = false;
+    return cleaned;
   };
 
   const save = async () => {
     setIsSaving(true);
     try {
-      await commit(draft);
+      const saved = await commit(draft);
+      posthog.capture('subjects_saved', { count: saved.length, from_onboarding: fromOnboarding });
       // `leave` desliga a confirmação na hora: o `dirty` do último render ainda é true.
       leave(() => (fromOnboarding ? router.replace('/(app)/(tabs)/(home)') : router.back()));
     } catch (error) {

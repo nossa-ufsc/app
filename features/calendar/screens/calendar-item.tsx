@@ -5,6 +5,7 @@ import { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import * as DropdownMenu from 'zeego/dropdown-menu';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
@@ -48,6 +49,7 @@ export const CalendarItemScreen = () => {
   const allSubjects = useEnvironmentStore((state) => state.subjects) ?? [];
   const { items, addItem, updateItem, removeItem, restoreItem } = useCalendar();
   const toast = useToast();
+  const posthog = usePostHog();
 
   const initialItem = itemId ? items.find((item) => item.id === itemId) : undefined;
   const initialSubject = subjectId ? allSubjects.find((s) => s.id === subjectId) : undefined;
@@ -160,6 +162,7 @@ export const CalendarItemScreen = () => {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
           return await askSaveOnlyMine(moderationMessage(t, result.moderation));
         }
+        posthog.capture('deadline_shared');
       }
       return true;
     } catch (error) {
@@ -202,6 +205,7 @@ export const CalendarItemScreen = () => {
     const { reminderFailed } = initialItem
       ? await updateItem(initialItem.id, itemData)
       : await addItem(itemData);
+    if (!initialItem) posthog.capture('calendar_item_added', { type, source: 'manual' });
 
     router.back();
     if (reminderFailed) {

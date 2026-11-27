@@ -324,6 +324,10 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       const result = await exchangeCode(code, codeVerifier);
 
       await applyAuthenticatedPayload(result);
+      posthog.capture('login_completed', {
+        method: result.cagrLinked ? 'cagr' : 'manual',
+        new_user: !!result.user.isNewUser,
+      });
 
       setTimeout(() => {
         setIsAuthenticated(true);

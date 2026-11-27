@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -161,6 +162,7 @@ export const EventDetails = () => {
     []
   );
   const globalToast = useToast();
+  const posthog = usePostHog();
 
   const saved = !!event && isEventSaved(event.id);
   const savedRecord = event ? getSavedEvent(event.id) : undefined;
@@ -174,6 +176,7 @@ export const EventDetails = () => {
         setToast({ id: Date.now(), label: t('events.removedFromCalendar') });
       } else {
         const result = await saveEvent(event);
+        posthog.capture('event_saved_to_calendar');
         setToast({
           id: Date.now(),
           label: result?.reminderFailed

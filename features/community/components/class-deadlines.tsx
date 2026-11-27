@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 
 import { api } from '@/convex/_generated/api';
 import { SectionHeader } from '@/ui/section-header';
@@ -64,6 +65,7 @@ export const useDeadlineActions = (subject: Subject) => {
   const brand = useBrand();
   const { colors } = useColorScheme();
   const { getItemsBySubject, addItem } = useCalendar();
+  const posthog = usePostHog();
   const toggleConfirmation = useMutation(api.classrooms.toggleDeadlineConfirmation);
   const removeDeadline = useMutation(api.classrooms.removeDeadline);
   const report = useMutation(api.reports.reportContent);
@@ -152,10 +154,11 @@ export const useDeadlineActions = (subject: Subject) => {
         type: deadline.type,
         notificationEnabled: false,
       });
+      posthog.capture('calendar_item_added', { type: deadline.type, source: 'deadline' });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       toast.show({ message: t('subjectActivities.savedToast'), icon: 'calendar-outline' });
     },
-    [addItem, subject, toast, t]
+    [addItem, posthog, subject, toast, t]
   );
 
   const remove = useCallback(

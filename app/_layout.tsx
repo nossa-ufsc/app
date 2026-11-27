@@ -3,7 +3,7 @@ import 'expo-dev-client';
 import { ActionSheetProvider } from '@/ui/action-sheet';
 import { ToastProvider } from '@/ui/toast';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { Slot, ThemeProvider as NavThemeProvider, usePathname } from 'expo-router';
+import { Slot, ThemeProvider as NavThemeProvider, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -29,15 +29,17 @@ const queryClient = new QueryClient();
 const posthogApiKey =
   process.env.EXPO_PUBLIC_POSTHOG_API_KEY ?? (__DEV__ ? 'phc-dev-placeholder' : undefined);
 
+// Manda o padrão da rota (`/post/[id]`), não o caminho preenchido (`/post/abc123`),
+// para cada post/perfil não virar uma tela diferente no PostHog. Grupos como
+// `(app)` e `(tabs)` saem do nome.
 function ExpoRouterScreenTracker() {
-  const pathname = usePathname();
+  const segments = useSegments();
   const posthog = usePostHog();
+  const screenName = '/' + segments.filter((s) => !s.startsWith('(')).join('/');
 
   useEffect(() => {
-    if (pathname) {
-      posthog?.screen(pathname);
-    }
-  }, [pathname, posthog]);
+    posthog?.screen(screenName);
+  }, [screenName, posthog]);
 
   return null;
 }

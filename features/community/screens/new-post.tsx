@@ -15,6 +15,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAction, useMutation } from 'convex/react';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 import { ConvexError } from 'convex/values';
 
 import { api } from '@/convex/_generated/api';
@@ -61,6 +62,7 @@ export const NewPostScreen = () => {
   const campus = useEnvironmentStore((state) => state.homeCampus ?? state.campus);
   const { profile } = useMyProfile();
   const createPost = useAction(api.posts.create);
+  const posthog = usePostHog();
   const acceptGuidelines = useMutation(api.users.acceptGuidelines);
 
   const [title, setTitle] = useState('');
@@ -228,6 +230,7 @@ export const NewPostScreen = () => {
         files: fileRefs.length > 0 ? fileRefs : undefined,
       });
       if (result.ok) {
+        posthog.capture('post_created', { scope });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         if (mounted.current) {
           leave(() => router.replace({ pathname: '/post/[id]', params: { id: result.postId } }));

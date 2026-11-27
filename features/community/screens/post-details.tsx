@@ -29,6 +29,7 @@ import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/reac
 import type { FunctionReturnType } from 'convex/server';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 import type { TFunction } from 'i18next';
 
 import { api } from '@/convex/_generated/api';
@@ -636,6 +637,7 @@ const CommentComposer = memo(function CommentComposer({
   const { profile } = useMyProfile();
   const acceptGuidelines = useMutation(api.users.acceptGuidelines);
   const createComment = useAction(api.comments.create);
+  const posthog = usePostHog();
 
   const [draft, setDraft] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -654,6 +656,7 @@ const CommentComposer = memo(function CommentComposer({
         body: draft,
       });
       if (result.ok) {
+        posthog.capture('comment_created');
         setDraft('');
         onClearReply();
         onReplySent(parentId);

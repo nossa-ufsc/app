@@ -12,6 +12,7 @@ import type { DateTimePickerEvent } from '@react-native-community/datetimepicker
 import * as Haptics from 'expo-haptics';
 import { useAction, useMutation } from 'convex/react';
 import { useTranslation } from 'react-i18next';
+import { usePostHog } from 'posthog-react-native';
 
 import { api } from '@/convex/_generated/api';
 import { Text } from '@/ui/text';
@@ -39,6 +40,7 @@ export const ShareDeadlineScreen = () => {
   const { subjectCode } = useLocalSearchParams<{ subjectCode: string }>();
   const { profile } = useMyProfile();
   const shareDeadline = useAction(api.classrooms.shareDeadline);
+  const posthog = usePostHog();
   const acceptGuidelines = useMutation(api.users.acceptGuidelines);
 
   const [type, setType] = useState<DeadlineType>('exam');
@@ -65,6 +67,7 @@ export const ShareDeadlineScreen = () => {
         description: description.trim() || undefined,
       });
       if (result.ok) {
+        posthog.capture('deadline_shared');
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         leave();
         return;
