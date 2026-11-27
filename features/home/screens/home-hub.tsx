@@ -122,13 +122,12 @@ const RuFeature = ({ now }: { now: Date }) => {
   const { t } = useTranslation();
   const ru = useRuToday(now);
   const meal = t(`menu.meals.${ru.meal}`).toLowerCase();
-  const detail = ru.tomorrow ? `${t('homeHub.tomorrow').toLowerCase()}, ${meal}` : meal;
+  const title = capitalize(ru.tomorrow ? `${t('homeHub.tomorrow').toLowerCase()}, ${meal}` : meal);
   const lower = (v: string) => v.charAt(0).toLowerCase() + v.slice(1);
   return (
     <Pressable onPress={openMenu} className="px-5 active:opacity-70">
       <SectionHeader
-        title={ru.title}
-        detail={detail}
+        title={title}
         action={t('homeHub.weekMenu')}
         onAction={openMenu}
       />

@@ -134,7 +134,6 @@ export const useNextDayLabel = () => {
 };
 
 export type RuToday = {
-  title: string;
   tomorrow?: boolean;
   meal: 'almoco' | 'jantar';
   status: 'loading' | 'error' | 'image' | 'dishes' | 'closed' | 'none';
@@ -152,13 +151,12 @@ export const useRuToday = (now: Date): RuToday => {
   const tomorrow = minutesOf(now) > 19 * 60 + 30;
   const day = tomorrow ? new Date(now.getTime() + DAY_MS) : now;
   const meal = tomorrow ? 'almoco' : defaultMeal(now);
-  const title = selected?.label ?? 'RU';
 
-  if (isLoading) return { title, tomorrow, meal, status: 'loading', items: [] };
+  if (isLoading) return { tomorrow, meal, status: 'loading', items: [] };
   if (isRestaurantClosed(selected, menu))
-    return { title, tomorrow, meal, status: 'closed', items: [] };
-  if (error) return { title, tomorrow, meal, status: 'error', items: [] };
-  if (menu && hasImageMenu(menu)) return { title, tomorrow, meal, status: 'image', items: [] };
+    return { tomorrow, meal, status: 'closed', items: [] };
+  if (error) return { tomorrow, meal, status: 'error', items: [] };
+  if (menu && hasImageMenu(menu)) return { tomorrow, meal, status: 'image', items: [] };
 
   const dayMenu = menu ? getMenuForDay(menu, day) : null;
   if (dayMenu?.pratos?.length) {
@@ -171,7 +169,6 @@ export const useRuToday = (now: Date): RuToday => {
     const meat = pick('carne');
     const vegetarian = pick('vegetariano');
     return {
-      title,
       tomorrow,
       meal,
       status: 'dishes',
@@ -183,9 +180,9 @@ export const useRuToday = (now: Date): RuToday => {
   }
   if (dayMenu?.itens?.length) {
     const items = dayMenu.itens.map(formatMenuItem);
-    return { title, tomorrow, meal, status: 'dishes', main: items[0], items: items.slice(1, 4) };
+    return { tomorrow, meal, status: 'dishes', main: items[0], items: items.slice(1, 4) };
   }
-  return { title, tomorrow, meal, status: 'none', items: [] };
+  return { tomorrow, meal, status: 'none', items: [] };
 };
 
 export type { GroupedClassSlot };
