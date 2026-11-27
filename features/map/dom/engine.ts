@@ -201,7 +201,7 @@ const shortStop = (n: string) =>
 const FLOOR = 3.4;
 const BAY = 2.4;
 /** Faixa (m) além da área do mapa em que ruas, chão e linhas vão sumindo até o fundo. */
-const EDGE_FADE = 150;
+const EDGE_FADE = 200;
 
 // Borda que dissolve: em vez de cortar a maquete num degrau, tudo perto dos planos de recorte vai
 // ficando transparente até mostrar o fundo da página. A distância até cada plano sai de graça do
