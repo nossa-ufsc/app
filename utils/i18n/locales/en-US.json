@@ -998,7 +998,8 @@
       "flat": "2D",
       "tilted": "3D",
       "north": "N",
-      "locate": "My location"
+      "locate": "My location",
+      "rotate": "Rotate map"
     },
     "kind": {
       "centro": "Teaching center",

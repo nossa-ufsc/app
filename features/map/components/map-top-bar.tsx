@@ -120,12 +120,16 @@ SearchField.displayName = 'SearchField';
 
 export const MapControls = ({
   flat,
+  rotate,
+  onRotate,
   onTilt,
   onNorth,
   onLocate,
   locateEnabled,
 }: {
   flat: boolean;
+  rotate: boolean;
+  onRotate: () => void;
   onTilt: () => void;
   onNorth: () => void;
   onLocate: () => void;
@@ -139,7 +143,16 @@ export const MapControls = ({
     <View
       className="overflow-hidden rounded-[10px]"
       style={[shadow, { backgroundColor: colors.card }]}>
-      <Pressable accessibilityRole="button" onPress={onTilt} className={btn}>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={t('map.controls.rotate')}
+        accessibilityState={{ checked: rotate }}
+        onPress={onRotate}
+        className={btn}
+        style={rotate ? { backgroundColor: colors.primary } : undefined}>
+        <Ionicons name="sync" size={17} color={rotate ? '#fff' : colors.grey2} />
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={onTilt} className={btn} style={sep}>
         <Text className="text-[13px] font-semibold" style={{ color: colors.grey2 }}>
           {flat ? t('map.controls.tilted') : t('map.controls.flat')}
         </Text>

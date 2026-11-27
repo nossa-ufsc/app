@@ -200,8 +200,29 @@ const shortStop = (n: string) =>
 
 const FLOOR = 3.4;
 const BAY = 2.4;
-/** Folga dos planos de recorte além da laje (m): o acabamento da borda fica dentro dela. */
-const EDGE_PAD = 0.25;
+/** Faixa (m) além da área do mapa em que ruas, chão e linhas vão sumindo até o fundo. */
+const EDGE_FADE = 150;
+
+// Borda que dissolve: em vez de cortar a maquete num degrau, tudo perto dos planos de recorte vai
+// ficando transparente até mostrar o fundo da página. A distância até cada plano sai de graça do
+// vClipPosition (espaço da câmera, então em metros). Material opaco não faz blending: escrever a
+// cor já pré-multiplicada (alpha < 1) deixa o canvas transparente ali e não precisa ordenar nada.
+if (!THREE.ShaderChunk.dithering_fragment.includes('cmEdge')) {
+  THREE.ShaderChunk.dithering_fragment += `
+#if NUM_CLIPPING_PLANES > 0
+  float cmEdge = 1e6;
+  for (int i = 0; i < NUM_CLIPPING_PLANES; i++)
+    cmEdge = min(cmEdge, clippingPlanes[i].w - dot(vClipPosition, clippingPlanes[i].xyz));
+  float cmFade = smoothstep(0.0, ${EDGE_FADE.toFixed(1)}, cmEdge);
+  cmFade *= cmFade;
+  #ifdef OPAQUE
+    gl_FragColor *= cmFade;
+  #else
+    gl_FragColor.a *= cmFade;
+  #endif
+#endif
+`;
+}
 
 /** Cor por vértice (cinza `k(y)`), multiplicada pela cor do material. */
 function shade(g: THREE.BufferGeometry, k: (y: number) => number) {
@@ -437,6 +458,8 @@ export class CampusMapEngine {
   private readonly mobile: boolean;
   private HOME: { target: THREE.Vector3; pos: THREE.Vector3 };
   private homeFocus: string | null = null;
+  /** Vista de antes de abrir um lugar ou rota; o comando `back` volta pra ela. */
+  private before: { target: THREE.Vector3; pos: THREE.Vector3 } | null = null;
   private touched = false;
   private palette: Palette = LIGHT;
   private dark = false;
@@ -570,10 +593,10 @@ export class CampusMapEngine {
     // sombra muda (árvores entrando, detalhes dos prédios, qualidade)
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    // a maquete termina num corte reto: ruas, rios, áreas e linhas de ônibus que seguem além da
-    // laje são cortados exatamente na borda (4 planos globais = 4 produtos escalares por pixel)
+    // ruas, rios, áreas e linhas de ônibus seguem além da área do mapa e vão sumindo numa faixa
+    // de EDGE_FADE; os 4 planos globais cortam no fim dela (4 produtos escalares por pixel)
     {
-      const [hw, hh] = data.half.map((v) => v + EDGE_PAD);
+      const [hw, hh] = data.half.map((v) => v + EDGE_FADE);
       this.renderer.clippingPlanes = [
         new THREE.Plane(new THREE.Vector3(-1, 0, 0), hw),
         new THREE.Plane(new THREE.Vector3(1, 0, 0), hw),
@@ -631,13 +654,18 @@ export class CampusMapEngine {
 
     // câmera
     this.controls = new MapControls(this.camera, canvas);
+    // amortecimento curto: o mapa acompanha o dedo e ainda desliza um pouco ao soltar
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.08;
+    this.controls.dampingFactor = 0.2;
+    // pinça rende mais que o movimento dos dedos (1 = proporcional), pra atravessar o campus rápido
+    this.controls.zoomSpeed = 1.3;
     this.controls.minDistance = 90;
     this.controls.maxDistance = Math.max(5200, R * 6.6);
     this.controls.maxPolarAngle = 1.2;
     this.controls.minPolarAngle = 0;
     this.controls.zoomToCursor = true;
+    // por padrão só arrasta e dá zoom; girar/inclinar com dois dedos só com o cadeado aberto
+    this.controls.enableRotate = false;
     // vista inicial: em cima do campus, centrada no prédio "de casa" ou nos destaques
     this.homeFocus = opts.homeFocus?.toUpperCase() ?? null;
     this.HOME = this.homeView(this.focusPoint(this.homeFocus));
@@ -731,6 +759,11 @@ export class CampusMapEngine {
       this.controls.target.copy(this.HOME.target);
       this.invalidate();
     }
+  }
+
+  /** Libera girar e inclinar com os gestos (o botão de girar no canto). */
+  setRotate(on: boolean) {
+    this.controls.enableRotate = on;
   }
 
   setInsets(top: number, bottom: number) {
@@ -856,6 +889,7 @@ export class CampusMapEngine {
 
   setSelection(id: string | null) {
     if (id === this.selection) return;
+    if (id && !this.selection && !this.routeIds) this.rememberView();
     this.selection = id;
     this.labelOrder = null;
     this.refreshLook();
@@ -887,6 +921,7 @@ export class CampusMapEngine {
     const same =
       req && this.routeIds && req.from === this.routeIds.from && req.to === this.routeIds.to;
     if (same) return;
+    if (req && !this.routeIds && !this.selection) this.rememberView();
     this.routeIds = req;
     this.labelOrder = null;
     this.clearRoute();
@@ -985,6 +1020,18 @@ export class CampusMapEngine {
       case 'overview':
         this.flyTo(this.HOME.target.clone(), this.R * 3.2, 0.55);
         break;
+      case 'back': {
+        const v = this.before ?? this.HOME;
+        this.before = null;
+        const off = v.pos.clone().sub(v.target);
+        this.flyTo(
+          v.target.clone(),
+          off.length(),
+          Math.acos(THREE.MathUtils.clamp(off.y / off.length(), -1, 1)),
+          Math.atan2(off.x, off.z)
+        );
+        break;
+      }
       case 'north':
         this.flyTo(this.controls.target.clone(), dist, this.controls.getPolarAngle(), 0);
         break;
@@ -1262,31 +1309,17 @@ export class CampusMapEngine {
   private buildGround() {
     const D = this.D;
     const [HW, HH] = D.half;
-    const slabH = 26;
     for (let i = 0; i < 6; i++)
       this.slabMats.push(this.lit({ color: LIGHT.slab[i], vertexColors: true }));
-    // laterais em degradê (mais escuras embaixo): a maquete "assenta" em vez de parecer um bloco chapado
-    const slabGeo = shade(new THREE.BoxGeometry(HW * 2, slabH, HH * 2), (y) => (y > 0 ? 1 : 0.74));
-    const slab = new THREE.Mesh(slabGeo, this.slabMats);
-    slab.position.y = -slabH / 2;
-    slab.receiveShadow = true;
-    this.scene.add(slab);
-    // acabamento da borda: uma faixa fina com a cor do chão contornando o topo, como a capa de uma
-    // maquete — as ruas cortadas terminam nela em vez de "pendurar" para fora
-    const lipH = 1.6;
-    const lip = new THREE.Mesh(
-      shade(new THREE.BoxGeometry(HW * 2 + 0.12, lipH, HH * 2 + 0.12), () => 1),
-      [
-        this.slabMats[2],
-        this.slabMats[2],
-        this.slabMats[2],
-        this.slabMats[3],
-        this.slabMats[2],
-        this.slabMats[2],
-      ]
+    // chão contínuo até o fim da faixa de esmaecimento: a cidade em volta se dissolve no fundo em
+    // vez de terminar num degrau
+    const groundGeo = shade(
+      new THREE.PlaneGeometry((HW + EDGE_FADE) * 2, (HH + EDGE_FADE) * 2).rotateX(-Math.PI / 2),
+      () => 1
     );
-    lip.position.y = -lipH / 2 - 0.01;
-    this.scene.add(lip);
+    const ground = new THREE.Mesh(groundGeo, this.slabMats[2]);
+    ground.receiveShadow = true;
+    this.scene.add(ground);
     const p = LIGHT;
     this.flat(D.campus, 0.05, this.mat('campus', p.campus));
     this.flat(D.parking, 0.1, this.mat('parking', p.parking));
@@ -1381,10 +1414,10 @@ export class CampusMapEngine {
         details: Record<DetailKey, THREE.BufferGeometry[]>;
       }
     >();
-    const [EW, EH] = D.half;
+    const [EW, EH] = D.half.map((v) => v + EDGE_FADE * 0.7);
     for (const b of D.buildings) {
       if (b.r.length < 3) continue;
-      // prédio comum atravessando a borda seria cortado oco pelos planos de recorte: fica de fora
+      // prédio comum atravessando o fim da faixa seria cortado oco pelos planos de recorte: fica de fora
       if (!b.cat && b.r.some(([x, y]) => Math.abs(x) > EW || Math.abs(y) > EH)) continue;
       const c = centroid(b.r);
       const a = areaOf(b.r);
@@ -2109,6 +2142,14 @@ export class CampusMapEngine {
       .multiplyScalar(dist)
       .add(target);
     return { target, pos };
+  }
+
+  /** Guarda a vista atual (ou o destino do voo em andamento) para o `back`. */
+  private rememberView() {
+    this.before = {
+      target: (this.fly?.toT ?? this.controls.target).clone(),
+      pos: (this.fly?.toP ?? this.camera.position).clone(),
+    };
   }
 
   private currentAzimuth() {

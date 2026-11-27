@@ -43,6 +43,8 @@ export interface CampusMap3DProps {
   /** "Reduzir movimento" do sistema. */
   reduceMotion: boolean;
   filter: MapFilter;
+  /** Gestos de girar/inclinar liberados; sem isso, só arrastar e zoom. */
+  rotate?: boolean;
   selection: string | null;
   route: { from: string; to: string } | null;
   user: XY | null;
@@ -232,6 +234,7 @@ export default function CampusMap3D(props: CampusMap3DProps) {
   }, [e]);
   useEffect(() => e?.setUser(ux != null && uy != null ? [ux, uy] : null), [e, ux, uy]);
   useEffect(() => e?.setFilter(props.filter), [e, props.filter]);
+  useEffect(() => e?.setRotate(!!props.rotate), [e, props.rotate]);
   useEffect(
     () => e?.setRoute(routeFrom && routeTo ? { from: routeFrom, to: routeTo } : null),
     [e, routeFrom, routeTo]

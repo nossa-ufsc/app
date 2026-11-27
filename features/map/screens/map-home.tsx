@@ -159,6 +159,7 @@ const CampusMapScreen = ({
   );
   const [filter, setFilter] = useState<MapFilter>('all');
   const [flat, setFlat] = useState(false);
+  const [rotate, setRotate] = useState(false);
   const [command, setCommand] = useState<CameraCommand | null>(null);
   const [mode, setMode] = useState<Mode>({ kind: 'home' });
   const [picking, setPicking] = useState<'from' | 'to' | null>(null);
@@ -353,7 +354,7 @@ const CampusMapScreen = ({
     setPicking(null);
     setActiveLine(null);
     setMode({ kind: 'home' });
-    cmd({ type: 'home' });
+    cmd({ type: 'back' });
   }, [closeSearch]);
 
   const chooseUnit = () => {
@@ -687,6 +688,7 @@ const CampusMapScreen = ({
           dark={colorScheme === 'dark'}
           reduceMotion={reduceMotion}
           filter={filter}
+          rotate={rotate}
           selection={selection}
           route={routeReq}
           user={userXY}
@@ -766,6 +768,11 @@ const CampusMapScreen = ({
             pointerEvents="box-none">
             <MapControls
               flat={flat}
+              rotate={rotate}
+              onRotate={() => {
+                Haptics.selectionAsync();
+                setRotate((r) => !r);
+              }}
               onTilt={() => {
                 setFlat((f) => !f);
                 cmd({ type: 'tilt', flat: !flat });

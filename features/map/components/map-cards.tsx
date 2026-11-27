@@ -422,7 +422,7 @@ export const RouteCard = ({
       {route ? (
         <>
           <View className="-mt-1 flex-row items-baseline gap-2">
-            <Text className="text-[34px] font-bold tracking-tight" style={tabular}>
+            <Text className="text-[34px] leading-[40px] font-bold tracking-tight" style={tabular}>
               {route.minutes} min
             </Text>
             <Muted>

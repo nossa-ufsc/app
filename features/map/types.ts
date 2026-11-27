@@ -116,6 +116,8 @@ export type CameraCommand =
   | { type: 'tilt'; flat: boolean; nonce: number }
   | { type: 'focus'; p: XY; nonce: number }
   | { type: 'overview'; nonce: number }
+  /** Volta para a vista de antes de abrir o lugar/rota (ou a inicial, se não houver). */
+  | { type: 'back'; nonce: number }
   /** Reenquadra a rota aberta (ex.: o card mudou de altura). */
   | { type: 'refit'; nonce: number };
 

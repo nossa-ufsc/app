@@ -1006,7 +1006,8 @@
       "flat": "2D",
       "tilted": "3D",
       "north": "N",
-      "locate": "Minha localização"
+      "locate": "Minha localização",
+      "rotate": "Girar o mapa"
     },
     "kind": {
       "centro": "Centro de ensino",
