@@ -7,13 +7,16 @@ import { useClassesForDay, useScheduleStore } from '../hooks/use-schedule-store'
 import { ClassCard } from '../components/class-card';
 import { NoClasses } from '../components/no-classes';
 import { NoSubjectsCta } from '@/features/subjects/components/no-subjects-cta';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { getDateFromDayIndex } from '@/features/calendar/utils/get-date-from-day-index';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import * as Haptics from 'expo-haptics';
+import { useCallback } from 'react';
 
 export const SchedulesHome = () => {
-  const { selectedDay, setSelectedDay } = useScheduleStore();
+  const { selectedDay, setSelectedDay, syncToday } = useScheduleStore();
+  // App aberto de um dia para o outro: a grade volta para hoje ao reabrir a aba.
+  useFocusEffect(useCallback(() => syncToday(), [syncToday]));
   const classesForDay = useClassesForDay();
   const subjects = useEnvironmentStore((state) => state.subjects);
 

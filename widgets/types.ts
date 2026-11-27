@@ -17,6 +17,8 @@ export interface WidgetClass {
 export interface ScheduleWidgetProps {
   /** Índice 0 = domingo (igual a `Date#getDay`). Aulas já agrupadas em blocos. */
   week: WidgetClass[][];
+  /** Datas "YYYY-MM-DD" locais. Ausente = sem calendário oficial, vale só o dia da semana. */
+  classDays?: { start: string; end: string; skip: string[] };
   hasSubjects: boolean;
   labels: {
     /** Abreviações dos dias, índice 0 = domingo. */

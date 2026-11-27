@@ -29,7 +29,15 @@ const ScheduleWidget = (props: ScheduleWidgetProps, environment: WidgetEnvironme
     return h * 60 + m;
   };
 
-  const today = props.week?.[now.getDay()] ?? [];
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const dateKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const classDays = props.classDays;
+  const classDay =
+    !classDays ||
+    (dateKey >= classDays.start &&
+      dateKey <= classDays.end &&
+      !(classDays.skip ?? []).includes(dateKey));
+  const today = classDay ? (props.week?.[now.getDay()] ?? []) : [];
   const upcoming = today.filter((c) => toMinutes(c.end) > minutes).slice(0, 3);
   const weekday = props.labels?.weekdays?.[now.getDay()] ?? '';
   const emptyMessage = !props.hasSubjects

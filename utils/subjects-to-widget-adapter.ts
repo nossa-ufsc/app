@@ -1,5 +1,7 @@
 import type { Subject } from '@/types';
-import type { WidgetClass } from '@/widgets/types';
+import type { ScheduleWidgetProps, WidgetClass } from '@/widgets/types';
+import type { SemesterPlan } from '@/features/calendar/utils/academic-calendar';
+import { toLocalIsoDate } from '@/features/calendar/utils/academic-calendar';
 import { areClassesConsecutive, timeToMinutes } from '@/utils/time-mapping';
 import { getActiveSubjects } from '@/utils/subjects';
 
@@ -47,4 +49,15 @@ export const convertSubjectsToWidgetWeek = (subjects: Subject[] | null): WidgetC
       }, [])
       .map(({ subjectId: _subjectId, ...item }) => item)
   );
+};
+
+/** O widget não lê o store. Só feriados dentro do semestre, para as props ficarem pequenas. */
+export const semesterPlanToWidgetClassDays = (
+  plan: SemesterPlan
+): ScheduleWidgetProps['classDays'] => {
+  if (plan.source !== 'official' || !plan.endDate) return undefined;
+  const start = toLocalIsoDate(plan.startDate);
+  const end = toLocalIsoDate(plan.endDate);
+  const skip = [...plan.skipDates].filter((d) => d >= start && d <= end).sort();
+  return { start, end, skip };
 };

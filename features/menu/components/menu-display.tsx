@@ -5,7 +5,13 @@ import { useMenuRestaurant } from '../hooks/use-menu-restaurant';
 import { isRestaurantClosed } from '../utils/restaurants';
 import { Text } from '@/ui/text';
 import { Menu } from '@/types';
-import { formatMenuItem, getMenuForDay, hasImageMenu, isMenuOutdated } from '../utils/menu';
+import {
+  dateForMenuWeekDay,
+  formatMenuItem,
+  getMenuForDay,
+  hasImageMenu,
+  isMenuOutdated,
+} from '../utils/menu';
 import { Group, Row } from '@/ui/grouped-list';
 import { Container } from '@/ui/container';
 import { openExternalUrl } from '@/utils/open-external-url';
@@ -95,16 +101,20 @@ export const MenuDisplay = ({ menu, isLoading, error }: MenuDisplayProps) => {
     );
   }
 
-  const dayMenu = getMenuForDay(menu, selectedDay);
+  // Vencido (semana ainda não publicada ou cópia offline): mesmo dia da semana, com aviso.
+  const outdated = isMenuOutdated(menu);
+  const dayMenu = getMenuForDay(menu, dateForMenuWeekDay(menu, selectedDay), {
+    allowOutdated: true,
+  });
   const dishes = dayMenu?.pratos?.length ? dayMenu.pratos : null;
 
   if (!dishes && !dayMenu?.itens?.length) {
-    return <EmptyState message={t('menu.noMenuForDay')} />;
+    return <EmptyState message={t(outdated ? 'menu.outdatedWarning' : 'menu.noMenuForDay')} />;
   }
 
   return (
     <Container scrollable autoPadding={false} contentClassName="px-4 pt-5 pb-10">
-      {isMenuOutdated(menu) && (
+      {outdated && (
         <Text className={`mb-4 px-1 text-[13px] ${RISK_TEXT_CLASS}`}>
           {t('menu.outdatedWarning')}
         </Text>

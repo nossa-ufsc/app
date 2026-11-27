@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as DropdownMenu from 'zeego/dropdown-menu';
 import { useQuery } from 'convex/react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
 
 import { api } from '@/convex/_generated/api';
@@ -21,6 +22,7 @@ import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import { useEventsPreview } from '@/features/events/hooks/use-events';
 import { EVENT_CATEGORY_ORDER } from '@/features/events/utils/event-category-meta';
 import { eventImageSource } from '@/features/events/utils/event-image';
+import { formatEventCardWhen, type EventCardWhen } from '@/features/events/utils/format-date-time';
 import { timeAgo } from '@/features/community/utils/community';
 import type { FeedPost } from '@/features/community/components/post-card';
 import type { Event, EventCategoryFilter } from '@/types';
@@ -159,7 +161,9 @@ const RuFeature = ({ now }: { now: Date }) => {
             ? t('homeHub.imageMenu')
             : ru.status === 'closed'
               ? t('menu.closedTitle')
-              : t('homeHub.noMenu')}
+              : ru.status === 'error'
+                ? t('menu.loadError')
+                : t('homeHub.noMenu')}
         </Text>
       )}
     </Pressable>
@@ -310,16 +314,23 @@ const EventCoverSkeleton = () => (
   </View>
 );
 
+/** "Hoje · 20:00", "Sáb, 12 set · Dia inteiro" (mesmo texto do card de eventos). */
+const formatCoverWhen = (when: EventCardWhen, t: TFunction) => {
+  if (when.kind === 'ongoing') {
+    return `${t('events.ongoing')} · ${t('events.until', { date: when.until })}`;
+  }
+  const first = when.relative ? t(`events.${when.relative}`) : when.date;
+  const second =
+    when.time ?? (when.endDate ? t('events.until', { date: when.endDate }) : t('events.allDay'));
+  return `${first} · ${second}`;
+};
+
 const EventCover = ({ event }: { event: Event }) => {
+  const { t } = useTranslation();
   const { isDarkColorScheme } = useColorScheme();
   const [failed, setFailed] = useState(false);
-  const start = new Date(event.start_date);
-  const when = capitalize(
-    start
-      .toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
-      .replace(/\./g, '')
-  );
-  const time = start.toLocaleTimeString(getDateLocale(), { hour: '2-digit', minute: '2-digit' });
+  // Dia inteiro sai no fuso de Brasília; com hora, no do aparelho.
+  const when = formatCoverWhen(formatEventCardWhen(event, Date.now()), t);
 
   return (
     <Pressable
@@ -344,7 +355,7 @@ const EventCover = ({ event }: { event: Event }) => {
         recyclingKey={event.image_url || undefined}
       />
       <Text className="mt-3 text-[13px] leading-4 text-muted-foreground" style={tabular}>
-        {when} · {time}
+        {when}
       </Text>
       <Text className="mt-1 text-[16px] font-semibold leading-[21px]" numberOfLines={2}>
         {event.name}

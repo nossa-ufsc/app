@@ -21,18 +21,56 @@ export const isMenuOutdated = (menu: Menu): boolean => {
   return today > endDate;
 };
 
-export const getMenuForDay = (menu: Menu, dayIndex: number): MenuItem | null => {
+const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+/** Posição do dia no cardápio (segunda = 0 … domingo = 6). */
+const weekPosition = (weekDay: number) => (weekDay === 0 ? 6 : weekDay - 1);
+
+/**
+ * Casa pela `data` do item: a semana do cardápio nem sempre é a do aparelho (domingo à
+ * noite "amanhã" já é outra semana).
+ */
+export const getMenuForDay = (
+  menu: Menu,
+  date: Date,
+  { allowOutdated = false }: { allowOutdated?: boolean } = {}
+): MenuItem | null => {
   if (!menu || !('cardapio' in menu) || !Array.isArray(menu.cardapio)) {
     return null;
   }
 
-  if (isMenuOutdated(menu)) {
-    return null;
+  const outdated = isMenuOutdated(menu);
+  if (outdated && !allowOutdated) return null;
+
+  const items = menu.cardapio;
+  const dated = items.map((item) => ({ item, day: parseBrazilianDate(item.data ?? null) }));
+  const hasDates = dated.some((d) => d.day);
+
+  if (hasDates && !outdated) {
+    return dated.find((d) => d.day && sameDay(d.day, date))?.item ?? null;
   }
+  if (hasDates) {
+    const sameWeekDay = dated.find((d) => d.day?.getDay() === date.getDay());
+    if (sameWeekDay) return sameWeekDay.item;
+  }
+  return items[weekPosition(date.getDay())] ?? null;
+};
 
-  const menuDayIndex = dayIndex === 0 ? 6 : dayIndex - 1;
-
-  return menu.cardapio[menuDayIndex] || null;
+/** Data de `weekDay` na semana do cardápio (sem datas, na semana atual). */
+export const dateForMenuWeekDay = (menu: Menu | undefined, weekDay: number, now = new Date()) => {
+  const first =
+    menu && Array.isArray(menu.cardapio) && !isMenuOutdated(menu)
+      ? (parseBrazilianDate(menu.diaInicial) ?? parseBrazilianDate(menu.cardapio[0]?.data ?? null))
+      : null;
+  const base = first ?? new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return new Date(
+    base.getFullYear(),
+    base.getMonth(),
+    base.getDate() - weekPosition(base.getDay()) + weekPosition(weekDay)
+  );
 };
 
 export const hasImageMenu = (menu: Menu): boolean => {

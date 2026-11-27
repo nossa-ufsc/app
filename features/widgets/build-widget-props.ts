@@ -7,7 +7,11 @@ import type {
   WidgetMeal,
   WidgetMenuDay,
 } from '@/widgets/types';
-import { convertSubjectsToWidgetWeek } from '@/utils/subjects-to-widget-adapter';
+import {
+  convertSubjectsToWidgetWeek,
+  semesterPlanToWidgetClassDays,
+} from '@/utils/subjects-to-widget-adapter';
+import type { SemesterPlan } from '@/features/calendar/utils/academic-calendar';
 import { timeToMinutes } from '@/utils/time-mapping';
 import {
   filterDishesByMeal,
@@ -22,9 +26,11 @@ const toDateKey = (date: Date) =>
 
 export const buildScheduleProps = (
   subjects: Subject[] | null,
-  t: TFunction
+  t: TFunction,
+  plan: SemesterPlan
 ): ScheduleWidgetProps => ({
   week: convertSubjectsToWidgetWeek(subjects),
+  classDays: semesterPlanToWidgetClassDays(plan),
   hasSubjects: !!subjects?.length,
   labels: {
     weekdays: t('common.weekdaysAbbr', { returnObjects: true }) as string[],

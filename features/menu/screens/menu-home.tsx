@@ -14,7 +14,7 @@ import { useCallback } from 'react';
 import * as Haptics from 'expo-haptics';
 
 export const MenuHome = () => {
-  const { selectedDay, setSelectedDay, setSelectedMeal } = useMenuStore();
+  const { selectedDay, setSelectedDay, setSelectedMeal, syncToday } = useMenuStore();
   const { data: menu, isLoading, error, refetch } = useMenu();
   const { selected } = useMenuRestaurant();
   const hideDays =
@@ -23,8 +23,9 @@ export const MenuHome = () => {
   useFocusEffect(
     useCallback(() => {
       setSelectedMeal(defaultMeal());
+      syncToday();
       refetch();
-    }, [refetch, setSelectedMeal])
+    }, [refetch, setSelectedMeal, syncToday])
   );
 
   const swipeGesture = Gesture.Pan()

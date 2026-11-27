@@ -6,6 +6,7 @@ import ScheduleWidget from '@/widgets/schedule-widget';
 import MenuWidget from '@/widgets/menu-widget';
 import type { MenuWidgetProps, ScheduleWidgetProps } from '@/widgets/types';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
+import { useSemesterPlan } from '@/features/calendar/hooks/use-semester-plan';
 import { useMenu } from '@/features/menu/hooks/use-menu';
 import { useMenuRestaurant } from '@/features/menu/hooks/use-menu-restaurant';
 import {
@@ -55,26 +56,28 @@ const safely = (task: () => void) => {
 export const useWidgetSync = () => {
   const { t, i18n } = useTranslation();
   const subjects = useEnvironmentStore((state) => state.subjects);
+  const semesterPlan = useSemesterPlan();
   const { selected } = useMenuRestaurant();
-  const { data: menu, isLoading } = useMenu();
+  const { data: menu, isLoading, error: menuError } = useMenu();
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const push = () => safely(() => pushSchedule(buildScheduleProps(subjects, t)));
+    const push = () => safely(() => pushSchedule(buildScheduleProps(subjects, t, semesterPlan)));
     push();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') push();
     });
     return () => subscription.remove();
-  }, [subjects, t, i18n.language]);
+  }, [subjects, semesterPlan, t, i18n.language]);
 
   useEffect(() => {
-    if (Platform.OS === 'web' || isLoading) return;
+    // Sem resposta (offline sem cópia salva): mantém o que o widget já tinha.
+    if (Platform.OS === 'web' || isLoading || menuError) return;
     const push = () => safely(() => pushMenu(buildMenuProps(menu, selected?.label ?? null, t)));
     push();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') push();
     });
     return () => subscription.remove();
-  }, [menu, isLoading, selected?.label, t, i18n.language]);
+  }, [menu, isLoading, menuError, selected?.label, t, i18n.language]);
 };

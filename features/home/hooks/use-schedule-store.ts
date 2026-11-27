@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { AppState } from 'react-native';
 import { create } from 'zustand';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { timeToMinutes, areClassesConsecutive } from '@/utils/time-mapping';
@@ -29,12 +30,25 @@ export const formatClassPlace = (center?: string, room?: string) => {
 interface ScheduleState {
   selectedDay: number;
   setSelectedDay: (day: number) => void;
+  /** Dia (toDateString) em que `selectedDay` foi inicializado. */
+  today: string;
+  syncToday: () => void;
 }
 
-export const useScheduleStore = create<ScheduleState>()((set) => ({
+export const useScheduleStore = create<ScheduleState>()((set, get) => ({
   selectedDay: new Date().getDay(),
   setSelectedDay: (day: number) => set({ selectedDay: day }),
+  today: new Date().toDateString(),
+  syncToday: () => {
+    const now = new Date();
+    if (get().today === now.toDateString()) return;
+    set({ today: now.toDateString(), selectedDay: now.getDay() });
+  },
 }));
+
+AppState.addEventListener('change', (state) => {
+  if (state === 'active') useScheduleStore.getState().syncToday();
+});
 
 export function getClassesForWeekDay(
   subjects: Subject[] | null | undefined,

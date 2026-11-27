@@ -12,6 +12,8 @@ import {
   getMenuForDay,
   hasImageMenu,
 } from '@/features/menu/utils/menu';
+import { useSemesterPlan } from '@/features/calendar/hooks/use-semester-plan';
+import type { SemesterPlan } from '@/features/calendar/utils/academic-calendar';
 import type { Subject } from '@/types';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { timeToMinutes } from '@/utils/time-mapping';
@@ -21,6 +23,7 @@ import {
   getClassesForWeekDay,
   type GroupedClassSlot,
 } from './use-schedule-store';
+import { isClassDay } from '../utils/class-days';
 
 export const tabular = { fontVariant: ['tabular-nums'] as const };
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -60,11 +63,22 @@ export const useNow = () => {
 
 export type NextDayClass = { slot: GroupedClassSlot; date: Date; offset: number };
 
-export function findNextDayClass(subjects: Subject[] | null | undefined, today: Date) {
+/** Aulas de `date`: nenhuma em feriado, recesso ou fora do semestre (calendário oficial). */
+export const getClassesForDate = (
+  subjects: Subject[] | null | undefined,
+  date: Date,
+  plan: SemesterPlan
+) => (isClassDay(plan, date) ? getClassesForWeekDay(subjects, date.getDay()) : []);
+
+export function findNextDayClass(
+  subjects: Subject[] | null | undefined,
+  today: Date,
+  plan: SemesterPlan
+) {
   for (let offset = 1; offset <= 7; offset++) {
     const date = new Date(today);
     date.setDate(today.getDate() + offset);
-    const [first] = getClassesForWeekDay(subjects, date.getDay());
+    const [first] = getClassesForDate(subjects, date, plan);
     if (first) return { slot: first, date, offset } as NextDayClass;
   }
   return null;
@@ -75,16 +89,17 @@ export type DayState = 'no-subjects' | 'upcoming' | 'ongoing' | 'done' | 'free';
 /** Tudo o que a home precisa saber sobre as aulas de hoje em relação a `now`. */
 export const useDayPlan = (now: Date) => {
   const subjects = useEnvironmentStore((state) => state.subjects);
+  const semesterPlan = useSemesterPlan();
   const dayKey = now.toDateString();
   const nowMinutes = minutesOf(now);
 
   const { classes, nextDay } = useMemo(() => {
     const today = new Date(dayKey);
     return {
-      classes: getClassesForWeekDay(subjects, today.getDay()),
-      nextDay: findNextDayClass(subjects, today),
+      classes: getClassesForDate(subjects, today, semesterPlan),
+      nextDay: findNextDayClass(subjects, today, semesterPlan),
     };
-  }, [subjects, dayKey]);
+  }, [subjects, dayKey, semesterPlan]);
 
   const featuredIndex = classes.findIndex((slot) => timeToMinutes(slot.time.endTime) > nowMinutes);
   const featured = featuredIndex >= 0 ? classes[featuredIndex] : null;
@@ -122,7 +137,7 @@ export type RuToday = {
   title: string;
   tomorrow?: boolean;
   meal: 'almoco' | 'jantar';
-  status: 'loading' | 'image' | 'dishes' | 'closed' | 'none';
+  status: 'loading' | 'error' | 'image' | 'dishes' | 'closed' | 'none';
   main?: string;
   vegetarian?: string;
   side?: string;
@@ -132,7 +147,7 @@ export type RuToday = {
 /** Cardápio do RU selecionado para a refeição mais próxima de `now`. */
 export const useRuToday = (now: Date): RuToday => {
   const { selected } = useMenuRestaurant();
-  const { data: menu, isLoading } = useMenu();
+  const { data: menu, isLoading, error } = useMenu();
   // Depois do jantar, o próximo cardápio que interessa é o almoço de amanhã.
   const tomorrow = minutesOf(now) > 19 * 60 + 30;
   const day = tomorrow ? new Date(now.getTime() + DAY_MS) : now;
@@ -142,22 +157,26 @@ export const useRuToday = (now: Date): RuToday => {
   if (isLoading) return { title, tomorrow, meal, status: 'loading', items: [] };
   if (isRestaurantClosed(selected, menu))
     return { title, tomorrow, meal, status: 'closed', items: [] };
+  if (error) return { title, tomorrow, meal, status: 'error', items: [] };
   if (menu && hasImageMenu(menu)) return { title, tomorrow, meal, status: 'image', items: [] };
 
-  const dayMenu = menu ? getMenuForDay(menu, day.getDay()) : null;
+  const dayMenu = menu ? getMenuForDay(menu, day) : null;
   if (dayMenu?.pratos?.length) {
     const dishes = filterDishesByMeal(dayMenu.pratos, meal);
     const pick = (category: string) => {
       const dish = dishes.find((d) => d.categoria === category);
       return dish ? formatDishName(dish.nome) : undefined;
     };
+    // Sem carne (RUs só vegetarianos), a opção vegetariana vira o prato principal.
+    const meat = pick('carne');
+    const vegetarian = pick('vegetariano');
     return {
       title,
       tomorrow,
       meal,
       status: 'dishes',
-      main: pick('carne'),
-      vegetarian: pick('vegetariano'),
+      main: meat ?? vegetarian,
+      vegetarian: meat ? vegetarian : undefined,
       side: pick('guarnicao'),
       items: [],
     };
