@@ -50,7 +50,11 @@ export const RATE_LIMITS = {
 
   // Globais (chave fixa): teto de gasto mesmo com muitas contas
   moderationGlobal: { rate: 5000, period: DAY, capacity: 600 },
-  cagrExchange: { rate: 300, period: MINUTE, capacity: 120 },
+  /** Teto de chamadas ao CAS; só chega aqui quem passou pelo `cagrExchangeFailed`. */
+  cagrExchange: { rate: 900, period: MINUTE, capacity: 300 },
+  /** Trocas que o CAS recusou (código inválido/vencido). Login que dá certo não gasta. */
+  cagrExchangeFailed: { rate: 300, period: MINUTE, capacity: 120 },
+  /** Códigos de revisão errados (o certo nunca é barrado por aqui). */
   reviewerLogin: { rate: 10, period: HOUR, capacity: 5 },
 } as const;
 
@@ -65,6 +69,7 @@ export const GLOBAL_KEY = 'global';
 const GLOBAL_SHARDS: Partial<Record<RateLimitName, number>> = {
   moderationGlobal: 8,
   cagrExchange: 8,
+  cagrExchangeFailed: 8,
 };
 
 function resolveBucket(name: RateLimitName, key: string) {
@@ -94,6 +99,46 @@ export async function consumeRateLimit(
   if (!result.ok) fail('RATE_LIMITED', { retryAfterMs: result.retryAfterMs });
 }
 
+/** Confere se ainda há ficha sem gastar (para buckets cobrados só depois, ex.: falhas). */
+export async function assertRateLimitTokens(ctx: MutationCtx, name: RateLimitName, key: string) {
+  const { bucketKey, rate, period, capacity } = resolveBucket(name, key);
+  const row = await ctx.db
+    .query('rateLimits')
+    .withIndex('by_name_key', (q) => q.eq('name', name).eq('key', bucketKey))
+    .unique();
+  if (!row) return;
+  const tokens = Math.min(capacity, row.tokens + ((Date.now() - row.updatedAt) * rate) / period);
+  if (tokens < 1) {
+    fail('RATE_LIMITED', { retryAfterMs: Math.ceil(((1 - tokens) * period) / rate) });
+  }
+}
+
+/** Gasta uma ficha e devolve o shard, para `refundRateLimit` devolver se a ação der certo. */
+export async function reserveRateLimit(ctx: MutationCtx, name: RateLimitName, key: string) {
+  const result = await takeToken(ctx, name, key);
+  if (!result.ok) return fail('RATE_LIMITED', { retryAfterMs: result.retryAfterMs });
+  return result.bucketKey;
+}
+
+/** Devolve uma ficha reservada por `reserveRateLimit` (mesmo shard, sem passar da capacidade). */
+export async function refundRateLimit(ctx: MutationCtx, name: RateLimitName, bucketKey: string) {
+  const { rate, period, capacity } = RATE_LIMITS[name];
+  const shards = bucketKey.startsWith(`${GLOBAL_KEY}:`) ? (GLOBAL_SHARDS[name] ?? 1) : 1;
+  const shardRate = rate / shards;
+  const shardCapacity = shards > 1 ? Math.max(1, capacity / shards) : capacity;
+  const row = await ctx.db
+    .query('rateLimits')
+    .withIndex('by_name_key', (q) => q.eq('name', name).eq('key', bucketKey))
+    .unique();
+  if (!row) return;
+  const now = Date.now();
+  const tokens = Math.min(
+    shardCapacity,
+    row.tokens + ((now - row.updatedAt) * shardRate) / period + 1
+  );
+  await ctx.db.patch(row._id, { tokens, updatedAt: now });
+}
+
 /** Como `consumeRateLimit`, mas devolve `false` sem lançar (para efeitos colaterais opcionais). */
 export async function tryConsumeRateLimit(ctx: MutationCtx, name: RateLimitName, key: string) {
   return (await takeToken(ctx, name, key)).ok;
@@ -104,7 +149,7 @@ async function takeToken(
   name: RateLimitName,
   key: string,
   cost = 1
-): Promise<{ ok: true } | { ok: false; retryAfterMs: number }> {
+): Promise<{ ok: true; bucketKey: string } | { ok: false; retryAfterMs: number }> {
   const { bucketKey, rate, period, capacity } = resolveBucket(name, key);
   const now = Date.now();
   const row = await ctx.db
@@ -128,7 +173,7 @@ async function takeToken(
       updatedAt: now,
     });
   }
-  return { ok: true };
+  return { ok: true, bucketKey };
 }
 
 /** Fichas da ação (`post`, `comment`, `deadline`) + da IA, por pessoa e no total. */

@@ -73,8 +73,12 @@ export default defineSchema({
     expiresAt: v.number(),
     revokedAt: v.optional(v.number()),
     createdAt: v.number(),
+    /** Refresh token anterior, ainda aceito após girar (`REFRESH_GRACE_MS`). */
+    previousRefreshTokenHash: v.optional(v.string()),
+    rotatedAt: v.optional(v.number()),
   })
     .index('by_refresh_token_hash', ['refreshTokenHash'])
+    .index('by_previous_refresh_token_hash', ['previousRefreshTokenHash'])
     .index('by_user', ['userId'])
     .index('by_expires', ['expiresAt']),
 

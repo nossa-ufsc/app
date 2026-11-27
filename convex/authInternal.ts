@@ -5,9 +5,12 @@ import { campusValidator } from './validators';
 import { formatDefaultDisplayName } from './lib/auth';
 import { deleteDevicesForSession, deleteDevicesForUser } from './lib/pushDevices';
 import {
+  assertRateLimitTokens,
   consumeRateLimit,
   GLOBAL_KEY,
   RATE_LIMIT_IDLE_MS,
+  refundRateLimit,
+  reserveRateLimit,
   type RateLimitName,
 } from './lib/rateLimit';
 
@@ -163,15 +166,39 @@ export const createSession = internalMutation({
   },
 });
 
-export const getSessionByHash = internalQuery({
-  args: { refreshTokenHash: v.string() },
+/**
+ * O refresh token anterior segue aceito por até 24 h após a rotação (resposta perdida).
+ * Custo aceito: quem roubar o anterior tem essa janela, mas os tokens ficam no SecureStore.
+ */
+const REFRESH_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/** Confere e gira na mesma mutation: renovações concorrentes não partem de um hash velho. */
+export const rotateSessionByHash = internalMutation({
+  args: {
+    refreshTokenHash: v.string(),
+    nextRefreshTokenHash: v.string(),
+    nextExpiresAt: v.number(),
+  },
   handler: async (ctx, args) => {
-    const session = await ctx.db
+    const now = Date.now();
+    let session = await ctx.db
       .query('authSessions')
       .withIndex('by_refresh_token_hash', (q) => q.eq('refreshTokenHash', args.refreshTokenHash))
       .unique();
+    let viaGrace = false;
+    if (!session) {
+      const previous = await ctx.db
+        .query('authSessions')
+        .withIndex('by_previous_refresh_token_hash', (q) =>
+          q.eq('previousRefreshTokenHash', args.refreshTokenHash)
+        )
+        .first();
+      if (previous?.rotatedAt && now - previous.rotatedAt <= REFRESH_GRACE_MS) {
+        session = previous;
+        viaGrace = true;
+      }
+    }
 
-    const now = Date.now();
     if (
       !session ||
       session.revokedAt ||
@@ -184,31 +211,32 @@ export const getSessionByHash = internalQuery({
     const user = await ctx.db.get(session.userId);
     if (!user || user.suspendedAt) return null;
 
-    return { session, user };
-  },
-});
-
-export const rotateSession = internalMutation({
-  args: {
-    sessionId: v.id('authSessions'),
-    nextRefreshTokenHash: v.string(),
-    nextExpiresAt: v.number(),
-  },
-  handler: async (ctx, args) => {
-    await ctx.db.patch(args.sessionId, {
+    await ctx.db.patch(session._id, {
       refreshTokenHash: args.nextRefreshTokenHash,
       expiresAt: args.nextExpiresAt,
+      // Pelo anterior: mantém anterior e `rotatedAt` (sem ramo paralelo, a janela não estica).
+      ...(viaGrace ? {} : { previousRefreshTokenHash: args.refreshTokenHash, rotatedAt: now }),
     });
+    return { sessionId: session._id, userId: user._id };
   },
 });
 
 export const revokeSessionByHash = internalMutation({
   args: { refreshTokenHash: v.string() },
   handler: async (ctx, args) => {
-    const session = await ctx.db
+    const current = await ctx.db
       .query('authSessions')
       .withIndex('by_refresh_token_hash', (q) => q.eq('refreshTokenHash', args.refreshTokenHash))
       .unique();
+    // Logout com o token anterior (app não chegou a salvar o novo) também encerra a sessão.
+    const session =
+      current ??
+      (await ctx.db
+        .query('authSessions')
+        .withIndex('by_previous_refresh_token_hash', (q) =>
+          q.eq('previousRefreshTokenHash', args.refreshTokenHash)
+        )
+        .first());
     if (session) {
       await deleteDevicesForSession(ctx, session._id);
       await ctx.db.delete(session._id);
@@ -230,26 +258,59 @@ export async function revokeAllSessions(ctx: MutationCtx, userId: Id<'users'>) {
 
 /** Dados mínimos para conferir que o token do CAGR é da mesma pessoa logada. */
 export const getUserForCagrSync = internalQuery({
-  args: { userId: v.id('users') },
+  args: { userId: v.id('users'), sessionId: v.string() },
   handler: async (ctx, args) => {
+    // Action não passa por `getCurrentUser`: confere aqui que a sessão do JWT não foi encerrada.
+    const sessionId = ctx.db.normalizeId('authSessions', args.sessionId);
+    const session = sessionId ? await ctx.db.get(sessionId) : null;
+    if (!session || session.revokedAt || session.userId !== args.userId) return null;
     const user = await ctx.db.get(args.userId);
     if (!user || user.suspendedAt) return null;
     return { enrollmentNumber: user.enrollmentNumber, campus: user.campus };
   },
 });
 
+const authRateLimitName = v.union(
+  v.literal('cagrExchange'),
+  v.literal('cagrExchangeFailed'),
+  v.literal('reviewerLogin'),
+  v.literal('enrollmentSync')
+);
+
 /** Rate limit chamado pelas actions de login (que não acessam o banco direto). */
 export const consumeAuthRateLimit = internalMutation({
-  args: {
-    name: v.union(
-      v.literal('cagrExchange'),
-      v.literal('reviewerLogin'),
-      v.literal('enrollmentSync')
-    ),
-    key: v.optional(v.string()),
-  },
+  args: { name: authRateLimitName, key: v.optional(v.string()) },
   handler: async (ctx, args) => {
     await consumeRateLimit(ctx, args.name satisfies RateLimitName, args.key ?? GLOBAL_KEY);
+  },
+});
+
+/** Só confere se ainda há ficha (bucket que é cobrado depois, em caso de falha). */
+export const checkAuthRateLimit = internalMutation({
+  args: { name: authRateLimitName },
+  handler: async (ctx, args) => {
+    await assertRateLimitTokens(ctx, args.name satisfies RateLimitName, GLOBAL_KEY);
+  },
+});
+
+/**
+ * Reserva (e não só confere) a ficha de falha: senão chamadas em paralelo passam juntas
+ * enquanto o CAS responde.
+ */
+export const gateCagrExchange = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const failedShard = await reserveRateLimit(ctx, 'cagrExchangeFailed', GLOBAL_KEY);
+    await consumeRateLimit(ctx, 'cagrExchange', GLOBAL_KEY);
+    return { failedShard };
+  },
+});
+
+/** Troca deu certo: devolve a ficha de falha reservada em `gateCagrExchange`. */
+export const refundCagrExchange = internalMutation({
+  args: { failedShard: v.string() },
+  handler: async (ctx, args) => {
+    await refundRateLimit(ctx, 'cagrExchangeFailed', args.failedShard);
   },
 });
 

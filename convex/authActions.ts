@@ -131,6 +131,18 @@ function toTitleCase(value: string): string {
     .join(' ');
 }
 
+/** Abaixo disso o código de revisão é tratado como adivinhável (ver `loginDemoReviewer`). */
+const STRONG_REVIEW_CODE_LENGTH = 16;
+
+/** Comparação em tempo constante. */
+function safeEqual(a: string, b: string) {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 /** Códigos OAuth do CAS são curtos e sem espaço; o resto é recusado antes de chamar a UFSC. */
 const OAUTH_CODE = /^[A-Za-z0-9._~-]{4,512}$/;
 const PKCE_VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
@@ -211,8 +223,9 @@ export const exchangeCagrCode = action({
       throw new Error('code_verifier inválido.');
     }
     assertAllowedRedirect(args.redirectUri);
-    // Cada troca chama o CAS da UFSC: um teto global evita que scripts nos façam ser bloqueados.
-    await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, { name: 'cagrExchange' });
+    // Freio global no CAS (sem IP, e o campus fica atrás de NAT), cobrado só pelas trocas
+    // recusadas: a ficha reservada volta quando o CAS aceita o código.
+    const { failedShard } = await ctx.runMutation(internal.authInternal.gateCagrExchange, {});
 
     const tokenParams = new URLSearchParams({
       grant_type: 'authorization_code',
@@ -224,15 +237,17 @@ export const exchangeCagrCode = action({
     });
 
     const tokenRes = await fetch(`${UFSC_CAS}/oauth2.0/accessToken?${tokenParams.toString()}`);
+    // 5xx também gasta a ficha: não sabemos como o CAS responde a código forjado.
     if (!tokenRes.ok) {
       throw new Error(`Falha ao trocar código OAuth no CAS UFSC (${tokenRes.status}).`);
     }
 
-    const tokenJson = (await tokenRes.json()) as { access_token?: string };
+    const tokenJson = (await tokenRes.json().catch(() => ({}))) as { access_token?: string };
     const cagrAccessToken = tokenJson.access_token;
     if (!cagrAccessToken) {
       throw new Error('CAS UFSC não retornou access_token.');
     }
+    await ctx.runMutation(internal.authInternal.refundCagrExchange, { failedShard });
 
     const { enrollmentNumber, fullName, course, courseCode, semester, subjects } =
       await fetchCagrStudent(cagrAccessToken);
@@ -298,15 +313,17 @@ export const loginDemoReviewer = action({
     const allowDev = process.env.ALLOW_DEV_LOGIN === 'true';
     const isDevQuickLogin = allowDev && args.reviewCode === 'dev';
 
-    // Teto global antes de comparar (exceto login rápido local de dev, para poder testar livremente).
-    if (!isDevQuickLogin) {
-      await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, { name: 'reviewerLogin' });
-    }
-
-    const isValid = (!!expectedCode && args.reviewCode === expectedCode) || isDevQuickLogin;
+    // Só cobra o balde quando erra, senão um script com códigos errados tranca a revisão.
+    const isValid = isDevQuickLogin || (!!expectedCode && safeEqual(args.reviewCode, expectedCode));
 
     if (!isValid) {
+      await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, { name: 'reviewerLogin' });
       throw new Error('Código de revisão inválido.');
+    }
+    // Código curto é adivinhável: aí o acerto também respeita o balde.
+    if (!isDevQuickLogin && expectedCode && expectedCode.length < STRONG_REVIEW_CODE_LENGTH) {
+      console.warn('APP_STORE_REVIEW_CODE curto: use 16+ caracteres aleatórios.');
+      await ctx.runMutation(internal.authInternal.checkAuthRateLimit, { name: 'reviewerLogin' });
     }
 
     // Não é formato de matrícula, então nunca colide com um aluno real.
@@ -379,7 +396,10 @@ export const syncEnrollmentsFromCagr = action({
       key: userId,
     });
 
-    const user = await ctx.runQuery(internal.authInternal.getUserForCagrSync, { userId });
+    const user = await ctx.runQuery(internal.authInternal.getUserForCagrSync, {
+      userId,
+      sessionId: typeof identity.sid === 'string' ? identity.sid : '',
+    });
     if (!user) throw new Error('UNAUTHENTICATED');
 
     const student = await fetchCagrStudent(args.cagrAccessToken);
@@ -402,22 +422,17 @@ export const syncEnrollmentsFromCagr = action({
 export const refreshSession = action({
   args: { refreshToken: v.string() },
   handler: async (ctx, args): Promise<{ jwt: string; refreshToken: string; expiresAt: number }> => {
-    const found = await ctx.runQuery(internal.authInternal.getSessionByHash, {
-      refreshTokenHash: await sha256Hex(args.refreshToken),
-    });
-
-    if (!found) {
-      throw new Error('SESSION_EXPIRED');
-    }
-
     const nextRefreshToken = generateRefreshToken();
-    await ctx.runMutation(internal.authInternal.rotateSession, {
-      sessionId: found.session._id,
+    const rotated = await ctx.runMutation(internal.authInternal.rotateSessionByHash, {
+      refreshTokenHash: await sha256Hex(args.refreshToken),
       nextRefreshTokenHash: await sha256Hex(nextRefreshToken),
       nextExpiresAt: Date.now() + REFRESH_TTL_MS,
     });
 
-    const { jwt, expiresAt } = await signAccessJwt(found.user._id, found.session._id);
+    // ConvexError: em produção `Error` vira "Server Error", e o app precisa do código.
+    if (!rotated) throw new ConvexError({ code: 'SESSION_EXPIRED' });
+
+    const { jwt, expiresAt } = await signAccessJwt(rotated.userId, rotated.sessionId);
     return { jwt, refreshToken: nextRefreshToken, expiresAt };
   },
 });

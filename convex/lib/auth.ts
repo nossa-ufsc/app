@@ -31,6 +31,14 @@ async function loadIdentityUser(ctx: DbCtx): Promise<Doc<'users'> | null> {
   const userId = ctx.db.normalizeId('users', identity.subject);
   if (!userId) return null;
 
+  // O JWT vale 1 h sozinho: conferir a sessão (`sid`) faz o logout/revogação valer na
+  // hora. Todo JWT emitido por `authActions` leva `sid`; sem ele, não é nosso.
+  const sessionId =
+    typeof identity.sid === 'string' ? ctx.db.normalizeId('authSessions', identity.sid) : null;
+  if (!sessionId) return null;
+  const session = await ctx.db.get(sessionId);
+  if (!session || session.revokedAt || session.userId !== userId) return null;
+
   return await ctx.db.get(userId);
 }
 
