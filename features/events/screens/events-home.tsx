@@ -1,10 +1,8 @@
-import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Container } from '@/ui/container';
-import { Fab } from '@/ui/fab';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
 import type { Event } from '@/types';
@@ -19,7 +17,6 @@ import { sortEventsForList, type EventCategoryFilter as Filter } from '../utils/
 const keyExtractor = (item: Event) => item.id;
 
 export const EventsHome = () => {
-  const { t } = useTranslation();
   const { colors } = useColorScheme();
   // Filtro não persiste de propósito: começa em "Todos" a cada visita à aba.
   const [category, setCategory] = useState<Filter>('all');
@@ -116,8 +113,6 @@ export const EventsHome = () => {
           }
         />
       )}
-
-      <Fab onPress={handleAddPress} label={t('events.newEvent')} />
     </Container>
   );
 };
