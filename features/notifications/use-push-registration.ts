@@ -36,15 +36,35 @@ export function usePushRegistration() {
     }
 
     let cancelled = false;
-    const register = async () => {
+    let inFlight = false;
+    let lastDeviceToken: string | null = null;
+    let lastRegisteredKey: string | null = null;
+
+    const register = async (devicePushToken?: Notifications.DevicePushToken) => {
+      // `getExpoPushTokenAsync` sem `devicePushToken` chama `getDevicePushTokenAsync()`,
+      // que no iOS dispara `onDevicePushToken` de novo: sem passar o token recebido e
+      // deduplicar, o `addPushTokenListener` entra em loop infinito (100% CPU + Keychain).
+      if (devicePushToken) {
+        const raw = typeof devicePushToken.data === 'string' ? devicePushToken.data : null;
+        if (raw && raw === lastDeviceToken) return;
+        if (raw) lastDeviceToken = raw;
+      }
+      if (inFlight) return;
+      inFlight = true;
       try {
         const { status } = await Notifications.getPermissionsAsync();
         if (status !== 'granted' || cancelled) return;
 
         await ensureNotificationChannels();
         const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-        const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+        const { data: token } = await Notifications.getExpoPushTokenAsync({
+          projectId,
+          ...(devicePushToken ? { devicePushToken } : {}),
+        });
         if (cancelled) return;
+
+        const key = `${token}|${i18n.language}`;
+        if (key === lastRegisteredKey) return;
 
         await registerDevice({
           token,
@@ -52,8 +72,11 @@ export function usePushRegistration() {
           platform: Platform.OS === 'ios' ? 'ios' : 'android',
           locale: i18n.language,
         });
+        lastRegisteredKey = key;
       } catch (error) {
         console.warn('Push: falha ao registrar o aparelho', error);
+      } finally {
+        inFlight = false;
       }
     };
 
@@ -61,7 +84,9 @@ export function usePushRegistration() {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') register();
     });
-    const tokenListener = Notifications.addPushTokenListener(() => register());
+    const tokenListener = Notifications.addPushTokenListener((devicePushToken) => {
+      register(devicePushToken);
+    });
 
     return () => {
       cancelled = true;
