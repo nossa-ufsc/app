@@ -16,6 +16,12 @@ import { useTranslation } from 'react-i18next';
 import { useCalendarState } from '@/features/calendar/hooks/use-calendar-state';
 import { DayDots, useDayDotColors } from '@/features/calendar/components/day-dots';
 
+const COLLAPSED_HEIGHT = 92;
+/** Rótulos dos dias + folga embaixo. */
+const MONTH_HEADER_HEIGHT = 60;
+/** `h-14` de cada linha da grade. */
+const MONTH_ROW_HEIGHT = 56;
+
 interface MonthSelectorProps {
   selectedDay: Date;
   onSelectDay: (day: Date) => void;
@@ -72,8 +78,12 @@ export const MonthSelector = ({
 
   const bumpMonth = useCallback(
     (direction: 'next' | 'prev') => {
+      // `setMonth` direto estoura (31/jan → 3/mar): limita o dia ao tamanho do mês.
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth() + (direction === 'next' ? 1 : -1);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
       const newDate = new Date(currentDate);
-      newDate.setMonth(direction === 'next' ? newDate.getMonth() + 1 : newDate.getMonth() - 1);
+      newDate.setFullYear(year, month, Math.min(currentDate.getDate(), daysInMonth));
       setCurrentDate(newDate);
       setSelectedDay(newDate);
       Haptics.selectionAsync();
@@ -155,8 +165,28 @@ export const MonthSelector = ({
       }
     });
 
+  // Linhas da grade do mês (4 a 6; semana começa na segunda).
+  const monthRows = useMemo(() => {
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const offset = (new Date(year, month, 1).getDay() + 6) % 7;
+    const totalDays = new Date(year, month + 1, 0).getDate();
+    return Math.ceil((offset + totalDays) / 7);
+  }, [currentDate]);
+  const expandedHeight = useSharedValue(MONTH_HEADER_HEIGHT + monthRows * MONTH_ROW_HEIGHT);
+
+  useEffect(() => {
+    expandedHeight.value = withTiming(MONTH_HEADER_HEIGHT + monthRows * MONTH_ROW_HEIGHT, {
+      duration: 200,
+    });
+  }, [monthRows, expandedHeight]);
+
   const containerStyle = useAnimatedStyle(() => {
-    const height = interpolate(expandProgress.value, [0, 1], [92, 340]);
+    const height = interpolate(
+      expandProgress.value,
+      [0, 1],
+      [COLLAPSED_HEIGHT, expandedHeight.value]
+    );
     return { height };
   });
 

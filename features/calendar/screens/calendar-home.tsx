@@ -16,6 +16,8 @@ import { useCalendarState } from '../hooks/use-calendar-state';
 import * as Haptics from 'expo-haptics';
 import { Fab } from '@/ui/fab';
 import { NoSubjectsCta } from '@/features/subjects/components/no-subjects-cta';
+import { Button } from '@/ui/button';
+import { View } from 'react-native';
 
 export const CalendarHome = () => {
   const { t } = useTranslation();
@@ -24,7 +26,13 @@ export const CalendarHome = () => {
   const { subjects } = useEnvironmentStore();
   const { selectedDay, setSelectedDay } = useCalendarState();
   const { isExpanded, setIsExpanded } = useCalendarState();
-  const { getItemsByDate, getClassItemsByDate, getSavedEventsByDate } = useCalendar();
+  const {
+    items: allItems,
+    savedEvents: allSavedEvents,
+    getItemsByDate,
+    getClassItemsByDate,
+    getSavedEventsByDate,
+  } = useCalendar();
   const [selectedClassItem, setSelectedClassItem] = useState<CalendarClassItem | undefined>(
     undefined
   );
@@ -87,8 +95,10 @@ export const CalendarHome = () => {
       })
   );
 
-  // Sem disciplinas o calendário fica vazio — a não ser que já haja eventos salvos.
-  if (!subjects?.length && !savedEvents.length) {
+  const hasSubjects = !!subjects?.length;
+
+  // Olha o calendário todo, não o dia: senão esconde o seletor de mês num dia vazio.
+  if (!hasSubjects && !allSavedEvents.length && !allItems.length) {
     return (
       <Container>
         <NoSubjectsCta />
@@ -116,7 +126,16 @@ export const CalendarHome = () => {
         />
       </GestureDetector>
 
-      <Fab onPress={handleAddPress} label={t('calendarItemSheet.addLabel')} />
+      {hasSubjects ? (
+        <Fab onPress={handleAddPress} label={t('calendarItemSheet.addLabel')} />
+      ) : (
+        // Tarefas e provas pedem uma disciplina: sem elas, o atalho é adicioná-las.
+        <View className="items-center pb-4">
+          <Button variant="plain" onPress={() => router.push('/manage-subjects')}>
+            {t('home.addSubjectsCta')}
+          </Button>
+        </View>
+      )}
 
       <Sheet
         onAnimate={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}

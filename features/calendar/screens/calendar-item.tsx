@@ -122,16 +122,17 @@ export const CalendarItemScreen = () => {
   const selectedType = ITEM_TYPES.find((itemType) => itemType.value === type);
   const canSubmit = !!title && !!subject && !isSubmitting;
 
-  const handleDateChange = (_: DateTimePickerEvent, selectedDate?: Date) => {
-    if (!selectedDate) return;
+  // Fechar o seletor do Android também chama onChange ('dismissed'): só 'set' conta.
+  const handleDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (event.type !== 'set' || !selectedDate) return;
     setDate(selectedDate);
     if (!notificationDateManuallySet) {
       setNotificationDate(new Date(selectedDate.getTime() - ONE_DAY_MS));
     }
   };
 
-  const handleNotificationDateChange = (_: DateTimePickerEvent, selectedDate?: Date) => {
-    if (!selectedDate) return;
+  const handleNotificationDateChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
+    if (event.type !== 'set' || !selectedDate) return;
     setNotificationDate(selectedDate);
     setNotificationDateManuallySet(true);
   };
