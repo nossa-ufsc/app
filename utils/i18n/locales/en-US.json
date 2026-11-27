@@ -415,6 +415,7 @@
     "createEventFailed": "Couldn't create the event. Please try again.",
     "previewDisclaimer": "Check that everything is correct before submitting. Your name will be shown as the event creator.",
     "publishDisclaimer": "Your event will be reviewed by the team before appearing in the app. By submitting, you agree to be responsible for its content.\n\nYour name ({{name}}) and student ID ({{enrollment}}) will be stored.",
+    "publishDisclaimerNoEnrollment": "Your event will be reviewed by the team before appearing in the app. By submitting, you agree to be responsible for its content.\n\nYour name ({{name}}) and your idUFSC account will be stored.",
     "emptyTitle": "No events yet",
     "emptySubtitle": "There are no upcoming events on your campus. Know of one? Share it here.",
     "emptyAction": "Share an event",
@@ -849,7 +850,9 @@
     "authCancelled": "Authentication cancelled by the user.",
     "authFailed": "Couldn't authenticate. Please try again.",
     "loginFailedTitle": "Couldn't sign in",
-    "loginFailedMessage": "We couldn't reach CAGR right now. Check your connection and try again in a moment."
+    "loginFailedMessage": "We couldn't reach CAGR right now. Check your connection and try again in a moment.",
+    "noCagrTitle": "Your schedule didn't come from CAGR",
+    "noCagrMessage": "We couldn't find an undergraduate enrollment on your idUFSC. If you're a grad student, add your courses by hand. Everything else in the app works as usual."
   },
   "news": {
     "header": "What's New",

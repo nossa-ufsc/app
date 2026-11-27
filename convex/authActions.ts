@@ -73,6 +73,8 @@ export interface AuthExchangeResult {
   refreshToken: string;
   expiresAt: number;
   cagrAccessToken: string | null;
+  /** false: idUFSC sem graduação no CAGR (pós, por exemplo); a grade é manual. */
+  cagrLinked: boolean;
   user: {
     id: string;
     convexUserId: Id<'users'>;
@@ -160,44 +162,186 @@ function assertAllowedRedirect(redirectUri: string) {
   }
 }
 
-/** Aluno + grade do CAGR com o token do próprio aluno. */
-async function fetchCagrStudent(cagrAccessToken: string) {
-  const authHeaders = { Authorization: `Bearer ${cagrAccessToken}` };
-  const [infoRes, gridRes] = await Promise.all([
-    fetch(`${CAGR_API_URL}getInformacaoAluno`, { headers: authHeaders }),
-    fetch(`${CAGR_API_URL}getGradeHorarioAluno`, { headers: authHeaders }),
-  ]);
+/** Prefixo das contas sem graduação no CAGR. Não é formato de matrícula, então não colide. */
+const IDUFSC_ACCOUNT_PREFIX = 'idufsc:';
 
-  if (infoRes.status === 401 || infoRes.status === 403) {
+interface FetchedStudent {
+  enrollmentNumber: string;
+  fullName: string;
+  course?: string;
+  courseCode?: string;
+  semester: number | null;
+  subjects: ParsedSubject[];
+  /** false: a pessoa tem idUFSC mas não é aluno de graduação (pós, por exemplo). Grade manual. */
+  cagrLinked: boolean;
+  /** HMAC do id do CAS (ver `idufscKeyFor`); ausente se o perfil não respondeu. */
+  idufscKey?: string;
+  /** O nome veio do CAS (ou é o genérico): não sobrescreve o de uma conta que já existe. */
+  nameIsFallback?: boolean;
+}
+
+/** Primeiro texto não vazio entre os nomes de atributo dados. */
+function pickAttribute(attributes: Record<string, unknown>, names: string[]): string {
+  for (const name of names) {
+    const raw = attributes[name];
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}
+
+/**
+ * Perfil OAuth do CAS (`/oauth2.0/profile`). Vale para qualquer idUFSC, inclusive quem
+ * não está no CAGR. Os atributos podem vir como objeto ou como lista de `{ chave: valor }`.
+ */
+async function fetchCasProfile(cagrAccessToken: string) {
+  const res = await fetch(`${UFSC_CAS}/oauth2.0/profile`, {
+    headers: { Authorization: `Bearer ${cagrAccessToken}` },
+  });
+  if (res.status === 401 || res.status === 403) {
     throw new ConvexError({ code: 'CAGR_TOKEN_EXPIRED' });
   }
-  if (!infoRes.ok) {
+  if (!res.ok) throw new Error(`Falha ao consultar o perfil no CAS UFSC (${res.status}).`);
+
+  const json = (await res.json().catch(() => ({}))) as { id?: unknown; attributes?: unknown };
+  const id = typeof json.id === 'string' || typeof json.id === 'number' ? String(json.id) : '';
+  if (!id.trim()) throw new Error('Perfil do CAS UFSC sem identificador.');
+
+  const attributes: Record<string, unknown> = Array.isArray(json.attributes)
+    ? Object.assign({}, ...json.attributes.filter((a) => a && typeof a === 'object'))
+    : json.attributes && typeof json.attributes === 'object'
+      ? (json.attributes as Record<string, unknown>)
+      : {};
+  const fullName = pickAttribute(attributes, [
+    'nomeSocial',
+    'nome',
+    'nomeCompleto',
+    'name',
+    'displayName',
+    'cn',
+  ]);
+  return { id: id.trim(), fullName, attributeNames: Object.keys(attributes) };
+}
+
+/**
+ * Chave estável da pessoa no idUFSC. O id do CAS pode ser o CPF, que tem poucos valores
+ * possíveis: um hash simples se reverte por força bruta, então é HMAC com segredo do servidor.
+ */
+async function idufscKeyFor(casId: string): Promise<string> {
+  const secret = process.env.IDUFSC_ID_SECRET;
+  if (!secret) throw new Error('IDUFSC_ID_SECRET não configurado no Convex.');
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(casId));
+  return Array.from(new Uint8Array(signature).slice(0, 16))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/** Matrícula (`enrollmentNumber`) da conta que já tem essa chave idUFSC, se houver. */
+type IdUfscLookup = (idufscKey: string) => Promise<string | null>;
+
+/**
+ * Quem tem idUFSC mas o CAGR não reconhece. Se a chave já pertence a uma conta (um aluno
+ * de graduação que foi pra pós, ou o CAGR falhando para um aluno de graduação), entra
+ * nela; senão vira uma conta `idufsc:`. Grade manual nos dois casos.
+ */
+async function fetchIdUfscAccount(
+  cagrAccessToken: string,
+  lookup: IdUfscLookup
+): Promise<FetchedStudent> {
+  const profile = await fetchCasProfile(cagrAccessToken);
+  const idufscKey = await idufscKeyFor(profile.id);
+  const existing = await lookup(idufscKey);
+  if (!existing) {
+    // Para descobrir os atributos que o CAS manda (só os nomes, sem valores pessoais).
+    console.warn('Login idUFSC sem CAGR. Atributos do perfil:', profile.attributeNames);
+  }
+  return {
+    enrollmentNumber: existing ?? `${IDUFSC_ACCOUNT_PREFIX}${idufscKey}`,
+    fullName: profile.fullName || 'Estudante UFSC',
+    nameIsFallback: true,
+    idufscKey,
+    semester: null,
+    subjects: [],
+    cagrLinked: false,
+  };
+}
+
+/**
+ * Aluno + grade do CAGR com o token do próprio aluno. Se o CAGR não reconhece a pessoa
+ * (pós-graduação, por exemplo), cai no perfil do CAS e a grade fica manual. Falha do
+ * CAGR (5xx, rede) continua sendo erro. O perfil do CAS também é lido no caminho normal
+ * para guardar a chave idUFSC: é ela que impede uma segunda conta se o CAGR responder
+ * errado para um aluno de graduação.
+ */
+async function fetchCagrStudent(
+  cagrAccessToken: string,
+  lookup: IdUfscLookup
+): Promise<FetchedStudent> {
+  const authHeaders = { Authorization: `Bearer ${cagrAccessToken}` };
+  const [infoRes, gridRes, profileResult] = await Promise.all([
+    fetch(`${CAGR_API_URL}getInformacaoAluno`, { headers: authHeaders }),
+    fetch(`${CAGR_API_URL}getGradeHorarioAluno`, { headers: authHeaders }),
+    // Melhor esforço: sem o perfil o login do CAGR segue, só não grava a chave.
+    fetchCasProfile(cagrAccessToken)
+      .then((profile) => idufscKeyFor(profile.id))
+      .catch((error: unknown) => {
+        console.warn('Perfil do CAS indisponível no login do CAGR:', String(error));
+        return undefined;
+      }),
+  ]);
+
+  if (infoRes.status >= 500) {
     throw new Error(`Falha ao consultar dados do aluno no CAGR (${infoRes.status}).`);
   }
+  // 401/403, 404 ou uma página de login no lugar do JSON: o perfil do CAS desempata
+  // entre token vencido (erro) e idUFSC sem graduação.
+  const infoData = infoRes.ok
+    ? ((await infoRes.json().catch(() => null)) as Record<string, unknown> | null)
+    : null;
 
-  const infoData = (await infoRes.json()) as Record<string, unknown>;
+  const enrollmentNumber = String(infoData?.matricula ?? infoData?.enrollmentNumber ?? '').trim();
+  const fullName = String(infoData?.nome ?? infoData?.name ?? '').trim();
+  if (!infoData || !enrollmentNumber || !fullName) {
+    if (infoData) {
+      console.warn('CAGR getInformacaoAluno sem matrícula ou nome. Campos:', Object.keys(infoData));
+    }
+    return fetchIdUfscAccount(cagrAccessToken, lookup);
+  }
 
-  const enrollmentNumber = String(infoData.matricula ?? infoData.enrollmentNumber ?? '').trim();
-  const fullName = String(infoData.nome ?? infoData.name ?? '').trim();
   const { course, courseCode } = parseCagrCourse(infoData);
   if (!course) {
     // Ajuda a descobrir o nome real do campo de curso no payload do CAGR (sem valores pessoais).
     console.warn('CAGR getInformacaoAluno sem curso reconhecido. Campos:', Object.keys(infoData));
   }
 
-  if (!enrollmentNumber || !fullName) {
-    throw new Error('Resposta incompleta do CAGR (matrícula ou nome ausente).');
-  }
-
   let semester: number | null = null;
   let subjects: ParsedSubject[] = [];
   if (gridRes.ok) {
-    const parsed = parseCAGRSubjects((await gridRes.json()) as RawCAGRResponse);
-    semester = parsed.semester;
-    subjects = parsed.subjects;
+    const grid = (await gridRes.json().catch(() => null)) as RawCAGRResponse | null;
+    if (grid) {
+      const parsed = parseCAGRSubjects(grid);
+      semester = parsed.semester;
+      subjects = parsed.subjects;
+    }
   }
 
-  return { enrollmentNumber, fullName, course, courseCode, semester, subjects };
+  return {
+    enrollmentNumber,
+    fullName,
+    course,
+    courseCode,
+    semester,
+    subjects,
+    cagrLinked: true,
+    idufscKey: profileResult,
+  };
 }
 
 const toEnrollmentRows = (subjects: ParsedSubject[]) =>
@@ -249,8 +393,19 @@ export const exchangeCagrCode = action({
     }
     await ctx.runMutation(internal.authInternal.refundCagrExchange, { failedShard });
 
-    const { enrollmentNumber, fullName, course, courseCode, semester, subjects } =
-      await fetchCagrStudent(cagrAccessToken);
+    const {
+      enrollmentNumber,
+      fullName,
+      course,
+      courseCode,
+      semester,
+      subjects,
+      cagrLinked,
+      idufscKey,
+      nameIsFallback,
+    } = await fetchCagrStudent(cagrAccessToken, (key) =>
+      ctx.runQuery(internal.authInternal.findEnrollmentByIdufscKey, { idufscKey: key })
+    );
 
     const upserted = await ctx.runMutation(internal.authInternal.upsertUserFromAuth, {
       enrollmentNumber,
@@ -258,6 +413,8 @@ export const exchangeCagrCode = action({
       course,
       courseCode,
       campus: args.campus,
+      idufscKey,
+      keepExistingName: nameIsFallback,
     });
 
     if (semester !== null && subjects.length > 0) {
@@ -283,6 +440,7 @@ export const exchangeCagrCode = action({
       refreshToken,
       expiresAt,
       cagrAccessToken,
+      cagrLinked,
       user: {
         id: enrollmentNumber,
         convexUserId: upserted.userId,
@@ -365,6 +523,7 @@ export const loginDemoReviewer = action({
       refreshToken,
       expiresAt,
       cagrAccessToken: null,
+      cagrLinked: true,
       user: {
         id: enrollmentNumber,
         convexUserId: upserted.userId,
@@ -387,7 +546,10 @@ export const loginDemoReviewer = action({
  */
 export const syncEnrollmentsFromCagr = action({
   args: { cagrAccessToken: v.string() },
-  handler: async (ctx, args): Promise<{ semester: number | null; subjects: ParsedSubject[] }> => {
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ semester: number | null; subjects: ParsedSubject[]; cagrLinked: boolean }> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error('UNAUTHENTICATED');
     const userId = identity.subject as Id<'users'>;
@@ -402,7 +564,9 @@ export const syncEnrollmentsFromCagr = action({
     });
     if (!user) throw new Error('UNAUTHENTICATED');
 
-    const student = await fetchCagrStudent(args.cagrAccessToken);
+    const student = await fetchCagrStudent(args.cagrAccessToken, (key) =>
+      ctx.runQuery(internal.authInternal.findEnrollmentByIdufscKey, { idufscKey: key })
+    );
     if (student.enrollmentNumber !== user.enrollmentNumber) {
       throw new ConvexError({ code: 'CAGR_ACCOUNT_MISMATCH' });
     }
@@ -415,7 +579,11 @@ export const syncEnrollmentsFromCagr = action({
         subjects: toEnrollmentRows(student.subjects),
       });
     }
-    return { semester: student.semester, subjects: student.subjects };
+    return {
+      semester: student.semester,
+      subjects: student.subjects,
+      cagrLinked: student.cagrLinked,
+    };
   },
 });
 

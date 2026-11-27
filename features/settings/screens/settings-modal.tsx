@@ -61,6 +61,7 @@ export const SettingsModal = () => {
     language,
     setLanguage,
     isGuest,
+    user,
   } = useEnvironmentStore();
   const permission = useNotificationPermission();
   const { rebuild } = useRebuildSchedule();
@@ -448,7 +449,8 @@ export const SettingsModal = () => {
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
           </TouchableOpacity>
 
-          {!isGuest && (
+          {/* Recarregar a grade só faz sentido para quem tem grade no CAGR. */}
+          {!isGuest && user?.cagrLinked !== false && (
             <TouchableOpacity
               onPress={handleScheduleActions}
               className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">

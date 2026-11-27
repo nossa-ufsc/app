@@ -37,6 +37,11 @@ export default defineSchema({
     course: v.optional(v.string()),
     /** Código do curso no CAGR — chave das futuras comunidades de curso. */
     courseCode: v.optional(v.string()),
+    /**
+     * HMAC do id do idUFSC (CAS), gravado a cada login. Liga a conta à pessoa quando o
+     * CAGR não a reconhece (pós, ou o CAGR respondendo errado). Nunca sai do servidor.
+     */
+    idufscKey: v.optional(v.string()),
     campus: v.optional(campusValidator),
     socialLinks: v.optional(socialLinksValidator),
     privacy: userPrivacyValidator,
@@ -60,6 +65,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index('by_enrollment', ['enrollmentNumber'])
+    .index('by_idufsc_key', ['idufscKey'])
     .index('by_campus', ['campus'])
     .index('by_course', ['courseCode']),
 

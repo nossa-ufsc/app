@@ -26,6 +26,20 @@ const MAX_SUBJECTS = 40;
  */
 export const DEMO_ROOM_SEMESTER = 10001;
 
+/** Conta que já tem essa chave idUFSC. Prefere a do CAGR, se a pessoa tiver as duas. */
+export const findEnrollmentByIdufscKey = internalQuery({
+  args: { idufscKey: v.string() },
+  handler: async (ctx, args): Promise<string | null> => {
+    const users = await ctx.db
+      .query('users')
+      .withIndex('by_idufsc_key', (q) => q.eq('idufscKey', args.idufscKey))
+      .take(5);
+    const active = users.filter((u) => !u.enrollmentNumber.startsWith('deleted:'));
+    const cagr = active.find((u) => !u.enrollmentNumber.startsWith('idufsc:'));
+    return (cagr ?? active[0])?.enrollmentNumber ?? null;
+  },
+});
+
 export const upsertUserFromAuth = internalMutation({
   args: {
     enrollmentNumber: v.string(),
@@ -34,6 +48,10 @@ export const upsertUserFromAuth = internalMutation({
     courseCode: v.optional(v.string()),
     campus: v.optional(campusValidator),
     isReviewerDemo: v.optional(v.boolean()),
+    /** Chave idUFSC (HMAC do id do CAS): liga a conta à pessoa mesmo sem o CAGR. */
+    idufscKey: v.optional(v.string()),
+    /** O nome veio do CAS ou é o genérico: só vale para conta nova. */
+    keepExistingName: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
@@ -48,7 +66,12 @@ export const upsertUserFromAuth = internalMutation({
       if (existing.suspendedAt) throw new Error('ACCOUNT_SUSPENDED');
       // Só grava o que mudou: cada escrita no usuário re-executa os feeds que mostram o autor.
       const changes = {
-        ...(existing.fullName !== args.fullName ? { fullName: args.fullName } : {}),
+        ...(!args.keepExistingName && existing.fullName !== args.fullName
+          ? { fullName: args.fullName }
+          : {}),
+        ...(args.idufscKey && existing.idufscKey !== args.idufscKey
+          ? { idufscKey: args.idufscKey }
+          : {}),
         ...(args.course &&
         (existing.course !== args.course || existing.courseCode !== args.courseCode)
           ? coursePatch
@@ -71,6 +94,7 @@ export const upsertUserFromAuth = internalMutation({
       enrollmentNumber: args.enrollmentNumber,
       fullName: args.fullName,
       displayName,
+      ...(args.idufscKey ? { idufscKey: args.idufscKey } : {}),
       ...coursePatch,
       campus: args.campus,
       privacy: {

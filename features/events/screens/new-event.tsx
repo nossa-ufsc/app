@@ -197,10 +197,12 @@ export const NewEvent = () => {
             variant="subhead"
             color="primary"
             className="bg-destructive/20 mt-2 rounded-lg px-4 py-2">
-            {t('events.publishDisclaimer', {
-              name: user!.name,
-              enrollment: user!.enrollmentNumber,
-            })}
+            {user!.cagrLinked === false
+              ? t('events.publishDisclaimerNoEnrollment', { name: user!.name })
+              : t('events.publishDisclaimer', {
+                  name: user!.name,
+                  enrollment: user!.enrollmentNumber,
+                })}
           </Text>
         </Container>
       </>

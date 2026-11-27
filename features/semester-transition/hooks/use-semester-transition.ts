@@ -25,12 +25,14 @@ export const useSemesterTransition = () => {
   const campus = useEnvironmentStore((state) => state.campus);
   const isAuthenticated = useEnvironmentStore((state) => state.isAuthenticated);
   const isGuest = useEnvironmentStore((state) => state.isGuest);
+  const cagrLinked = useEnvironmentStore((state) => state.user?.cagrLinked !== false);
   const notificationsEnabled = useEnvironmentStore((state) => state.notificationsEnabled);
   const snoozedUntil = useSemesterTransitionStore((state) => state.snoozedUntil);
   const { t } = useTranslation();
 
-  // Convidado não tem login no CAGR; sem semestre salvo não há com o que comparar.
-  const enabled = isAuthenticated && !isGuest && !!campus && semester !== null;
+  // Convidado e quem entrou sem CAGR (pós) não têm grade para trazer; sem semestre
+  // salvo não há com o que comparar.
+  const enabled = isAuthenticated && !isGuest && cagrLinked && !!campus && semester !== null;
   const keys = useMemo(() => candidateSemesterKeys(new Date()), []);
 
   const queries = useQueries({

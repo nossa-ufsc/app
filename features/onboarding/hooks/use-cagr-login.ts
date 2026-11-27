@@ -188,6 +188,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       refreshToken: string;
       expiresAt: number;
       cagrAccessToken: string | null;
+      cagrLinked: boolean;
       user: {
         id: string;
         convexUserId: string;
@@ -216,11 +217,13 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       name: payload.user.name,
       displayName: payload.user.displayName,
       enrollmentNumber: payload.user.enrollmentNumber,
+      cagrLinked: payload.cagrLinked,
     };
 
     setUser(user);
     // Na recarga da grade quem decide se aplica é o `reloadSubjects` (ver `minSemester`).
-    if (applySchedule) {
+    // Sem CAGR a grade é a que a pessoa montou à mão: não mexe.
+    if (applySchedule && payload.cagrLinked) {
       if (payload.semester !== null) {
         setSemester(payload.semester);
       }
@@ -324,6 +327,10 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
 
       setTimeout(() => {
         setIsAuthenticated(true);
+        // Só na conta nova: quem já montou a grade à mão não precisa ver de novo.
+        if (!result.cagrLinked && result.user.isNewUser) {
+          Alert.alert(t('cagrLogin.noCagrTitle'), t('cagrLogin.noCagrMessage'));
+        }
         if (!result.user.profileCompleted) {
           router.replace('/profile-setup');
         } else {
@@ -378,6 +385,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
         await applyAuthenticatedPayload(exchanged, { applySchedule: false });
         if (
           pending.purpose === 'reload' &&
+          exchanged.cagrLinked &&
           semesterReached(exchanged.semester, pending.minSemester)
         ) {
           await applySchedule(exchanged.semester, exchanged.subjects);
@@ -468,7 +476,11 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
 
       const exchanged = await exchangeCode(auth.code, auth.codeVerifier);
       await applyAuthenticatedPayload(exchanged, { applySchedule: false });
-      return { semester: exchanged.semester, subjects: exchanged.subjects };
+      return {
+        semester: exchanged.semester,
+        subjects: exchanged.subjects,
+        cagrLinked: exchanged.cagrLinked,
+      };
     } finally {
       reauthWaiter = null;
       // Um deep link tardio fica sem pedido pendente e é ignorado (só o app morto mantém).
@@ -490,7 +502,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     try {
       const token = await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
 
-      let fetched: { semester: number | null; subjects: Subject[] } | null = null;
+      let fetched: { semester: number | null; subjects: Subject[]; cagrLinked: boolean } | null =
+        null;
       if (token && isConvexConfigured) {
         try {
           // O servidor lê a grade no CAGR e atualiza as matrículas (salas de matéria).
@@ -507,7 +520,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       }
 
       // Fora do try acima: um erro aqui não deve abrir o login do CAS à toa.
-      const applied = semesterReached(fetched.semester, minSemester);
+      // Sem CAGR (pós, por exemplo) não há grade para trazer: a manual fica.
+      const applied = fetched.cagrLinked && semesterReached(fetched.semester, minSemester);
       if (applied) {
         await applySchedule(fetched.semester, fetched.subjects);
       }

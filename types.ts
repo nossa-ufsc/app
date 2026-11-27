@@ -59,6 +59,11 @@ export interface User {
   name: string;
   displayName?: string;
   enrollmentNumber: string;
+  /**
+   * false: entrou pelo idUFSC sem graduação no CAGR (pós, por exemplo) e a grade é
+   * manual. Ausente nas contas antigas, que são todas do CAGR.
+   */
+  cagrLinked?: boolean;
 }
 
 export interface AbsenceEntry {

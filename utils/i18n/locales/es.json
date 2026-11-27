@@ -415,6 +415,7 @@
     "createEventFailed": "No se pudo crear el evento. Inténtalo de nuevo.",
     "previewDisclaimer": "Revisa que la información esté correcta antes de enviar. Tu nombre se mostrará como creador del evento.",
     "publishDisclaimer": "Tu evento será revisado por el equipo antes de aparecer en la app. Al enviar, aceptas ser responsable del contenido.\n\nTu nombre ({{name}}) y matrícula ({{enrollment}}) serán almacenados.",
+    "publishDisclaimerNoEnrollment": "Tu evento será revisado por el equipo antes de aparecer en la app. Al enviar, aceptas ser responsable del contenido.\n\nTu nombre ({{name}}) y tu cuenta idUFSC serán almacenados.",
     "emptyTitle": "Aún no hay eventos",
     "emptySubtitle": "Todavía no hay eventos en tu campus. ¿Conoces alguno? Compártelo aquí.",
     "emptyAction": "Compartir un evento",
@@ -849,7 +850,9 @@
     "authCancelled": "Autenticación cancelada por el usuario.",
     "authFailed": "No se pudo autenticar. Inténtalo de nuevo.",
     "loginFailedTitle": "No se pudo entrar",
-    "loginFailedMessage": "No pudimos conectar con el CAGR ahora. Revisa tu conexión e inténtalo de nuevo en un momento."
+    "loginFailedMessage": "No pudimos conectar con el CAGR ahora. Revisa tu conexión e inténtalo de nuevo en un momento.",
+    "noCagrTitle": "Tu horario no vino del CAGR",
+    "noCagrMessage": "No encontramos una matrícula de grado en tu idUFSC. Si eres de posgrado, agrega tus materias a mano. El resto de la app funciona normal."
   },
   "news": {
     "header": "Novedades",
