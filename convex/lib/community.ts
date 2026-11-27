@@ -112,13 +112,27 @@ export function createAuthorLoader(ctx: DbCtx) {
   };
 }
 
+/**
+ * Pessoas com bloqueio em qualquer sentido: quem eu bloqueei e quem me bloqueou. Um some
+ * para o outro nas listas (posts, comentários, colegas, presença). Quem me bloqueou é
+ * limitado ao mesmo teto, para a leitura continuar barata.
+ */
 export async function getBlockedIds(ctx: DbCtx, viewerId: Id<'users'> | undefined) {
   if (!viewerId) return new Set<string>();
-  const rows = await ctx.db
-    .query('blocks')
-    .withIndex('by_pair', (q) => q.eq('blockerId', viewerId))
-    .take(LIMITS.maxBlockedUsers);
-  return new Set<string>(rows.map((row) => row.blockedUserId));
+  const [mine, againstMe] = await Promise.all([
+    ctx.db
+      .query('blocks')
+      .withIndex('by_pair', (q) => q.eq('blockerId', viewerId))
+      .take(LIMITS.maxBlockedUsers),
+    ctx.db
+      .query('blocks')
+      .withIndex('by_blocked', (q) => q.eq('blockedUserId', viewerId))
+      .take(LIMITS.maxBlockedUsers),
+  ]);
+  return new Set<string>([
+    ...mine.map((row) => row.blockedUserId),
+    ...againstMe.map((row) => row.blockerId),
+  ]);
 }
 
 /**

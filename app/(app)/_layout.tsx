@@ -54,6 +54,15 @@ export default function AppLayout() {
           }}
         />
         <Stack.Screen
+          name="event-attendees/[id]"
+          options={{
+            // Título padrão também para o ErrorBoundary (a tela troca por "Quem foi").
+            title: t('attendance.title'),
+            headerBackButtonDisplayMode: 'minimal',
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
           name="new-event"
           options={{
             presentation: 'modal',

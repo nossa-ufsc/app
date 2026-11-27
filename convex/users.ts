@@ -15,6 +15,7 @@ import { isValidImage } from './lib/verifyAttachment';
 import { IMAGE_TYPES } from './lib/attachmentRules';
 import { generateUploadUrl } from './uploads';
 import { revokeAllSessions } from './authInternal';
+import { removeAttendee } from './lib/attendance';
 import { loadStoredImage, moderateImage, moderateText, type ModerationResult } from './moderation';
 import { campusValidator, socialLinksValidator, userPrivacyValidator } from './validators';
 
@@ -30,6 +31,7 @@ export const me = query({
       fullName: user.fullName,
       privacy: user.privacy,
       acceptedGuidelinesAt: user.acceptedGuidelinesAt ?? null,
+      attendanceNoticeAt: user.attendanceNoticeAt ?? null,
       profileCompletedAt: user.profileCompletedAt ?? null,
       pushPrefs: {
         replies: user.pushPrefs?.replies !== false,
@@ -404,12 +406,18 @@ export const purgeUserData = internalMutation({
           .take(PURGE_BATCH)),
       ];
       await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
+      // Presenças em eventos: em série, porque cada uma desconta dos mesmos contadores.
+      const attendance = await ctx.db
+        .query('eventAttendees')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .take(PURGE_BATCH);
+      for (const row of attendance) await removeAttendee(ctx, row);
       const uploads = await ctx.db
         .query('uploads')
         .withIndex('by_owner', (q) => q.eq('ownerId', userId))
         .take(PURGE_BATCH);
       for (const upload of uploads) await releaseUpload(ctx, upload.storageId);
-      await next(rows.length + uploads.length > 0 ? 'private' : 'posts');
+      await next(rows.length + attendance.length + uploads.length > 0 ? 'private' : 'posts');
       return;
     }
 

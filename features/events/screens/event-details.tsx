@@ -1,6 +1,6 @@
 import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Image } from '@/ui/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,12 @@ import { isOngoing } from '../utils/event-list';
 import { eventImageSource } from '../utils/event-image';
 import { EventDescription } from '../components/event-description';
 import { EventTickets } from '../components/event-tickets';
+import { EventAttendance } from '../components/event-attendance';
+import { CTA_HEIGHT, EventActionBar } from '../components/event-action-bar';
+import { useEventAttendance } from '../hooks/use-event-attendance';
+import { useActionSheet } from '@/ui/action-sheet';
+import { useToast } from '@/ui/toast';
+import { communityErrorMessage } from '@/features/community/utils/community';
 import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import { useCalendar } from '@/features/calendar/hooks/use-calendar';
 import { useCalendarColors } from '@/features/calendar/hooks/use-calendar-colors';
@@ -37,7 +43,6 @@ import {
 } from '@/features/calendar/components/color-swatch-picker';
 import { animateNextLayout } from '@/utils/reduce-motion';
 
-const CTA_HEIGHT = 48;
 const MAX_TAGS = 10;
 const TOAST_VISIBLE_MS = 1500;
 
@@ -132,7 +137,6 @@ const instagramHandle = (url: string) => {
 export const EventDetails = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
-  const brand = useBrand();
   const { bottom } = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: event, isLoading } = useEvent(id);
@@ -143,6 +147,20 @@ export const EventDetails = () => {
   const palette = useCalendarColors();
   const colorName = useColorName();
   const [colorOpen, setColorOpen] = useState(false);
+  const attendance = useEventAttendance(event?.id);
+  const actionSheet = useActionSheet();
+  // Momento "Presença confirmada" em destaque antes da barra voltar ao normal.
+  const [celebrating, setCelebrating] = useState(false);
+  const celebrateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => clearTimeout(celebrateTimer.current ?? undefined), []);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    []
+  );
+  const globalToast = useToast();
 
   const saved = !!event && isEventSaved(event.id);
   const savedRecord = event ? getSavedEvent(event.id) : undefined;
@@ -167,6 +185,101 @@ export const EventDetails = () => {
       console.warn('Falha ao salvar evento no calendário:', error);
       setToast({ id: Date.now(), label: t('common.actionFailed') });
     }
+  };
+
+  // Sem esperar o servidor: offline a mutation fica na fila até reconectar, e a
+  // atualização otimista já mostra a presença. `setAttending` grava um valor (não
+  // alterna), então toques seguidos chegam ao servidor na ordem e sem efeito dobrado.
+  const confirmAttendance = (acknowledgeNotice?: boolean) => {
+    if (!event) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCelebrating(true);
+    clearTimeout(celebrateTimer.current ?? undefined);
+    celebrateTimer.current = setTimeout(() => setCelebrating(false), 1100);
+
+    // Quem vai quer o evento na agenda; cancelar a presença não tira de lá. A agenda
+    // é local, então salva na hora; se o servidor recusar, desfaz o que salvou aqui.
+    const savedNow = !saved;
+    const saving = savedNow
+      ? saveEvent(event).catch(() => ({ reminderFailed: true }))
+      : Promise.resolve(null);
+
+    let rejected = false;
+    const request = attendance.setAttending(true, acknowledgeNotice).then(
+      () => 'ok' as const,
+      async (error) => {
+        rejected = true;
+        if (savedNow) {
+          await saving;
+          await unsaveEvent(event.id).catch(() => {});
+        }
+        if (!mounted.current) {
+          // Resposta atrasada (offline) com a tela já fechada: aviso discreto, sem Alert.
+          globalToast.show({ message: communityErrorMessage(t, error) });
+          return;
+        }
+        clearTimeout(celebrateTimer.current ?? undefined);
+        setCelebrating(false);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        Alert.alert(t('common.error'), communityErrorMessage(t, error));
+      }
+    );
+
+    if (!savedNow) return;
+    // Espera um instante pela resposta: recusa rápida não mostra "adicionado". Offline,
+    // o aviso sai assim mesmo (a presença fica na fila).
+    const wait = new Promise((resolve) => setTimeout(resolve, 1500));
+    Promise.all([saving, Promise.race([request, wait])]).then(([result]) => {
+      if (rejected || !mounted.current) return;
+      setToast({
+        id: Date.now(),
+        label: result?.reminderFailed
+          ? t('calendarItemSheet.reminderFailed')
+          : t('events.addedToCalendar'),
+      });
+    });
+  };
+
+  const handleAttendancePress = () => {
+    const summary = attendance.summary;
+    if (!summary || celebrating) return;
+
+    if (summary.attending) {
+      actionSheet.show({
+        title: t('attendance.cancelTitle'),
+        message: t('attendance.cancelMessage'),
+        actions: [
+          {
+            label: t('attendance.cancel'),
+            destructive: true,
+            onPress: () => {
+              setToast({ id: Date.now(), label: t('attendance.cancelledToast') });
+              attendance.setAttending(false).catch((error) => {
+                if (mounted.current)
+                  Alert.alert(t('common.error'), communityErrorMessage(t, error));
+                else globalToast.show({ message: communityErrorMessage(t, error) });
+              });
+            },
+          },
+        ],
+        cancel: true,
+      });
+      return;
+    }
+
+    if (summary.needsNotice) {
+      // Primeira vez: avisa que nome, foto e curso ficam visíveis antes de confirmar.
+      actionSheet.show({
+        title: t('attendance.noticeTitle'),
+        message: t('attendance.noticeBody'),
+        badge: { label: t('attendance.noticeBadge'), icon: 'time-outline' },
+        primary: { label: t('attendance.confirm'), onPress: () => confirmAttendance(true) },
+        cancel: true,
+      });
+      return;
+    }
+
+    confirmAttendance();
   };
 
   const openExternal = async (url: string) => {
@@ -218,9 +331,14 @@ export const EventDetails = () => {
   ]
     .filter(Boolean)
     .join(' · ');
-  const bottomBarHeight = hasTickets
-    ? CTA_HEIGHT + 12 + Math.max(bottom, 12)
-    : Math.max(bottom, 16);
+  // `endsAt` do servidor trata datas sem hora como o dia inteiro; sem ele, a data crua.
+  const ended = (attendance.summary?.endsAt ?? new Date(event.end_date).getTime()) < Date.now();
+  // O botão já aparece enquanto o resumo carrega (desabilitado), para a barra não pular.
+  const canAttend =
+    !ended && attendance.enabled && (attendance.isLoading || attendance.summary !== null);
+  const attending = !!attendance.summary?.attending;
+  const showBar = hasTickets || canAttend;
+  const bottomBarHeight = showBar ? CTA_HEIGHT + 12 + Math.max(bottom, 12) : Math.max(bottom, 16);
   const description = event.description?.trim();
   // Tags vêm em pt-BR cru da fonte; compara com o id da categoria e com o rótulo pt-BR
   // (não com o rótulo traduzido, senão em en/es o badge "Talk" vem junto do chip "palestra").
@@ -352,6 +470,10 @@ export const EventDetails = () => {
               )}
             </Group>
 
+            {attendance.summary && (
+              <EventAttendance eventId={event.id} summary={attendance.summary} ended={ended} />
+            )}
+
             {tickets && <EventTickets tickets={tickets} />}
 
             {!!description && (
@@ -380,23 +502,23 @@ export const EventDetails = () => {
       <SaveButton saved={saved} onPress={toggleSaved} />
       {toast && <SaveToast key={toast.id} label={toast.label} />}
 
-      {hasTickets && (
-        <View
-          className="absolute bottom-0 left-0 right-0 border-t border-border bg-background px-4 pt-3"
-          style={{ paddingBottom: Math.max(bottom, 12) }}>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => openExternal(event.ticket_url!)}
-            className="items-center justify-center rounded-xl active:opacity-85"
-            style={{ height: CTA_HEIGHT, backgroundColor: brand.fill, borderCurve: 'continuous' }}>
-            <Text
-              className="text-[17px] font-semibold text-white"
-              maxFontSizeMultiplier={1.25}
-              numberOfLines={1}>
-              {ctaLabel}
-            </Text>
-          </Pressable>
-        </View>
+      {showBar && (
+        <EventActionBar
+          bottomInset={bottom}
+          attendance={
+            canAttend
+              ? {
+                  attending,
+                  celebrating,
+                  disabled: !attendance.summary,
+                  onPress: handleAttendancePress,
+                }
+              : null
+          }
+          tickets={
+            hasTickets ? { label: ctaLabel, onPress: () => openExternal(event.ticket_url!) } : null
+          }
+        />
       )}
     </View>
   );

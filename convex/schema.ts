@@ -45,6 +45,8 @@ export default defineSchema({
     /** Suspensão pela moderação (rota /admin/moderation): bloqueia login, sessão e publicação. */
     suspendedAt: v.optional(v.number()),
     acceptedGuidelinesAt: v.optional(v.number()),
+    /** Quando viu o aviso de que a presença em eventos fica visível (aparece uma vez). */
+    attendanceNoticeAt: v.optional(v.number()),
     profileCompletedAt: v.optional(v.number()),
     /** Categorias de push da comunidade; ausente = ligada. */
     pushPrefs: v.optional(
@@ -162,6 +164,36 @@ export default defineSchema({
     .index('by_status_created', ['status', 'createdAt'])
     .index('by_creator', ['createdByUserId', 'createdAt'])
     .index('by_external_id', ['externalId']),
+
+  /**
+   * "Confirmar presença" em eventos: público para quem está logado, apagado 3 dias depois
+   * do fim do evento (`eventAttendance.purgeEnded`). `courseCode` é copiado do usuário para
+   * listar primeiro quem é do curso de quem olha.
+   */
+  eventAttendees: defineTable({
+    eventId: v.id('events'),
+    userId: v.id('users'),
+    courseCode: v.optional(v.string()),
+    /** Fim do evento em ms, copiado para o cron de limpeza (revalidado contra o evento). */
+    eventEndsAt: v.number(),
+    createdAt: v.number(),
+  })
+    .index('by_event_user', ['eventId', 'userId'])
+    .index('by_event_created', ['eventId', 'createdAt'])
+    .index('by_event_course_created', ['eventId', 'courseCode', 'createdAt'])
+    .index('by_ends', ['eventEndsAt'])
+    .index('by_user', ['userId']),
+
+  /**
+   * Contadores de presença fora do documento do evento: escrever no evento re-executaria a
+   * lista de eventos do campus inteiro. `courseCode` ausente = total do evento (fica depois
+   * da limpeza, só o número); com valor = quantos daquele curso.
+   */
+  eventAttendanceCounts: defineTable({
+    eventId: v.id('events'),
+    courseCode: v.optional(v.string()),
+    count: v.number(),
+  }).index('by_event_course', ['eventId', 'courseCode']),
 
   /**
    * Motor único de postagens: cobre o Fórum Geral (`scope: 'general'`)
@@ -324,7 +356,10 @@ export default defineSchema({
     blockerId: v.id('users'),
     blockedUserId: v.id('users'),
     createdAt: v.number(),
-  }).index('by_pair', ['blockerId', 'blockedUserId']),
+  })
+    .index('by_pair', ['blockerId', 'blockedUserId'])
+    // Quem me bloqueou: o bloqueio vale nos dois sentidos nas listas.
+    .index('by_blocked', ['blockedUserId', 'blockerId']),
 
   /**
    * Calendário colaborativo da turma: alunos compartilham datas de provas/trabalhos

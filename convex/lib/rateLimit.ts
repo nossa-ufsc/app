@@ -25,6 +25,8 @@ export const RATE_LIMITS = {
   moderation: { rate: 40, period: HOUR, capacity: 15 },
   vote: { rate: 60, period: MINUTE, capacity: 30 },
   save: { rate: 60, period: MINUTE, capacity: 30 },
+  /** Confirmar/cancelar presença em evento (cada toque re-executa a lista de quem vai). */
+  attendance: { rate: 30, period: HOUR, capacity: 15 },
   report: { rate: 10, period: HOUR, capacity: 10 },
   block: { rate: 20, period: HOUR, capacity: 10 },
   /** URLs de upload. Um post pode levar até 7 arquivos (4 imagens + 3 documentos). */

@@ -36,4 +36,12 @@ crons.daily(
   {}
 );
 
+// Presença em eventos: os nomes saem 3 dias depois do fim (só o total fica).
+crons.daily(
+  'purge ended event attendance',
+  { hourUTC: 8, minuteUTC: 30 },
+  internal.eventAttendance.purgeEnded,
+  {}
+);
+
 export default crons;

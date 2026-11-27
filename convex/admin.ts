@@ -1,6 +1,7 @@
 import { v } from 'convex/values';
 import { internalMutation, internalQuery, type QueryCtx } from './_generated/server';
 import { revokeAllSessions } from './authInternal';
+import { removeAttendee } from './lib/attendance';
 
 /**
  * Moderação humana da comunidade, pela rota POST /admin/moderation (ADMIN_API_KEY).
@@ -150,7 +151,16 @@ export const setSuspended = internalMutation({
       suspendedAt: args.suspended ? Date.now() : undefined,
       updatedAt: Date.now(),
     });
-    if (args.suspended) await revokeAllSessions(ctx, user._id);
+    if (args.suspended) {
+      await revokeAllSessions(ctx, user._id);
+      // Presenças saem dos contadores (a lista já escondia a conta suspensa). Não voltam
+      // se a conta for reativada.
+      const attendance = await ctx.db
+        .query('eventAttendees')
+        .withIndex('by_user', (q) => q.eq('userId', user._id))
+        .take(500);
+      for (const row of attendance) await removeAttendee(ctx, row);
+    }
     return { ok: true as const, displayName: user.displayName };
   },
 });
