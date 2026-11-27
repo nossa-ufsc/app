@@ -8,14 +8,11 @@ import {
   CalendarColor,
   CalendarColorKind,
   CalendarTypeColorPrefs,
+  EventCategoryFilter,
 } from '@/types';
-import { ExtensionStorage } from '@bacons/apple-targets';
-import { convertSubjectsToWidgetFormat } from './subjects-to-widget-adapter';
 import { i18n, detectDeviceLanguage, SupportedLanguage } from './i18n';
 
 import { MMKV } from 'react-native-mmkv';
-
-const extStorage = new ExtensionStorage('group.nossa-ufsc.data');
 
 const persistedEnvironmentStorage = new MMKV({
   id: 'environment-storage',
@@ -63,6 +60,9 @@ interface EnvironmentState {
   setLanguage: (language: SupportedLanguage | null) => void;
   calendarTypeColors: CalendarTypeColorPrefs;
   setCalendarTypeColor: (kind: CalendarColorKind, color: CalendarColor | undefined) => void;
+  // Filtro padrão de tipo de evento na seção "No campus" da tela inicial.
+  homeEventCategory: EventCategoryFilter;
+  setHomeEventCategory: (category: EventCategoryFilter) => void;
 }
 
 const systemStorageZustandAdadpter = {
@@ -100,10 +100,8 @@ export const useEnvironmentStore = create<EnvironmentState>()(
       },
 
       setSubjects: (subjects) => {
+        // Os widgets são atualizados por `useWidgetSync` quando `subjects` muda.
         set({ subjects });
-
-        const widgetData = convertSubjectsToWidgetFormat(subjects);
-        extStorage.set('subjects', JSON.stringify(widgetData));
       },
 
       setIsAuthenticated: (isAuthenticated) => {
@@ -150,6 +148,7 @@ export const useEnvironmentStore = create<EnvironmentState>()(
           notificationsEnabled: true,
           campus: Campus.FLORIANOPOLIS,
           menuRestaurant: null,
+          homeEventCategory: 'all',
           isGuest: false,
         });
       },
@@ -179,6 +178,11 @@ export const useEnvironmentStore = create<EnvironmentState>()(
           else delete next[kind];
           return { calendarTypeColors: next };
         });
+      },
+
+      homeEventCategory: 'all',
+      setHomeEventCategory: (homeEventCategory) => {
+        set({ homeEventCategory });
       },
     }),
     {
