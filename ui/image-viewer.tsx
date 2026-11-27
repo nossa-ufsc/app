@@ -1,5 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, StatusBar, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Modal,
+  Platform,
+  Pressable,
+  Share,
+  StatusBar,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { File, Paths } from 'expo-file-system';
+import { useTranslation } from 'react-i18next';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   clamp,
@@ -11,7 +24,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { ExpoImage, type ImageSource } from '@/ui/image';
 import { useColorScheme } from '@/utils/use-color-scheme';
+
+const AnimatedImage = Animated.createAnimatedComponent(ExpoImage);
 
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
@@ -21,17 +37,57 @@ const DISMISS_DISTANCE = 120;
 const SPRING = { damping: 20, stiffness: 200 };
 
 interface ImageViewerProps {
-  uri: string;
+  /** Remota (`{ uri }`) ou empacotada (`require(...)`, ex.: a imagem padrão de eventos). */
+  source: ImageSource;
   visible: boolean;
   onClose: () => void;
   accessibilityLabel?: string;
 }
 
+const extensionOf = (uri: string) => /\.(jpe?g|png|webp|heic|gif)(?:\?|$)/i.exec(uri)?.[1] ?? 'jpg';
+
+/** URL de uma fonte remota (`{ uri }` ou string); vazio para imagem empacotada. */
+const uriOf = (source: ImageSource) => {
+  if (typeof source === 'string') return source;
+  if (source && typeof source === 'object' && 'uri' in source) return source.uri ?? '';
+  return '';
+};
+
+/**
+ * Abre a folha de compartilhar do sistema com a imagem: no iOS ela já traz "Salvar
+ * imagem" (vai para Fotos), sem biblioteca nativa extra. Usa o arquivo que o expo-image
+ * já tem em disco e só baixa de novo se ele não estiver lá. No Android a folha recebe
+ * só o link.
+ */
+async function shareImage(uri: string) {
+  if (Platform.OS !== 'ios') {
+    await Share.share({ message: uri });
+    return;
+  }
+  const target = new File(Paths.cache, `nossa-ufsc-${Date.now()}.${extensionOf(uri)}`);
+  const cachedPath = await ExpoImage.getCachePathAsync(uri).catch(() => null);
+  const cached = cachedPath
+    ? new File(cachedPath.startsWith('file://') ? cachedPath : `file://${cachedPath}`)
+    : null;
+  if (cached?.exists) {
+    cached.copy(target);
+    await Share.share({ url: target.uri });
+    return;
+  }
+  const saved = await File.downloadFileAsync(uri, target);
+  await Share.share({ url: saved.uri });
+}
+
 /**
  * Visualizador de imagem em tela cheia: pinça pra dar zoom (em torno dos dedos),
- * arrasta quando ampliada, toque duplo alterna o zoom e arrastar pra baixo fecha.
+ * arrasta quando ampliada, toque duplo alterna o zoom e arrastar pra baixo fecha. Imagem
+ * remota ganha o botão de compartilhar/salvar no canto direito.
  */
-export const ImageViewer = ({ uri, visible, onClose, accessibilityLabel }: ImageViewerProps) => {
+export const ImageViewer = ({ source, visible, onClose, accessibilityLabel }: ImageViewerProps) => {
+  const { t } = useTranslation();
+  const uri = uriOf(source);
+  const remote = /^https?:\/\//.test(uri);
+  const [sharing, setSharing] = useState(false);
   const { width: W, height: H } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const { colors, isDarkColorScheme } = useColorScheme();
@@ -40,15 +96,14 @@ export const ImageViewer = ({ uri, visible, onClose, accessibilityLabel }: Image
   useEffect(() => {
     if (!visible) return;
     let alive = true;
-    Image.getSize(
-      uri,
-      (w, h) => alive && setSize({ w, h }),
-      () => alive && setSize({ w: W, h: H })
-    );
+    // Lê do cache do expo-image (a imagem já apareceu na tela antes de abrir aqui).
+    ExpoImage.loadAsync(source as string | number, { maxWidth: W * 2, maxHeight: H * 2 })
+      .then((ref) => alive && setSize({ w: ref.width, h: ref.height }))
+      .catch(() => alive && setSize({ w: W, h: H }));
     return () => {
       alive = false;
     };
-  }, [uri, visible, W, H]);
+  }, [source, visible, W, H]);
 
   // Tamanho da imagem "contida" na tela (o que se vê com zoom 1x).
   const fit = size ? Math.min(W / size.w, H / size.h) : 1;
@@ -190,11 +245,11 @@ export const ImageViewer = ({ uri, visible, onClose, accessibilityLabel }: Image
             accessible
             accessibilityRole="image"
             accessibilityLabel={accessibilityLabel}>
-            <Animated.Image
-              source={{ uri }}
+            <AnimatedImage
+              source={source}
               style={[{ width: dispW, height: dispH }, imageStyle]}
-              resizeMode="contain"
-              accessibilityIgnoresInvertColors
+              contentFit="contain"
+              cachePolicy="memory-disk"
             />
           </View>
         </GestureDetector>
@@ -206,6 +261,44 @@ export const ImageViewer = ({ uri, visible, onClose, accessibilityLabel }: Image
           style={{ top: top + 12 }}>
           <Ionicons name="close" size={22} color="white" />
         </Pressable>
+        {remote ? (
+          <Pressable
+            onPress={async () => {
+              Haptics.selectionAsync();
+              setSharing(true);
+              try {
+                await shareImage(uri);
+              } catch (error) {
+                console.error('Error sharing image:', error);
+                Alert.alert(t('common.error'), t('imageViewer.saveError'));
+              } finally {
+                setSharing(false);
+              }
+            }}
+            disabled={sharing}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={t('imageViewer.share')}
+            accessibilityState={{ disabled: sharing, busy: sharing }}
+            className="absolute right-4 h-9 w-9 items-center justify-center rounded-full bg-black/45 active:opacity-70"
+            style={{ top: top + 12 }}>
+            <View
+              className={sharing ? 'opacity-0' : undefined}
+              accessibilityElementsHidden={sharing}
+              importantForAccessibility={sharing ? 'no-hide-descendants' : 'auto'}>
+              <Ionicons name="share-outline" size={20} color="white" />
+            </View>
+            {sharing ? (
+              <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+                <ActivityIndicator
+                  size="small"
+                  color="white"
+                  accessibilityLabel={t('common.loading')}
+                />
+              </View>
+            ) : null}
+          </Pressable>
+        ) : null}
       </GestureHandlerRootView>
     </Modal>
   );

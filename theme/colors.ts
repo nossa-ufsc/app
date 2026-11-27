@@ -15,7 +15,7 @@ const IOS_SYSTEM_COLORS = {
     root: 'rgb(255, 255, 255)',
     card: 'rgb(255, 255, 255)',
     destructive: 'rgb(255, 56, 43)',
-    primary: 'rgb(0, 123, 254)',
+    primary: 'rgb(10, 79, 160)',
   },
   dark: {
     grey6: 'rgb(21, 21, 24)',
@@ -29,7 +29,7 @@ const IOS_SYSTEM_COLORS = {
     root: 'rgb(0, 0, 0)',
     card: 'rgb(28, 28, 30)',
     destructive: 'rgb(254, 67, 54)',
-    primary: 'rgb(3, 133, 255)',
+    primary: 'rgb(77, 144, 226)',
   },
 } as const;
 
@@ -48,7 +48,7 @@ const ANDROID_COLORS = {
     root: 'rgb(255, 255, 255)',
     card: 'rgb(255, 255, 255)',
     destructive: 'rgb(186, 26, 26)',
-    primary: 'rgb(0, 112, 233)',
+    primary: 'rgb(10, 79, 160)',
   },
   dark: {
     grey6: 'rgb(16, 19, 27)',
@@ -61,8 +61,9 @@ const ANDROID_COLORS = {
     foreground: 'rgb(255, 255, 255)',
     root: 'rgb(0, 0, 0)',
     card: 'rgb(16, 19, 27)',
-    destructive: 'rgb(147, 0, 10)',
-    primary: 'rgb(3, 133, 255)',
+    // Erro do Material 3 no escuro: o vermelho escuro anterior sumia no card escuro.
+    destructive: 'rgb(255, 180, 171)',
+    primary: 'rgb(77, 144, 226)',
   },
 } as const;
 

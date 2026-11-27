@@ -14,8 +14,9 @@ import { cn } from '@/utils/cn';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { COLORS } from '@/theme/colors';
 import { Text, TextClassContext } from './text';
+import { i18n } from '@/utils/i18n';
 
-const buttonVariants = cva('flex-row items-center justify-center gap-2', {
+const buttonVariants = cva('items-center justify-center', {
   variants: {
     variant: {
       primary: 'ios:active:opacity-80 bg-primary',
@@ -28,7 +29,7 @@ const buttonVariants = cva('flex-row items-center justify-center gap-2', {
       none: '',
       sm: 'py-1 px-2.5 rounded-full',
       md: 'ios:rounded-lg py-2 ios:py-1.5 ios:px-3.5 px-5 rounded-full',
-      lg: 'py-2.5 px-5 ios:py-2 rounded-xl gap-2',
+      lg: 'py-2.5 px-5 ios:py-2 rounded-xl',
       icon: 'ios:rounded-lg h-10 w-10 rounded-full',
     },
   },
@@ -128,6 +129,25 @@ type ButtonProps = PressableProps &
 
 const Root = Platform.OS === 'android' ? View : Slot.Pressable;
 
+/**
+ * No Android o Pressable fica dentro de uma View (para cortar o ripple). Classes que
+ * definem o tamanho do botão no pai (`flex-1`, `w-full`, `self-*`) precisam ir para
+ * essa View (e sair do Pressable: `flex-1` nele vira altura 0 dentro da View),
+ * senão o botão colapsa: dois botões `flex-1` lado a lado sumiam.
+ */
+const ROOT_LAYOUT = /^(flex-1|grow|flex-grow|shrink|basis-\S+|w-full|self-\S+)$/;
+const withoutRootLayout = (className?: string) => {
+  const classes = (className ?? '').split(/\s+/);
+  const rest = classes.filter((c) => !ROOT_LAYOUT.test(c));
+  // O Pressable preenche a View quando ela recebeu o tamanho (vizinho mais alto, etc.).
+  return classes.length !== rest.length ? cn(rest.join(' '), 'grow') : rest.join(' ');
+};
+const rootLayoutClasses = (className?: string) =>
+  (className ?? '')
+    .split(/\s+/)
+    .filter((c) => ROOT_LAYOUT.test(c))
+    .join(' ');
+
 const Button = React.forwardRef<React.ElementRef<typeof Pressable>, ButtonProps>(
   (
     {
@@ -143,6 +163,31 @@ const Button = React.forwardRef<React.ElementRef<typeof Pressable>, ButtonProps>
     ref
   ) => {
     const { colorScheme } = useColorScheme();
+    const isDisabled = !!props.disabled || !!isLoading;
+
+    const renderContent = (node: React.ReactNode) => (
+      <>
+        {/* Mantém o conteúdo no layout (invisível) durante o loading para o botão nunca mudar de tamanho. */}
+        <View
+          className={cn(
+            'max-w-full flex-row items-center justify-center gap-2',
+            isLoading && 'opacity-0'
+          )}
+          accessibilityElementsHidden={!!isLoading}
+          importantForAccessibility={isLoading ? 'no-hide-descendants' : 'auto'}>
+          {typeof node === 'string' ? <Text variant="body">{node}</Text> : node}
+        </View>
+        {isLoading ? (
+          <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
+            <ActivityIndicator
+              size="small"
+              color={variant === 'primary' ? COLORS.white : COLORS[colorScheme].primary}
+              accessibilityLabel={i18n.t('common.loading')}
+            />
+          </View>
+        ) : null}
+      </>
+    );
 
     return (
       <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
@@ -151,25 +196,32 @@ const Button = React.forwardRef<React.ElementRef<typeof Pressable>, ButtonProps>
             ios: undefined,
             default: androidRootVariants({
               size,
-              className: androidRootClassName,
+              className: cn(rootLayoutClasses(className), androidRootClassName),
             }),
           })}>
           <Pressable
+            accessibilityRole="button"
             className={cn(
-              props.disabled && 'opacity-50',
-              buttonVariants({ variant, size, className })
+              props.disabled && !isLoading && 'opacity-50',
+              buttonVariants({
+                variant,
+                size,
+                className: Platform.OS === 'android' ? withoutRootLayout(className) : className,
+              })
             )}
             ref={ref}
             style={style}
             android_ripple={ANDROID_RIPPLE[colorScheme][variant]}
-            {...props}>
-            {typeof children === 'string' ? (
-              <Text variant="body">{children}</Text>
-            ) : isLoading ? (
-              <ActivityIndicator size="small" color={COLORS.light.grey5} />
-            ) : (
-              children
-            )}
+            {...props}
+            accessibilityState={{
+              ...props.accessibilityState,
+              disabled: isDisabled,
+              busy: !!isLoading,
+            }}
+            disabled={isDisabled}>
+            {typeof children === 'function'
+              ? (state) => renderContent(children(state))
+              : renderContent(children)}
           </Pressable>
         </Root>
       </TextClassContext.Provider>

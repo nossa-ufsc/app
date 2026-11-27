@@ -45,6 +45,9 @@ const Sheet = React.forwardRef<
       }
       maxDynamicContentSize={600}
       backdropComponent={renderBackdrop}
+      // O padrão da lib (`accessible`) junta o sheet inteiro num elemento só: o
+      // VoiceOver lia "Bottom Sheet" e não chegava nos botões de dentro.
+      accessible={false}
       {...props}
     />
   );

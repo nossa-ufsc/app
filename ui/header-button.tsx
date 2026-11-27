@@ -1,11 +1,11 @@
 import { useColorScheme } from '@/utils/use-color-scheme';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { memo, forwardRef } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { memo, forwardRef, type ComponentRef } from 'react';
+import { Platform, Pressable } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
 export const HeaderButton = memo(
-  forwardRef<View, { onPress?: () => void }>(({ onPress }, ref) => {
+  forwardRef<ComponentRef<typeof Pressable>, { onPress?: () => void }>(({ onPress }, ref) => {
     const { colors } = useColorScheme();
     return (
       <Pressable

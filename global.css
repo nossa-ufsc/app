@@ -10,7 +10,7 @@
     --card-foreground: 8 28 30;
     --popover: 230 230 235;
     --popover-foreground: 0 0 0;
-    --primary: 0 123 254;
+    --primary: 10 79 160;
     --primary-foreground: 255 255 255;
     --secondary: 45 175 231;
     --secondary-foreground: 255 255 255;
@@ -30,7 +30,7 @@
     --android-card-foreground: 24 28 35;
     --android-popover: 215 217 228;
     --android-popover-foreground: 0 0 0;
-    --android-primary: 0 112 233;
+    --android-primary: 10 79 160;
     --android-primary-foreground: 255 255 255;
     --android-secondary: 176 201 255;
     --android-secondary-foreground: 20 55 108;
@@ -53,7 +53,7 @@
       --card-foreground: 255 255 255;
       --popover: 40 40 42;
       --popover-foreground: 255 255 255;
-      --primary: 3 133 255;
+      --primary: 77 144 226;
       --primary-foreground: 255 255 255;
       --secondary: 100 211 254;
       --secondary-foreground: 255 255 255;
@@ -73,7 +73,7 @@
       --android-card-foreground: 224 226 237;
       --android-popover: 39 42 50;
       --android-popover-foreground: 224 226 237;
-      --android-primary: 3 133 255;
+      --android-primary: 77 144 226;
       --android-primary-foreground: 255 255 255;
       --android-secondary: 28 60 114;
       --android-secondary-foreground: 189 209 255;
@@ -81,8 +81,8 @@
       --android-muted-foreground: 139 144 160;
       --android-accent: 83 0 111;
       --android-accent-foreground: 238 177 255;
-      --android-destructive: 147 0 10;
-      --android-destructive-foreground: 255 255 255;
+      --android-destructive: 255 180 171;
+      --android-destructive-foreground: 105 0 5;
       --android-border: 39 42 50;
       --android-input: 55 55 57;
       --android-ring: 39 42 50;
