@@ -1,4 +1,5 @@
 import { useCAGRLogin } from '@/features/onboarding/hooks/use-cagr-login';
+import { UnifiedAuthModal } from '@/features/moodle/components/unified-auth-modal';
 import { Container } from '@/ui/container';
 import { Text } from '@/ui/text';
 import { router } from 'expo-router';
@@ -38,7 +39,7 @@ const GITHUB_ISSUES_URL = 'https://github.com/nossa-ufsc/app/issues/new/choose';
 
 export const SettingsModal = () => {
   const { t } = useTranslation();
-  const { handleLogout, reloadSubjects } = useCAGRLogin();
+  const { handleLogout, reloadSubjects, unifiedAuth } = useCAGRLogin();
   const { colors } = useColorScheme();
   const { show: showActionSheet, confirm } = useActionSheet();
   const toast = useToast();
@@ -523,6 +524,7 @@ export const SettingsModal = () => {
           )}
         </View>
       </Container>
+      <UnifiedAuthModal {...unifiedAuth} />
     </>
   );
 };

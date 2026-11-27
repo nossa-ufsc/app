@@ -1,5 +1,5 @@
 import * as AuthSession from 'expo-auth-session';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
 import { Campus, Subject, User } from '@/types';
@@ -17,7 +17,7 @@ import { mockFetchSubjects, mockFetchUserInformation } from '../mocks/cagr-api';
 import { usePostHog } from 'posthog-react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 import { useActionSheet } from '@/ui/action-sheet';
 import { useMoodleStore } from '@/features/moodle/hooks/use-moodle-store';
 import { unregisterMoodleBackgroundSync } from '@/features/moodle/tasks/background-sync';
@@ -44,9 +44,9 @@ const UFSC_CAS = 'https://sistemas.ufsc.br';
 const ACCESS_TOKEN_KEY = 'nossa_ufsc_access_token';
 
 /**
- * Login em andamento (`state` aleatório + verifier PKCE do pedido). No Android o CAS
- * volta por deep link (`+native-intent`), fora do `promptAsync`; o código só é aceito
- * se o `state` bater com um login que o próprio app abriu há pouco. Sem isso, um link
+ * Login em andamento (`state` aleatório + verifier PKCE do pedido). Se o CAS voltar por
+ * deep link (`+native-intent`) em vez de cair no modal, o código só é aceito se o
+ * `state` bater com um login que o próprio app abriu há pouco. Sem isso, um link
  * `nossa-ufsc://onboarding?code=...` de terceiros logaria o aparelho na conta de outra
  * pessoa.
  */
@@ -57,21 +57,14 @@ type PendingLogin = {
   state: string;
   codeVerifier?: string;
   createdAt: number;
-  /** `community`: só recria a sessão da comunidade, sem tocar na grade. */
-  purpose?: 'login' | 'reload' | 'community';
-  minSemester?: number;
 };
 
-const savePendingLogin = async (
-  request: AuthSession.AuthRequest | null,
-  extra: Pick<PendingLogin, 'purpose' | 'minSemester'> = {}
-) => {
+const savePendingLogin = async (request: AuthSession.AuthRequest | null) => {
   if (!request?.state) return;
   const pending: PendingLogin = {
     state: request.state,
     codeVerifier: request.codeVerifier,
     createdAt: Date.now(),
-    ...extra,
   };
   await SecureStore.setItemAsync(PENDING_LOGIN_KEY, JSON.stringify(pending)).catch(() => {});
 };
@@ -89,18 +82,6 @@ const takePendingLogin = async (state: string | undefined): Promise<PendingLogin
     return null;
   }
 };
-
-/**
- * No Android o retorno do CAS chega por deep link e o `promptAsync` pode resolver como
- * `dismiss`: o `handleForcedAuthentication` entrega o código aqui.
- */
-let reauthWaiter: {
-  state: string;
-  resolve: (value: { code: string; codeVerifier?: string }) => void;
-} | null = null;
-
-/** Curto: fechar a aba do CAS sem logar também cai na espera e deixaria o spinner girando. */
-const DEEP_LINK_WAIT_MS = 4 * 1000;
 
 const semesterReached = (semester: number | null, minSemester?: number) =>
   minSemester === undefined || (semester !== null && semester >= minSemester);
@@ -159,6 +140,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     visible: boolean;
     authorizationUrl: string | null;
   }>({ visible: false, authorizationUrl: null });
+  /** Reautenticação esperando o modal unificado (`null` = cancelou). */
+  const unifiedAuthWaiter = useRef<((result: UnifiedAuthResult | null) => void) | null>(null);
 
   const saveAccessToken = async (token: string | null) => {
     try {
@@ -173,7 +156,9 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   };
 
   // `state` e PKCE gerados pelo expo-auth-session a cada pedido (nada fixo no bundle).
-  const [request, response, promptAsync] = AuthSession.useAuthRequest(
+  // O CAS abre no modal unificado (WebView), não no navegador: assim a mesma sessão do
+  // idUFSC também renova o token do Moodle.
+  const [request] = AuthSession.useAuthRequest(
     {
       clientId: CLIENT_ID!,
       redirectUri: REDIRECT_URI,
@@ -182,24 +167,14 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     discovery
   );
 
-  /** Abre o CAS guardando o pedido, para o retorno por deep link (Android) ser validado. */
-  const startCasLogin = async (extra?: Pick<PendingLogin, 'purpose' | 'minSemester'>) => {
-    await savePendingLogin(request, extra);
-    return promptAsync();
-  };
-
-  useEffect(() => {
-    if (isAuthenticated) return;
-    if (response?.type === 'success') {
-      // O expo-auth-session já conferiu o `state` deste retorno.
-      SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
-      handleAuthentication(response.params.code, request?.codeVerifier);
-    } else if (response) {
-      console.log('Authentication was not successful:', response.type);
-      setIsLoading(false);
+  const openUnifiedAuth = async () => {
+    if (!request) {
+      throw new Error('Auth request not ready');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [response]);
+    const authorizationUrl = await request.makeAuthUrlAsync(discovery);
+    await savePendingLogin(request);
+    setUnifiedAuthState({ visible: true, authorizationUrl });
+  };
 
   const applyAuthenticatedPayload = async (
     payload: {
@@ -317,12 +292,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
         await handleDevLogin();
         onSuccess();
       } else {
-        if (!request) {
-          throw new Error('Auth request not ready');
-        }
-        const authorizationUrl = await request.makeAuthUrlAsync(discovery);
-        await savePendingLogin(request);
-        setUnifiedAuthState({ visible: true, authorizationUrl });
+        await openUnifiedAuth();
       }
     } catch (error) {
       console.error('Error during login:', error);
@@ -384,32 +354,16 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       return;
     }
 
-    // Recarga da grade em andamento nesta sessão: entrega o código a quem pediu.
-    if (reauthWaiter && reauthWaiter.state === pending.state) {
-      reauthWaiter.resolve({ code, codeVerifier: pending.codeVerifier });
-      reauthWaiter = null;
-      leaveDeepLinkRoute();
-      return;
-    }
-
-    // Reautenticação pedida antes de o Android matar o app: termina ela aqui, sem
-    // refazer o onboarding (que levaria a "Editar disciplinas" sem regenerar a grade).
-    const isReauth = pending.purpose === 'reload' || pending.purpose === 'community';
-    if (isReauth && useEnvironmentStore.getState().isAuthenticated) {
+    // Já logado (reautenticação): só renova a sessão, sem refazer o onboarding (que
+    // levaria a "Editar disciplinas" sem regenerar a grade).
+    if (useEnvironmentStore.getState().isAuthenticated) {
       setIsLoading(true);
       try {
         const exchanged = await exchangeCode(code, pending.codeVerifier);
         await applyAuthenticatedPayload(exchanged, { applySchedule: false });
-        if (
-          pending.purpose === 'reload' &&
-          exchanged.cagrLinked &&
-          semesterReached(exchanged.semester, pending.minSemester)
-        ) {
-          await applySchedule(exchanged.semester, exchanged.subjects);
-        }
       } catch (error) {
-        console.error('Error finishing schedule reload from deep link:', error);
-        Alert.alert(t('common.error'), t('settings.reloadErrorMessage'));
+        console.error('Error finishing reauthentication from deep link:', error);
+        Alert.alert(t('cagrLogin.loginFailedTitle'), t('cagrLogin.loginFailedMessage'));
       } finally {
         setIsLoading(false);
         leaveDeepLinkRoute();
@@ -423,6 +377,12 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   const handleUnifiedAuthComplete = async (result: UnifiedAuthResult) => {
     setUnifiedAuthState({ visible: false, authorizationUrl: null });
     SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+    const waiter = unifiedAuthWaiter.current;
+    if (waiter) {
+      unifiedAuthWaiter.current = null;
+      waiter(result);
+      return;
+    }
     if (request?.state && result.state && result.state !== request.state) {
       setIsLoading(false);
       Alert.alert(t('cagrLogin.loginFailedTitle'), t('cagrLogin.loginFailedMessage'));
@@ -434,6 +394,12 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   const handleUnifiedAuthCancel = () => {
     setUnifiedAuthState({ visible: false, authorizationUrl: null });
     SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+    const waiter = unifiedAuthWaiter.current;
+    if (waiter) {
+      unifiedAuthWaiter.current = null;
+      waiter(null);
+      return;
+    }
     setIsLoading(false);
   };
 
@@ -478,64 +444,36 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       codeVerifier,
     });
 
-  const waitForDeepLink = (deepLink: Promise<{ code: string; codeVerifier?: string }>) =>
-    Promise.race([
-      deepLink,
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), DEEP_LINK_WAIT_MS)),
-    ]);
-
-  const reauthenticateViaConvex = async (
-    skipConfirm = false,
-    { purpose = 'reload', minSemester }: Pick<PendingLogin, 'purpose' | 'minSemester'> = {}
-  ) => {
+  /** Mesmo modal do onboarding: renova a sessão do CAGR e, de quebra, o token do Moodle. */
+  const reauthenticateViaConvex = async (skipConfirm = false) => {
     const confirmed = skipConfirm || (await confirmReauthentication());
     if (!confirmed) {
       throw Object.assign(new Error(t('cagrLogin.authCancelled')), { cancelledByUser: true });
     }
 
-    const state = request?.state;
-    let delivered = false;
-    const deepLink = new Promise<{ code: string; codeVerifier?: string }>((resolve) => {
-      reauthWaiter = state
-        ? {
-            state,
-            resolve: (value) => {
-              delivered = true;
-              resolve(value);
-            },
-          }
-        : null;
+    // Um pedido anterior que ficou pendurado (não deveria) é dado como cancelado.
+    unifiedAuthWaiter.current?.(null);
+    const result = await new Promise<UnifiedAuthResult | null>((resolve) => {
+      unifiedAuthWaiter.current = resolve;
+      openUnifiedAuth().catch(() => {
+        unifiedAuthWaiter.current = null;
+        resolve(null);
+      });
     });
-
-    try {
-      const result = await startCasLogin({ purpose, minSemester });
-      let auth: { code: string; codeVerifier?: string } | null = null;
-      if (result?.type === 'success') {
-        SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
-        auth = { code: result.params.code, codeVerifier: request?.codeVerifier };
-      } else if (
-        Platform.OS === 'android' &&
-        (result?.type === 'dismiss' || result?.type === 'cancel') &&
-        (reauthWaiter || delivered)
-      ) {
-        auth = await waitForDeepLink(deepLink);
-      }
-      if (!auth) {
-        throw new Error(t('cagrLogin.authFailed'));
-      }
-
-      const exchanged = await exchangeCode(auth.code, auth.codeVerifier);
-      await applyAuthenticatedPayload(exchanged, { applySchedule: false });
-      return {
-        semester: exchanged.semester,
-        subjects: exchanged.subjects,
-        cagrLinked: exchanged.cagrLinked,
-      };
-    } finally {
-      reauthWaiter = null;
-      // Um deep link tardio fica sem pedido pendente e é ignorado (só o app morto mantém).
-      SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+    if (!result) {
+      throw Object.assign(new Error(t('cagrLogin.authCancelled')), { cancelledByUser: true });
     }
+    if (request?.state && result.state && result.state !== request.state) {
+      throw new Error(t('cagrLogin.authFailed'));
+    }
+
+    const exchanged = await exchangeCode(result.code, request?.codeVerifier);
+    await applyAuthenticatedPayload(exchanged, { applySchedule: false });
+    return {
+      semester: exchanged.semester,
+      subjects: exchanged.subjects,
+      cagrLinked: exchanged.cagrLinked,
+    };
   };
 
   const applySchedule = async (semester: number | null, userSubjects: Subject[]) => {
@@ -568,7 +506,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       }
 
       if (!fetched) {
-        fetched = await reauthenticateViaConvex(skipConfirm, { purpose: 'reload', minSemester });
+        fetched = await reauthenticateViaConvex(skipConfirm);
       }
 
       // Fora do try acima: um erro aqui não deve abrir o login do CAS à toa.
@@ -589,8 +527,9 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   const reconnectCommunitySession = async () => {
     setIsLoading(true);
     try {
-      await reauthenticateViaConvex(true, { purpose: 'community' });
+      await reauthenticateViaConvex(true);
     } catch (error) {
+      if ((error as { cancelledByUser?: boolean } | null)?.cancelledByUser) return;
       console.error('Error reconnecting community session:', error);
       Alert.alert(t('cagrLogin.loginFailedTitle'), t('cagrLogin.loginFailedMessage'));
     } finally {

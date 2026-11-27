@@ -10,6 +10,7 @@ import { Button } from '@/ui/button';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { fromIsoDate, getSemesterKey } from '@/features/calendar/utils/academic-calendar';
 import { useCAGRLogin } from '@/features/onboarding/hooks/use-cagr-login';
+import { UnifiedAuthModal } from '@/features/moodle/components/unified-auth-modal';
 import { didPresentNewsThisSession } from '@/features/news/news-modal';
 import { useSemesterTransition } from '../hooks/use-semester-transition';
 import { useSemesterTransitionStore } from '../hooks/use-semester-transition-store';
@@ -35,7 +36,7 @@ export const SemesterTransitionSheet = () => {
   const { t } = useTranslation();
   const posthog = usePostHog();
   const { target, shouldPrompt } = useSemesterTransition();
-  const { reloadSubjects } = useCAGRLogin();
+  const { reloadSubjects, unifiedAuth } = useCAGRLogin();
   const snooze = useSemesterTransitionStore((state) => state.snooze);
 
   const [phase, setPhase] = useState<Phase>('intro');
@@ -89,6 +90,11 @@ export const SemesterTransitionSheet = () => {
         });
       }
     } catch (error) {
+      // Fechou o login do idUFSC: volta ao convite, sem tratar como erro.
+      if ((error as { cancelledByUser?: boolean } | null)?.cancelledByUser) {
+        setPhase('intro');
+        return;
+      }
       setPhase('error');
       posthog.capture('semester_transition_error', {
         semester: shown.semester,
@@ -109,62 +115,65 @@ export const SemesterTransitionSheet = () => {
   const close = () => sheetRef.current?.dismiss();
 
   return (
-    <Sheet
-      ref={sheetRef}
-      enableDynamicSizing
-      enablePanDownToClose={phase !== 'syncing'}
-      onDismiss={handleDismiss}>
-      <BottomSheetView>
-        <View className="px-6 pt-2 pb-8">
-          {phase === 'intro' || phase === 'syncing' ? (
-            <IntroContent calendar={shown} syncing={phase === 'syncing'} />
-          ) : phase === 'done' ? (
-            <DoneContent semester={shown.semester} subjects={imported} />
-          ) : phase === 'notYet' ? (
-            <View>
-              <Text variant="title3" className="mb-2">
-                {t('semesterTransition.notYetTitle')}
-              </Text>
-              <Text variant="body" color="tertiary">
-                {cagrSemester
-                  ? t('semesterTransition.notYetBody', { current: cagrSemester })
-                  : t('semesterTransition.notYetBodyGeneric')}
-              </Text>
-            </View>
-          ) : (
-            <View>
-              <Text variant="title3" className="mb-2">
-                {t('semesterTransition.errorTitle')}
-              </Text>
-              <Text variant="body" color="tertiary">
-                {t('semesterTransition.errorBody')}
-              </Text>
-            </View>
-          )}
-
-          <View className="mt-6 gap-2">
-            {phase === 'intro' || phase === 'syncing' || phase === 'error' ? (
-              <>
-                <Button size="lg" onPress={handleUpdate} isLoading={phase === 'syncing'}>
-                  <Text>
-                    {phase === 'error'
-                      ? t('semesterTransition.retry')
-                      : t('semesterTransition.update')}
-                  </Text>
-                </Button>
-                <Button size="lg" variant="plain" onPress={close} disabled={phase === 'syncing'}>
-                  <Text className="text-primary">{t('semesterTransition.later')}</Text>
-                </Button>
-              </>
+    <>
+      <Sheet
+        ref={sheetRef}
+        enableDynamicSizing
+        enablePanDownToClose={phase !== 'syncing'}
+        onDismiss={handleDismiss}>
+        <BottomSheetView>
+          <View className="px-6 pt-2 pb-8">
+            {phase === 'intro' || phase === 'syncing' ? (
+              <IntroContent calendar={shown} syncing={phase === 'syncing'} />
+            ) : phase === 'done' ? (
+              <DoneContent semester={shown.semester} subjects={imported} />
+            ) : phase === 'notYet' ? (
+              <View>
+                <Text variant="title3" className="mb-2">
+                  {t('semesterTransition.notYetTitle')}
+                </Text>
+                <Text variant="body" color="tertiary">
+                  {cagrSemester
+                    ? t('semesterTransition.notYetBody', { current: cagrSemester })
+                    : t('semesterTransition.notYetBodyGeneric')}
+                </Text>
+              </View>
             ) : (
-              <Button size="lg" onPress={close}>
-                <Text>{t('semesterTransition.close')}</Text>
-              </Button>
+              <View>
+                <Text variant="title3" className="mb-2">
+                  {t('semesterTransition.errorTitle')}
+                </Text>
+                <Text variant="body" color="tertiary">
+                  {t('semesterTransition.errorBody')}
+                </Text>
+              </View>
             )}
+
+            <View className="mt-6 gap-2">
+              {phase === 'intro' || phase === 'syncing' || phase === 'error' ? (
+                <>
+                  <Button size="lg" onPress={handleUpdate} isLoading={phase === 'syncing'}>
+                    <Text>
+                      {phase === 'error'
+                        ? t('semesterTransition.retry')
+                        : t('semesterTransition.update')}
+                    </Text>
+                  </Button>
+                  <Button size="lg" variant="plain" onPress={close} disabled={phase === 'syncing'}>
+                    <Text className="text-primary">{t('semesterTransition.later')}</Text>
+                  </Button>
+                </>
+              ) : (
+                <Button size="lg" onPress={close}>
+                  <Text>{t('semesterTransition.close')}</Text>
+                </Button>
+              )}
+            </View>
           </View>
-        </View>
-      </BottomSheetView>
-    </Sheet>
+        </BottomSheetView>
+      </Sheet>
+      <UnifiedAuthModal {...unifiedAuth} />
+    </>
   );
 };
 
