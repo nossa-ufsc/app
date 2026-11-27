@@ -46,3 +46,15 @@ index 4731e1a1528a2de495cc2ae3156c813b64ec6832..e4d2743bd6a038b769c3cf34c68297a1
    }
  
    @ReactProp(name = "backfaceVisibility")
+diff --git a/ios/MenuViewManager.mm b/ios/MenuViewManager.mm
+index 8e31d198a35c8d1f59b2db4e8ad093d7a3db36a2..2a10044bb09142b5f7dcdf089b44cfbb39c11432 100644
+--- a/ios/MenuViewManager.mm
++++ b/ios/MenuViewManager.mm
+@@ -1,6 +1,6 @@
+ #import <React/RCTViewManager.h>
+ #import <React/RCTUIManager.h>
+-#import "RCTBridge.h"
++#import <React/RCTBridge.h>
+ 
+ #ifdef RCT_NEW_ARCH_ENABLED
+ // NEW ARCH

@@ -35,3 +35,187 @@ index 09be306d5aa39337c5114c2ad6ba7513218e0751..46c2f347970e0d9ff3f374b2151acb03
 +    return nil;
    };
  };
+diff --git a/ios/Sources/Deprecated/RNIImage/RNIImageRemoteURLMaker.swift b/ios/Sources/Deprecated/RNIImage/RNIImageRemoteURLMaker.swift
+index 4b644a4d5c627a7f6c9eb7b4764c3493b719d47c..21e882b86d42989143949c7405db6e9c8cf54b19 100644
+--- a/ios/Sources/Deprecated/RNIImage/RNIImageRemoteURLMaker.swift
++++ b/ios/Sources/Deprecated/RNIImage/RNIImageRemoteURLMaker.swift
+@@ -104,16 +104,6 @@ public class RNIImageRemoteURLMaker {
+   // MARK: - Properties
+   // ------------------
+   
+-  public lazy var imageLoader: RCTImageLoaderWithAttributionProtocol? = {
+-    guard let bridge = RCTBridge.current(),
+-          let imageLoaderModuleRaw = bridge.module(forName: "ImageLoader")
+-    else {
+-      return nil
+-    };
+-    
+-    return imageLoaderModuleRaw as? RCTImageLoaderWithAttributionProtocol;
+-  }();
+-  
+   public var state: State = .INITIAL;
+   public var loadingAttemptsCount = 0;
+   
+@@ -282,8 +272,7 @@ public class RNIImageRemoteURLMaker {
+       self.shouldRetry && !self.state.isFinalState;
+     
+     guard shouldLoad,
+-          let urlRequest = self.synthesizedURLRequest,
+-          let imageLoader = self.imageLoader
++          let urlRequest = self.synthesizedURLRequest
+     else {
+       return;
+     };
+@@ -300,10 +289,11 @@ public class RNIImageRemoteURLMaker {
+     self.loadingAttemptsCount += 1;
+     let prevImage = self._image;
+     
+-    imageLoader.loadImage(with: urlRequest){ [weak self] in
++    URLSession.shared.dataTask(with: urlRequest) { [weak self] data, _, error in
+       guard let strongSelf = self else { return };
+       
+-      if let error = $0 {
++      let loadedImage = data.flatMap { UIImage(data: $0) };
++      if let error = error {
+         strongSelf.state = strongSelf.shouldRetry
+           // A - Error Loading - Try again
+           ? .LOADED_ERROR(error: error)
+@@ -326,7 +316,7 @@ public class RNIImageRemoteURLMaker {
+           strongSelf.loadImage();
+         };
+         
+-      } else if let image = $1 {
++      } else if let image = loadedImage {
+         DispatchQueue.main.async { [weak self] in
+           guard let strongSelf = self else { return };
+           
+@@ -338,7 +328,7 @@ public class RNIImageRemoteURLMaker {
+           };
+         };
+       };
+-    };
++    }.resume();
+   };
+ };
+ 
+diff --git a/ios/Sources/RNIUtilitiesModule/RNIUtilitiesModule.mm b/ios/Sources/RNIUtilitiesModule/RNIUtilitiesModule.mm
+index 4d5a1f28044e69ab52a70a03a9e8b82e12c3c0e0..a7d9d31234567890abcdef1234567890abcdef12 100644
+--- a/ios/Sources/RNIUtilitiesModule/RNIUtilitiesModule.mm
++++ b/ios/Sources/RNIUtilitiesModule/RNIUtilitiesModule.mm
+@@ -71,6 +71,10 @@
+ 
+ - (void)installHostObjectIfNeeded
+ {
++#if RCT_NEW_ARCH_ENABLED
++  // Paper-only RCTCxxBridge was removed in React Native 0.88+.
++  return;
++#else
+   if(self->_didInstallHostObject){
+     return;
+   };
+@@ -248,6 +252,7 @@
+   );
+   
+   self->_didInstallHostObject = YES;
++#endif
+ }
+ 
+ // MARK: Module Commands
+diff --git a/ios/Sources/RNIDummyTestView/RNIDummyTestViewManager.mm b/ios/Sources/RNIDummyTestView/RNIDummyTestViewManager.mm
+index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644
+--- a/ios/Sources/RNIDummyTestView/RNIDummyTestViewManager.mm
++++ b/ios/Sources/RNIDummyTestView/RNIDummyTestViewManager.mm
+@@ -13,7 +13,7 @@
+ 
+ #import <React/RCTViewManager.h>
+ #import <React/RCTUIManager.h>
+-#import "RCTBridge.h"
++#import <React/RCTBridge.h>
+ 
+ 
+ @interface RNIDummyTestViewManager : RCTViewManager
+diff --git a/ios/Sources/RNIWrapperView/RNIWrapperViewManager.mm b/ios/Sources/RNIWrapperView/RNIWrapperViewManager.mm
+index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644
+--- a/ios/Sources/RNIWrapperView/RNIWrapperViewManager.mm
++++ b/ios/Sources/RNIWrapperView/RNIWrapperViewManager.mm
+@@ -10,7 +10,7 @@
+ 
+ #import "RNIBaseViewUtils.h"
+ 
+-#import "RCTBridge.h"
++#import <React/RCTBridge.h>
+ #import <React/RCTViewManager.h>
+ #import <React/RCTUIManager.h>
+ 
+diff --git a/ios/Sources/RNIDetachedView/RNIDetachedViewManager.mm b/ios/Sources/RNIDetachedView/RNIDetachedViewManager.mm
+index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644
+--- a/ios/Sources/RNIDetachedView/RNIDetachedViewManager.mm
++++ b/ios/Sources/RNIDetachedView/RNIDetachedViewManager.mm
+@@ -10,7 +10,7 @@
+ 
+ #import "RNIBaseViewUtils.h"
+ 
+-#import "RCTBridge.h"
++#import <React/RCTBridge.h>
+ #import <React/RCTViewManager.h>
+ #import <React/RCTUIManager.h>
+ 
+diff --git a/ios/Sources/ObjcHelpers/UIView+RNIPaperHelpers.mm b/ios/Sources/ObjcHelpers/UIView+RNIPaperHelpers.mm
+index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644
+--- a/ios/Sources/ObjcHelpers/UIView+RNIPaperHelpers.mm
++++ b/ios/Sources/ObjcHelpers/UIView+RNIPaperHelpers.mm
+@@ -27,11 +27,13 @@
+ - (RCTBridge *)reactGetPaperBridge
+ {
+   #if RCT_NEW_ARCH_ENABLED
++  #if !defined(REACT_NATIVE_TARGET_VERSION) || REACT_NATIVE_TARGET_VERSION < 88
+   RCTSurfacePresenterBridgeAdapter *reactBridgeAdapter =
+     [[UIApplication sharedApplication] reactBridgeAdapter];
+     
+   if(reactBridgeAdapter != nil){
+     return reactBridgeAdapter.bridge;
+   };
++  #endif
+   #else
+   RCTRootView *reactPaperRootView = [self reactGetPaperRootView];
+diff --git a/ios/Sources/ObjcHelpers/UIApplication+RNIHelpers.mm b/ios/Sources/ObjcHelpers/UIApplication+RNIHelpers.mm
+index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644
+--- a/ios/Sources/ObjcHelpers/UIApplication+RNIHelpers.mm
++++ b/ios/Sources/ObjcHelpers/UIApplication+RNIHelpers.mm
+@@ -14,7 +14,7 @@
+ //   stuff, e.g. `#include <jsinspector-modern/ReactCdp.h>`,
+ //   `#import <ReactCommon/RCTHost.h`, etc.
+ //
+-#if REACT_NATIVE_TARGET_VERSION < 78 || RCT_NEW_ARCH_ENABLED || !defined(REACT_NATIVE_TARGET_VERSION)
++#if (REACT_NATIVE_TARGET_VERSION < 78 || RCT_NEW_ARCH_ENABLED || !defined(REACT_NATIVE_TARGET_VERSION)) && (!defined(REACT_NATIVE_TARGET_VERSION) || REACT_NATIVE_TARGET_VERSION < 88)
+ #define USE_RCT_APP_DELEGATE
+ #import "RCTAppDelegate.h"
+ #endif
+@@ -122,8 +122,7 @@
+   
+   return [reactAppDelegate bridgeAdapter];
+   #else
+-  
+-  return [[UIApplication sharedApplication] reactBridgeAdapter];
++  return nil;
+   #endif
+ }
+ 
+@@ -134,13 +133,17 @@
+ 
+ - (RCTSurfacePresenter *) reactSurfacePresenter
+ {
++  #if defined(REACT_NATIVE_TARGET_VERSION) && REACT_NATIVE_TARGET_VERSION >= 88
++  return nil;
++  #else
+   RCTSurfacePresenterBridgeAdapter *reactBridgeAdapter = [self reactBridgeAdapter];
+   
+   if(reactBridgeAdapter == nil){
+     return nil;
+   };
+   
+   return [reactBridgeAdapter surfacePresenter];
++  #endif
+ }
+ 
+ - (RCTMountingManager *)reactMountingManager 

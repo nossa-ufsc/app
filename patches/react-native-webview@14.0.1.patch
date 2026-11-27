@@ -1,0 +1,84 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+index 80c6803..65d8cbd 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+@@ -18,6 +18,7 @@ import android.webkit.WebViewClient;
+ import androidx.annotation.NonNull;
+ import androidx.annotation.Nullable;
+ import androidx.webkit.JavaScriptReplyProxy;
++import androidx.webkit.ScriptHandler;
+ import androidx.webkit.WebMessageCompat;
+ import androidx.webkit.WebViewCompat;
+ import androidx.webkit.WebViewFeature;
+@@ -272,13 +273,43 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+         injectJavascriptObject();
+     }
+ 
++    private String injectedObjectScript() {
++      return "(function(){\n" +
++        "    window." + JAVASCRIPT_INTERFACE + " = window." + JAVASCRIPT_INTERFACE + " || {};\n" +
++        "    window." + JAVASCRIPT_INTERFACE + ".injectedObjectJson = function () { return " + (injectedJavaScriptObject == null ? null : ("`" + injectedJavaScriptObject + "`")) + "; };\n" +
++        "})();";
++    }
++
+     private void injectJavascriptObject() {
+       if (getSettings().getJavaScriptEnabled()) {
+-        String js = "(function(){\n" +
+-          "    window." + JAVASCRIPT_INTERFACE + " = window." + JAVASCRIPT_INTERFACE + " || {};\n" +
+-          "    window." + JAVASCRIPT_INTERFACE + ".injectedObjectJson = function () { return " + (injectedJavaScriptObject == null ? null : ("`" + injectedJavaScriptObject + "`")) + "; };\n" +
+-          "})();";
+-        evaluateJavascriptWithFallback(js);
++        evaluateJavascriptWithFallback(injectedObjectScript());
++      }
++      registerDocumentStartScripts();
++    }
++
++    // nossa-ufsc patch: evaluateJavascript em onPageStarted corre contra os scripts da
++    // página; os DOM components do Expo leem injectedObjectJson/$$EXPO_DOM_HOST_OS no
++    // primeiro script e quebravam no Android. Document start scripts rodam antes.
++    @Nullable private ScriptHandler documentStartHandler = null;
++    private boolean usesDocumentStartScripts = false;
++
++    public void registerDocumentStartScripts() {
++      if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
++        return;
++      }
++      if (documentStartHandler != null) {
++        documentStartHandler.remove();
++        documentStartHandler = null;
++      }
++      StringBuilder js = new StringBuilder(injectedObjectScript());
++      if (injectedJSBeforeContentLoaded != null && !TextUtils.isEmpty(injectedJSBeforeContentLoaded)) {
++        js.append("\n(function() {\n").append(injectedJSBeforeContentLoaded).append(";\n})();");
++      }
++      try {
++        documentStartHandler = WebViewCompat.addDocumentStartJavaScript(this, js.toString(), Set.of("*"));
++        usesDocumentStartScripts = true;
++      } catch (Exception e) {
++        usesDocumentStartScripts = false;
+       }
+     }
+ 
+@@ -309,6 +340,10 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+     }
+ 
+     public void callInjectedJavaScriptBeforeContentLoaded() {
++        // Já roda como document start script (antes da página); não repetir.
++        if (usesDocumentStartScripts) {
++            return;
++        }
+         if (getSettings().getJavaScriptEnabled() &&
+                 injectedJSBeforeContentLoaded != null &&
+                 !TextUtils.isEmpty(injectedJSBeforeContentLoaded)) {
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
+index f83033b..9f66af3 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
+@@ -495,6 +495,7 @@ class RNCWebViewManagerImpl(private val newArch: Boolean = false) {
+     fun setInjectedJavaScriptBeforeContentLoaded(viewWrapper: RNCWebViewWrapper, value: String?) {
+         val view = viewWrapper.webView
+         view.injectedJSBeforeContentLoaded = value
++        view.registerDocumentStartScripts()
+     }
+ 
+     fun setInjectedJavaScriptForMainFrameOnly(viewWrapper: RNCWebViewWrapper, value: Boolean) {

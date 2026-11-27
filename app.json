@@ -25,33 +25,75 @@
       ],
       "expo-secure-store",
       "expo-notifications",
-      "@bacons/apple-targets",
+      "expo-localization",
+      "expo-web-browser",
       [
-        "react-native-android-widget",
+        "expo-location",
         {
+          "locationWhenInUsePermission": "O Nossa UFSC usa sua localização para mostrar onde você está no mapa do campus e calcular o tempo a pé até o seu prédio."
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "com.portal.ufsc.widget",
+          "groupIdentifier": "group.nossa-ufsc.data",
+          "enableAndroid": true,
           "widgets": [
             {
-              "name": "nossa_ufsc_schedule",
-              "label": "Nossa UFSC - Horários",
-              "minWidth": "180dp",
-              "minHeight": "110dp",
-              "maxWidth": "360dp",
-              "maxHeight": "220dp",
-              "targetCellWidth": 5,
-              "targetCellHeight": 2,
-              "description": "Veja suas aulas do dia",
-              "previewImage": "./assets/icon.png",
-              "resizeMode": "horizontal",
-              "updatePeriodMillis": 1800000
+              "name": "CalendarWidget",
+              "displayName": "Aulas de hoje",
+              "description": "Suas próximas aulas do dia, com sala e horário.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "./widgets/schedule-widget.ios.tsx"
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./widgets/schedule-widget.android.tsx",
+                "updatePeriodMillis": 1800000,
+                "legacyReceivers": [
+                  "widget.nossa_ufsc_schedule"
+                ]
+              }
+            },
+            {
+              "name": "NossaUfscMenu",
+              "displayName": "Cardápio do RU",
+              "description": "O almoço ou o jantar do seu RU, trocando sozinho na hora certa.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "initialLayout": "./widgets/menu-widget.ios.tsx"
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 3,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./widgets/menu-widget.android.tsx",
+                "updatePeriodMillis": 1800000
+              }
             }
           ]
         }
       ],
-      "expo-localization",
-      "expo-web-browser",
-      "@react-native-community/datetimepicker",
-      "expo-status-bar",
-      "expo-font"
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -60,29 +102,18 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "appleTeamId": "UCDT8D8B7Q",
       "entitlements": {
-        "com.apple.security.application-groups": ["group.nossa-ufsc.data"]
+        "com.apple.security.application-groups": [
+          "group.nossa-ufsc.data"
+        ]
       },
       "supportsTablet": true,
       "infoPlist": {
-        "NSAppTransportSecurity": {
-          "NSAllowsArbitraryLoads": true,
-          "NSExceptionDomains": {
-            "http://localhost:8081": {
-              "NSIncludesSubdomains": true,
-              "NSExceptionAllowsInsecureHTTPLoads": true,
-              "NSExceptionRequiresForwardSecrecy": false
-            },
-            "http://150.162.206.108:8081": {
-              "NSIncludesSubdomains": true,
-              "NSExceptionAllowsInsecureHTTPLoads": true,
-              "NSExceptionRequiresForwardSecrecy": false
-            }
-          }
-        },
         "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "com.portal.ufsc",
@@ -94,6 +125,7 @@
         "backgroundColor": "#ffffff"
       },
       "package": "com.portal.ufsc",
+      "googleServicesFile": "./google-services.json",
       "versionCode": 32,
       "intentFilters": [
         {
@@ -103,7 +135,10 @@
               "scheme": "nossa-ufsc"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         },
         {
           "action": "VIEW",
@@ -112,7 +147,10 @@
               "scheme": "tccleal"
             }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
@@ -125,9 +163,11 @@
               "appExtensions": [
                 {
                   "bundleIdentifier": "com.portal.ufsc.widget",
-                  "targetName": "widget",
+                  "targetName": "ExpoWidgetsTarget",
                   "entitlements": {
-                    "com.apple.security.application-groups": ["group.nossa-ufsc.data"]
+                    "com.apple.security.application-groups": [
+                      "group.nossa-ufsc.data"
+                    ]
                   }
                 }
               ]

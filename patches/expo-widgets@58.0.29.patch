@@ -1,0 +1,206 @@
+diff --git a/node_modules/expo-widgets/.bun-tag-a551c9ab037dd6b9 b/.bun-tag-a551c9ab037dd6b9
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/expo-widgets/.bun-tag-ccc507adf966e64c b/.bun-tag-ccc507adf966e64c
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+index 3df9e4a4d92155a00d3f5652d17d20be10bef1c1..a3d61b1c124cde769ce794b66948736c0ab86240 100644
+--- a/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
++++ b/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt
+@@ -60,6 +60,7 @@ import expo.modules.ui.convertibles.VerticalAlignment
+ import expo.modules.ui.convertibles.VerticalArrangementDefault
+ import androidx.compose.ui.graphics.Color
+ import androidx.glance.Emittable
++import androidx.glance.appwidget.action.actionStartActivity
+ import androidx.glance.EmittableButton
+ import androidx.glance.EmittableImage
+ import androidx.glance.ImageProvider
+@@ -123,6 +124,11 @@ private class WidgetConverterContext(
+ internal fun ReadableMap.toPeekRoot(context: Context, source: InteractionSource, size: DpSize): Emittable {
+   val converterContext = WidgetConverterContext(context, size)
+   return EmittableColumn().also { root ->
++    // Toque em qualquer área livre do widget abre o app (botões mantêm a própria ação).
++    val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
++    if (source is InteractionSource.Widget && launchIntent != null) {
++      root.modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(launchIntent))
++    }
+     root.children += toPeekNodes(converterContext, source)
+   }
+ }
+diff --git a/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt b/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
+index b0b6479c2292763fd18eaee78b5e8d2dc4234493..bb2bb51882e0632145ac5a6e2c1f26c9bda66c30 100644
+--- a/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
++++ b/android/src/main/java/expo/modules/widgets/WidgetInteractionAction.kt
+@@ -29,7 +29,7 @@ internal data class WidgetInteraction(
+ internal fun WidgetInteraction.toGlanceAction(context: Context): Action {
+   val intent = when (source) {
+     is InteractionSource.Widget -> Intent(WIDGET_INTERACTION_ACTION)
+-      .setComponent(widgetProviderComponentName(context, source.name))
++      .setComponent(widgetProviderComponentNames(context, source.name).first())
+ 
+     is InteractionSource.Notification -> Intent(NOTIFICATION_INTERACTION_ACTION)
+       .setClass(context, ExpoWidgetsNotificationReceiver::class.java)
+diff --git a/android/src/main/java/expo/modules/widgets/WidgetProviderNames.kt b/android/src/main/java/expo/modules/widgets/WidgetProviderNames.kt
+index e36dfdf4acca627b0ceb449436db4663fe7b5198..47863b23cfff00bc8b1bb54bb628d980b709645e 100644
+--- a/android/src/main/java/expo/modules/widgets/WidgetProviderNames.kt
++++ b/android/src/main/java/expo/modules/widgets/WidgetProviderNames.kt
+@@ -1,10 +1,33 @@
+ package expo.modules.widgets
+ 
++import android.appwidget.AppWidgetManager
+ import android.content.ComponentName
+ import android.content.Context
++import android.content.Intent
++import android.content.pm.PackageManager
+ 
+ private const val PROVIDER_SUFFIX = "Provider"
++private const val WIDGET_NAME_METADATA = "expo.modules.widgets.NAME"
+ 
+ internal fun widgetProviderComponentName(context: Context, widgetName: String): ComponentName {
+   return ComponentName(context.packageName, "${context.packageName}.$widgetName$PROVIDER_SUFFIX")
+ }
++
++/**
++ * Receivers do app que desenham `widgetName`, achados pelo metadado do nome: o padrão
++ * (`<Nome>Provider`) ou, quando declarado `android.legacyReceivers`, o receiver com o
++ * nome de uma versão anterior do app, para que widgets já instalados continuem vivos.
++ */
++internal fun widgetProviderComponentNames(context: Context, widgetName: String): List<ComponentName> {
++  val default = widgetProviderComponentName(context, widgetName)
++  val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setPackage(context.packageName)
++  val receivers = runCatching {
++    @Suppress("DEPRECATION")
++    context.packageManager.queryBroadcastReceivers(intent, PackageManager.GET_META_DATA)
++  }.getOrDefault(emptyList())
++  val matching = receivers
++    .mapNotNull { it.activityInfo }
++    .filter { it.metaData?.getString(WIDGET_NAME_METADATA) == widgetName }
++    .map { ComponentName(it.packageName, it.name) }
++  return matching.ifEmpty { listOf(default) }
++}
+diff --git a/android/src/main/java/expo/modules/widgets/WidgetsUpdater.kt b/android/src/main/java/expo/modules/widgets/WidgetsUpdater.kt
+index e1caef727b3b0b94a8dedd669f9a09fe5d1304c0..77f44587626fe7de57edd409059ddfee319eaeb2 100644
+--- a/android/src/main/java/expo/modules/widgets/WidgetsUpdater.kt
++++ b/android/src/main/java/expo/modules/widgets/WidgetsUpdater.kt
+@@ -41,10 +41,11 @@ internal object WidgetsUpdater {
+ 
+   private suspend fun updateWidget(context: Context, name: String) {
+     val appWidgetManager = AppWidgetManager.getInstance(context)
+-    val componentName = widgetProviderComponentName(context, name)
+     val widget = ExpoWidgetsPeekWidget(name)
+ 
+-    appWidgetManager.getAppWidgetIds(componentName).forEach { appWidgetId ->
++    widgetProviderComponentNames(context, name)
++      .flatMap { appWidgetManager.getAppWidgetIds(it).toList() }
++      .forEach { appWidgetId ->
+       widget.refresh(context, AppWidgetId(appWidgetId))
+     }
+   }
+diff --git a/plugin/build/android/withAndroidWidgetFiles.js b/plugin/build/android/withAndroidWidgetFiles.js
+index 0fcc4a9ece4fa35c507984d0c3bf0bc2e4d4617b..ca8275754983b39c326490b7f153907442eca56f 100644
+--- a/plugin/build/android/withAndroidWidgetFiles.js
++++ b/plugin/build/android/withAndroidWidgetFiles.js
+@@ -116,7 +116,19 @@ const withAndroidWidgetFiles = (config, widgets)=>{
+                 if (_fs().existsSync(providerPath)) {
+                     _fs().rmSync(providerPath);
+                 }
+-                _fs().writeFileSync(_path().join(packageDirectory, `${(0, _resourceNames.getProviderClassName)(widget)}.kt`), createWidgetProviderKt(androidPackage, widget));
++                if (!widget.android?.legacyReceivers?.length) {
++                    _fs().writeFileSync(_path().join(packageDirectory, `${(0, _resourceNames.getProviderClassName)(widget)}.kt`), createWidgetProviderKt(androidPackage, widget));
++                }
++                for (const legacyName of widget.android?.legacyReceivers ?? []){
++                    const parts = legacyName.split('.');
++                    const className = parts.pop();
++                    const legacyPackage = [androidPackage, ...parts].join('.');
++                    const legacyDirectory = _path().join(packageDirectory, ...parts);
++                    _fs().mkdirSync(legacyDirectory, {
++                        recursive: true
++                    });
++                    _fs().writeFileSync(_path().join(legacyDirectory, `${className}.kt`), `package ${legacyPackage}\n\nimport expo.modules.widgets.ExpoWidgetsAppWidgetProvider\n\nclass ${className} : ExpoWidgetsAppWidgetProvider(${JSON.stringify(widget.name)})\n`);
++                }
+                 const widgetInfoPath = _path().join(xmlDirectory, `${(0, _resourceNames.getWidgetInfoResourceName)(widget)}.xml`);
+                 if (_fs().existsSync(widgetInfoPath)) {
+                     _fs().rmSync(widgetInfoPath);
+@@ -152,7 +164,7 @@ const createWidgetInfoXml = (widget)=>{
+   android:minHeight="${android.minHeight}dp"
+   android:targetCellWidth="${android.targetCellWidth}"
+   android:targetCellHeight="${android.targetCellHeight}"
+-  android:updatePeriodMillis="0"
++  android:updatePeriodMillis="${widget.android?.updatePeriodMillis ?? 0}"
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+   android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+diff --git a/plugin/build/android/withAndroidWidgetManifest.js b/plugin/build/android/withAndroidWidgetManifest.js
+index d30d483e869c78e5f0f279f8bbd6b24e59af052f..73a5bb22f3d3970ee9541c9d06f8543da7a5c956 100644
+--- a/plugin/build/android/withAndroidWidgetManifest.js
++++ b/plugin/build/android/withAndroidWidgetManifest.js
+@@ -18,10 +18,10 @@ function _configplugins() {
+ const _resourceNames = require("./resourceNames");
+ const EXPO_WIDGETS_INTERACTION_ACTION = 'expo.modules.widgets.ACTION_WIDGET_INTERACTION';
+ const EXPO_WIDGETS_NAME_METADATA = 'expo.modules.widgets.NAME';
+-const createWidgetReceiver = (widget)=>{
++const createWidgetReceiver = (widget, receiverName)=>{
+     return {
+         $: {
+-            'android:name': `.${(0, _resourceNames.getProviderClassName)(widget)}`,
++            'android:name': receiverName ?? `.${(0, _resourceNames.getProviderClassName)(widget)}`,
+             'android:exported': 'true',
+             'android:label': `@string/${(0, _resourceNames.getWidgetDisplayNameResourceName)(widget)}`
+         },
+@@ -64,7 +64,11 @@ const withAndroidWidgetManifest = (config, widgets)=>{
+         const isNotWidgetReceiver = (receiver)=>!receiver['meta-data']?.some((metaData)=>metaData.$['android:name'] === EXPO_WIDGETS_NAME_METADATA);
+         mainApplication.receiver = [
+             ...receivers.filter(isNotWidgetReceiver),
+-            ...widgets.map(createWidgetReceiver)
++            // Com `legacyReceivers`, o receiver mantém o nome de uma versão anterior do app
++            // (widgets já instalados continuam funcionando) no lugar do `<Nome>Provider`.
++            ...widgets.flatMap((widget)=>widget.android?.legacyReceivers?.length ? widget.android.legacyReceivers.map((name)=>createWidgetReceiver(widget, `.${name}`)) : [
++                    createWidgetReceiver(widget)
++                ])
+         ];
+         return config;
+     });
+diff --git a/plugin/build/types/WidgetConfig.type.d.ts b/plugin/build/types/WidgetConfig.type.d.ts
+index d617583a721ade4da8e235d9deb25aa6bc5590bf..e3664662ed8003254baedc7c45ea626a8cb93252 100644
+--- a/plugin/build/types/WidgetConfig.type.d.ts
++++ b/plugin/build/types/WidgetConfig.type.d.ts
+@@ -26,6 +26,10 @@ export type WidgetConfig = {
+         targetCellWidth?: number;
+         targetCellHeight?: number;
+         resizeMode?: 'none' | 'horizontal' | 'vertical' | 'both';
++        /** Período do `APPWIDGET_UPDATE` do sistema (mín. 30 min). 0 desliga. */
++        updatePeriodMillis?: number;
++        /** Nomes de receivers de versões anteriores (relativos ao pacote), ex.: `widget.meu_widget`. */
++        legacyReceivers?: string[];
+         initialLayout?: string;
+     } | null;
+ };
+diff --git a/plugin/src/android/withAndroidWidgetFiles.ts b/plugin/src/android/withAndroidWidgetFiles.ts
+index 3b8f154a3c701a900b5f374a92642ba5b342080c..c171126fa0e834cc22a5fbe603032cc39301e9a3 100644
+--- a/plugin/src/android/withAndroidWidgetFiles.ts
++++ b/plugin/src/android/withAndroidWidgetFiles.ts
+@@ -104,7 +104,7 @@ const createWidgetInfoXml = (widget: WidgetConfig): string => {
+   android:minHeight="${android.minHeight}dp"
+   android:targetCellWidth="${android.targetCellWidth}"
+   android:targetCellHeight="${android.targetCellHeight}"
+-  android:updatePeriodMillis="0"
++  android:updatePeriodMillis="${widget.android?.updatePeriodMillis ?? 0}"
+   android:initialLayout="@layout/expo_widgets_initial_layout"
+   android:description="@string/${getWidgetDescriptionResourceName(widget)}"
+   android:resizeMode="${getWidgetResizeMode(widget)}"
+diff --git a/plugin/src/types/WidgetConfig.type.ts b/plugin/src/types/WidgetConfig.type.ts
+index 71fc39d8d1e16db09b55716d956109882f787654..9328ae63e9dab9d8701362322a7e09b4c0f1b21a 100644
+--- a/plugin/src/types/WidgetConfig.type.ts
++++ b/plugin/src/types/WidgetConfig.type.ts
+@@ -30,6 +30,10 @@ export type WidgetConfig = {
+     targetCellWidth?: number;
+     targetCellHeight?: number;
+     resizeMode?: 'none' | 'horizontal' | 'vertical' | 'both';
++    /** Período do `APPWIDGET_UPDATE` do sistema (mín. 30 min). 0 desliga. */
++    updatePeriodMillis?: number;
++    /** Nomes de receivers de versões anteriores (relativos ao pacote), ex.: `widget.meu_widget`. */
++    legacyReceivers?: string[];
+     initialLayout?: string;
+   } | null;
+ };

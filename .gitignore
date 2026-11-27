@@ -28,6 +28,7 @@ android
 
 # Environment variables
 .env
+.env.local
 .env.apple
 .env.android
 
