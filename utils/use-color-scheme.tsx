@@ -1,8 +1,8 @@
 import * as NavigationBar from 'expo-navigation-bar';
-import { useColorScheme as useNativewindColorScheme } from 'nativewind';
 import * as React from 'react';
 import { Platform } from 'react-native';
 import { MMKV } from 'react-native-mmkv';
+import { Uniwind, useUniwind } from 'uniwind';
 
 import { COLORS } from '@/theme/colors';
 
@@ -10,18 +10,17 @@ const themeStorage = new MMKV({
   id: 'theme-storage',
 });
 
-function useColorScheme() {
-  const { colorScheme, setColorScheme: setNativeWindColorScheme } = useNativewindColorScheme();
+const storedTheme = themeStorage.getString('theme');
+if (storedTheme === 'light' || storedTheme === 'dark') {
+  Uniwind.setTheme(storedTheme);
+}
 
-  React.useEffect(() => {
-    const stored = themeStorage.getString('theme');
-    if (stored === 'light' || stored === 'dark') {
-      setNativeWindColorScheme(stored);
-    }
-  }, []);
+function useColorScheme() {
+  const { theme } = useUniwind();
+  const effectiveColorScheme: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light';
 
   async function setColorScheme(newColorScheme: 'light' | 'dark') {
-    setNativeWindColorScheme(newColorScheme);
+    Uniwind.setTheme(newColorScheme);
     themeStorage.set('theme', newColorScheme);
 
     if (Platform.OS !== 'android') return;
@@ -33,11 +32,9 @@ function useColorScheme() {
   }
 
   function toggleColorScheme() {
-    const newScheme = colorScheme === 'light' ? 'dark' : 'light';
+    const newScheme = effectiveColorScheme === 'light' ? 'dark' : 'light';
     return setColorScheme(newScheme);
   }
-
-  const effectiveColorScheme = colorScheme ?? 'light';
 
   return {
     colorScheme: effectiveColorScheme,

@@ -108,13 +108,13 @@ const AllDayLane = ({
               hitSlop={4}
               accessibilityRole="button"
               onPress={() => openEvent(saved.eventId)}
-              className="max-w-[280px] flex-row items-center gap-2 rounded-lg py-1.5 pl-2 pr-3"
+              className="max-w-[280px] flex-row items-center gap-2 rounded-lg py-1.5 pr-3 pl-2"
               style={{ backgroundColor: color.tint }}>
               <View
                 style={{ backgroundColor: color.accent, width: EVENT_ACCENT_WIDTH }}
                 className="h-5 rounded-full"
               />
-              <Text variant="subhead" className="flex-shrink font-medium" numberOfLines={1}>
+              <Text variant="subhead" className="shrink font-medium" numberOfLines={1}>
                 {saved.snapshot.name}
               </Text>
               <Text
@@ -157,7 +157,7 @@ const EventBlock = ({ item, palette }: { item: LayoutedEvent; palette: CalendarP
       accessibilityRole="button"
       onPress={() => openEvent(saved.eventId)}
       className={cn(
-        'absolute left-0 right-0 flex-row overflow-hidden rounded-lg',
+        'absolute right-0 left-0 flex-row overflow-hidden rounded-lg',
         'border border-gray-300 dark:border-gray-700'
       )}
       style={{ top: item.top, height: item.height, backgroundColor: color.tint }}>
@@ -195,7 +195,7 @@ const ClassItem = ({
     <TouchableOpacity
       hitSlop={4}
       className={cn(
-        'absolute left-0 right-0 overflow-hidden rounded-lg px-3 py-1',
+        'absolute right-0 left-0 overflow-hidden rounded-lg px-3 py-1',
         'border border-gray-300 dark:border-gray-700'
       )}
       onPressOut={() => onPressClass(item)}
@@ -206,7 +206,7 @@ const ClassItem = ({
         backgroundColor: palette.cls().tint,
       }}>
       <View className="flex-row items-center justify-between">
-        <Text variant="subhead" className="mr-2 flex-shrink font-semibold">
+        <Text variant="subhead" className="mr-2 shrink font-semibold">
           {item.title}
         </Text>
         <Text variant="caption2" className="flex-1" numberOfLines={1}>
@@ -215,7 +215,7 @@ const ClassItem = ({
       </View>
 
       {existingAbsence && (
-        <View className="bg-destructive/10 mt-2 rounded-lg px-2 py-1">
+        <View className="mt-2 rounded-lg bg-destructive/10 px-2 py-1">
           <Text className="text-sm text-destructive">
             Falta registrada ({existingAbsence.count} aula{existingAbsence.count > 1 ? 's' : ''})
           </Text>
@@ -240,7 +240,7 @@ const ClassItem = ({
                 minHeight: 32,
                 backgroundColor: color.tint,
               }}
-              className="flex-row items-center overflow-hidden rounded">
+              className="flex-row items-center overflow-hidden rounded-sm">
               <View
                 style={{ width: NESTED_ACCENT_WIDTH, backgroundColor: color.accent }}
                 className="h-full"
@@ -495,7 +495,7 @@ export const CalendarDayView = ({
                 key={item.id}
                 onPress={() => onPressItem(item)}
                 className={cn(
-                  'absolute left-0 right-0 flex-row overflow-hidden rounded-lg',
+                  'absolute right-0 left-0 flex-row overflow-hidden rounded-lg',
                   'border border-gray-300 dark:border-gray-700'
                 )}
                 style={{ top: item.top, backgroundColor: color.tint }}>

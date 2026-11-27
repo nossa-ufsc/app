@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { View } from 'react-native';
-import { useColorScheme } from 'nativewind';
+import { useColorScheme } from '@/utils/use-color-scheme';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/ui/text';

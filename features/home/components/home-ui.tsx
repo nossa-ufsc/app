@@ -2,10 +2,13 @@ import { Pressable, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { withUniwind } from 'uniwind';
 
 import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
 import { useTranslation } from 'react-i18next';
+
+const StyledSafeAreaView = withUniwind(SafeAreaView);
 
 export const haptic = () => Haptics.selectionAsync();
 
@@ -40,12 +43,12 @@ export const openMenu = () => {
 };
 
 export const HomeScroll = ({ children }: { children: React.ReactNode }) => (
-  <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
+  <StyledSafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
       contentContainerClassName="pb-40">
       {children}
     </ScrollView>
-  </SafeAreaView>
+  </StyledSafeAreaView>
 );

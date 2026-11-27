@@ -291,7 +291,7 @@ export const SettingsModal = () => {
               onPress={handleSemesterDuration}
               className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
               <View className="flex-row items-center gap-3">
-                <View className="h-8 w-8 items-center justify-center rounded-md bg-purple-400 shadow-sm">
+                <View className="h-8 w-8 items-center justify-center rounded-md bg-purple-400 shadow-xs">
                   <MaterialCommunityIcons name="calendar-clock" size={24} color="white" />
                 </View>
                 <Text variant="body">{t('settings.semester')}</Text>
@@ -309,7 +309,7 @@ export const SettingsModal = () => {
             onPress={handleCampusChange}
             className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-purple-400/80 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-purple-400/80 shadow-xs">
                 <MaterialCommunityIcons name="school" size={24} color="white" />
               </View>
               <Text variant="body">{t('settings.campus')}</Text>
@@ -326,7 +326,7 @@ export const SettingsModal = () => {
             onPress={handleLanguageChange}
             className="flex-row items-center justify-between px-4 py-3">
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-purple-400/60 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-purple-400/60 shadow-xs">
                 <MaterialCommunityIcons name="translate" size={24} color="white" />
               </View>
               <Text variant="body">{t('settings.language')}</Text>
@@ -352,7 +352,7 @@ export const SettingsModal = () => {
         <View className="mb-6 rounded-lg bg-card">
           <View className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400 shadow-xs">
                 <MaterialCommunityIcons name="bell-ring" size={24} color="white" />
               </View>
               <Text variant="body">{t('settings.notifications')}</Text>
@@ -391,7 +391,7 @@ export const SettingsModal = () => {
                 pushPrefs && 'border-b border-gray-400/20 dark:border-gray-200/10'
               )}>
               <View className="flex-row items-center gap-3">
-                <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400/80 shadow-sm">
+                <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400/80 shadow-xs">
                   <MaterialCommunityIcons name="clock-time-four" size={24} color="white" />
                 </View>
                 <Text variant="body">{t('settings.notificationDelay')}</Text>
@@ -416,7 +416,7 @@ export const SettingsModal = () => {
                     'border-b border-gray-400/20 dark:border-gray-200/10'
                 )}>
                 <View className="flex-row items-center gap-3">
-                  <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400/60 shadow-sm">
+                  <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400/60 shadow-xs">
                     <MaterialCommunityIcons name={icon} size={22} color="white" />
                   </View>
                   <Text variant="body">{t(`settings.communityPush.${key}`)}</Text>
@@ -447,7 +447,7 @@ export const SettingsModal = () => {
             onPress={() => router.push('/manage-subjects')}
             className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-blue-400/80 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-blue-400/80 shadow-xs">
                 <MaterialCommunityIcons name="pencil" size={24} color="white" />
               </View>
               <Text variant="body">{t('settings.editSubjects')}</Text>
@@ -460,7 +460,7 @@ export const SettingsModal = () => {
               onPress={handleScheduleActions}
               className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
               <View className="flex-row items-center gap-3">
-                <View className="h-8 w-8 items-center justify-center rounded-md bg-blue-400 shadow-sm">
+                <View className="h-8 w-8 items-center justify-center rounded-md bg-blue-400 shadow-xs">
                   <MaterialCommunityIcons name="timetable" size={24} color="white" />
                 </View>
                 <Text variant="body">{t('settings.manageSchedule')}</Text>
@@ -476,7 +476,7 @@ export const SettingsModal = () => {
               canDeleteAccount && 'border-b border-gray-400/20 dark:border-gray-200/10'
             )}>
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-red-500 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-red-500 shadow-xs">
                 <MaterialCommunityIcons name="logout" size={24} color="white" />
               </View>
               <Text variant="body">{t('settings.logout')}</Text>
@@ -489,7 +489,7 @@ export const SettingsModal = () => {
               onPress={confirmDeleteAccount}
               className="flex-row items-center justify-between px-4 py-3">
               <View className="flex-row items-center gap-3">
-                <View className="h-8 w-8 items-center justify-center rounded-md bg-red-700 shadow-sm">
+                <View className="h-8 w-8 items-center justify-center rounded-md bg-red-700 shadow-xs">
                   <MaterialCommunityIcons name="account-remove" size={24} color="white" />
                 </View>
                 <Text variant="body" className="text-destructive">
@@ -509,7 +509,7 @@ export const SettingsModal = () => {
             onPress={() => Linking.openURL(GITHUB_REPO_URL)}
             className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-gray-800 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-gray-800 shadow-xs">
                 <MaterialCommunityIcons name="github" size={24} color="white" />
               </View>
               <Text variant="body">{t('profile.openSource.github')}</Text>
@@ -521,7 +521,7 @@ export const SettingsModal = () => {
             onPress={() => Linking.openURL(GITHUB_ISSUES_URL)}
             className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-amber-500 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-amber-500 shadow-xs">
                 <MaterialCommunityIcons name="lightbulb-on" size={22} color="white" />
               </View>
               <Text variant="body">{t('profile.openSource.suggest')}</Text>
@@ -535,7 +535,7 @@ export const SettingsModal = () => {
             }
             className="flex-row items-center justify-between px-4 py-3">
             <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-gray-700/80 shadow-sm">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-gray-700/80 shadow-xs">
                 <MaterialCommunityIcons name="email" size={24} color="white" />
               </View>
               <Text variant="body">{t('settings.contact')}</Text>

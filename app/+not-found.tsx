@@ -9,7 +9,7 @@ export default function NotFoundScreen() {
       <Stack.Screen options={{ title: t('notFound.title') }} />
       <View className={styles.container}>
         <Text className={styles.title}>{t('notFound.message')}</Text>
-        <Link href="/" className={styles.link}>
+        <Link href="/" style={{ marginTop: 16, paddingTop: 16 }}>
           <Text className={styles.linkText}>{t('notFound.goHome')}</Text>
         </Link>
       </View>
@@ -20,6 +20,5 @@ export default function NotFoundScreen() {
 const styles = {
   container: `items-center flex-1 justify-center p-5`,
   title: `text-xl font-bold`,
-  link: `mt-4 pt-4`,
   linkText: `text-base text-[#2e78b7]`,
 };

@@ -7,7 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/ui/button';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useTranslation } from 'react-i18next';
+import { withUniwind } from 'uniwind';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
+
+const StyledBottomSheetScrollView = withUniwind(BottomSheetScrollView);
 
 interface AbsenceSheetProps {
   onSubmit: (date: Date, count: number) => void;
@@ -32,7 +35,7 @@ export const AbsenceSheet = ({ onSubmit, onClose }: AbsenceSheetProps) => {
   };
 
   return (
-    <BottomSheetScrollView
+    <StyledBottomSheetScrollView
       contentContainerStyle={{ paddingBottom: 16 + bottom }}
       className="flex-1 px-6 pt-2">
       <View className="mb-6">
@@ -80,6 +83,6 @@ export const AbsenceSheet = ({ onSubmit, onClose }: AbsenceSheetProps) => {
         className="mt-12">
         <Text className="font-medium text-white">{t('absenceSheet.submit')}</Text>
       </Button>
-    </BottomSheetScrollView>
+    </StyledBottomSheetScrollView>
   );
 };

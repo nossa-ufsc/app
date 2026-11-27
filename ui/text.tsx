@@ -1,11 +1,11 @@
 import { VariantProps, cva } from 'class-variance-authority';
-import { cssInterop } from 'nativewind';
 import * as React from 'react';
 import { UITextView } from 'react-native-uitextview';
+import { withUniwind } from 'uniwind';
 
 import { cn } from '@/utils/cn';
 
-cssInterop(UITextView, { className: 'style' });
+const StyledUITextView = withUniwind(UITextView);
 
 const textVariants = cva('text-foreground', {
   variants: {
@@ -43,10 +43,10 @@ const Text = ({
   variant,
   color,
   ...props
-}: React.ComponentPropsWithoutRef<typeof UITextView> & VariantProps<typeof textVariants>) => {
+}: React.ComponentPropsWithoutRef<typeof StyledUITextView> & VariantProps<typeof textVariants>) => {
   const textClassName = React.useContext(TextClassContext);
   return (
-    <UITextView
+    <StyledUITextView
       className={cn(textVariants({ variant, color }), textClassName, className)}
       {...props}
     />

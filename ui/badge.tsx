@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { useColorScheme } from 'nativewind';
+import { useColorScheme } from '@/utils/use-color-scheme';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { ComponentProps } from 'react';
 import { Text } from '@/ui/text';

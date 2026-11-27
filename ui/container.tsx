@@ -1,6 +1,9 @@
 import { cn } from '@/utils/cn';
 import { ScrollView, StyleProp, ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { withUniwind } from 'uniwind';
+
+const StyledSafeAreaView = withUniwind(SafeAreaView);
 
 export const Container = ({
   children,
@@ -28,7 +31,7 @@ export const Container = ({
   showsVerticalScrollIndicator?: boolean;
 }) => {
   return (
-    <SafeAreaView edges={edges} className={cn('flex-1 bg-background')}>
+    <StyledSafeAreaView edges={edges} className={cn('flex-1 bg-background')}>
       {scrollable ? (
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
@@ -41,6 +44,6 @@ export const Container = ({
       ) : (
         children
       )}
-    </SafeAreaView>
+    </StyledSafeAreaView>
   );
 };

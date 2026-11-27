@@ -6,10 +6,13 @@ import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { withUniwind } from 'uniwind';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { ColorSwatchPicker, useColorName } from './color-swatch-picker';
 import { DEFAULT_TYPE_COLORS } from '../utils/calendar-colors';
+
+const StyledBottomSheetScrollView = withUniwind(BottomSheetScrollView);
 
 interface ClassItemSheetProps {
   item: CalendarClassItem;
@@ -44,9 +47,9 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
   };
 
   return (
-    <BottomSheetScrollView
+    <StyledBottomSheetScrollView
       contentContainerStyle={{ paddingBottom: 16 + bottom }}
-      className="flex-1 px-6 pb-4 pt-2">
+      className="flex-1 px-6 pt-2 pb-4">
       <View className="mb-4 flex-col">
         <Pressable
           onPress={() => {
@@ -69,7 +72,7 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
             {t('classItemSheet.schedule')}
           </Text>
           <View className="flex-row items-center gap-2">
-            <View className="bg-secondary/5 flex-1 rounded-xl p-4">
+            <View className="flex-1 rounded-xl bg-secondary/5 p-4">
               <Text variant="callout">
                 {new Date(item.date).toLocaleTimeString(getDateLocale(), {
                   hour: '2-digit',
@@ -80,7 +83,7 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
                 {t('classItemSheet.start')}
               </Text>
             </View>
-            <View className="bg-secondary/5 flex-1 rounded-xl p-4">
+            <View className="flex-1 rounded-xl bg-secondary/5 p-4">
               <Text variant="callout">{t('common.classCount', { count: maxAbsences })}</Text>
               <Text variant="caption2" color="tertiary">
                 {t('classItemSheet.duration')}
@@ -94,7 +97,7 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
             <Text color="primary" variant="subhead">
               {t('classItemSheet.location')}
             </Text>
-            <View className="bg-secondary/5 rounded-xl p-4">
+            <View className="rounded-xl bg-secondary/5 p-4">
               <Text variant="callout">{item.description}</Text>
             </View>
           </View>
@@ -164,6 +167,6 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
           </View>
         </View>
       </View>
-    </BottomSheetScrollView>
+    </StyledBottomSheetScrollView>
   );
 };

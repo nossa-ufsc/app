@@ -2,7 +2,7 @@ import { memo, useCallback, useState, type ComponentProps } from 'react';
 import { View, Pressable } from 'react-native';
 import { Image } from '@/ui/image';
 import { Ionicons } from '@expo/vector-icons';
-import { useColorScheme } from 'nativewind';
+import { useColorScheme } from '@/utils/use-color-scheme';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Event } from '@/types';
@@ -161,7 +161,7 @@ export const EventCard = memo(function EventCard({
         .filter(Boolean)
         .join(', ')}
       className={cn(
-        'w-full overflow-hidden rounded-2xl bg-card shadow-sm active:opacity-80',
+        'w-full overflow-hidden rounded-2xl bg-card shadow-xs active:opacity-80',
         className
       )}
       style={{ borderCurve: 'continuous' }}>
@@ -174,7 +174,7 @@ export const EventCard = memo(function EventCard({
           failed={imageFailed}
           onError={handleImageError}
         />
-        <View className="absolute left-3 right-3 top-3 flex-row flex-wrap justify-end gap-1.5">
+        <View className="absolute top-3 right-3 left-3 flex-row flex-wrap justify-end gap-1.5">
           {chips.map(({ key, ...chip }) => (
             <OverlayChip key={key} {...chip} />
           ))}
@@ -182,7 +182,7 @@ export const EventCard = memo(function EventCard({
         <TicketChip ticketUrl={event.ticket_url} />
       </View>
 
-      <View className="gap-0.5 px-4 pb-3.5 pt-3">
+      <View className="gap-0.5 px-4 pt-3 pb-3.5">
         <Text
           variant="footnote"
           numberOfLines={1}

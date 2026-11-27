@@ -1,7 +1,7 @@
 import { Image as ExpoImage, type ImageProps as ExpoImageProps } from 'expo-image';
-import { cssInterop } from 'nativewind';
+import { withUniwind } from 'uniwind';
 
-cssInterop(ExpoImage, { className: 'style' });
+const StyledExpoImage = withUniwind(ExpoImage);
 
 export type ImageProps = ExpoImageProps & { className?: string };
 export type ImageSource = ExpoImageProps['source'];
@@ -15,7 +15,7 @@ export type ImageSource = ExpoImageProps['source'];
  * anterior enquanto a nova carrega.
  */
 export const Image = ({ cachePolicy = 'memory-disk', transition = 150, ...props }: ImageProps) => (
-  <ExpoImage cachePolicy={cachePolicy} transition={transition} {...props} />
+  <StyledExpoImage cachePolicy={cachePolicy} transition={transition} {...props} />
 );
 
 export { ExpoImage };
