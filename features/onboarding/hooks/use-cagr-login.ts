@@ -18,6 +18,9 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Platform } from 'react-native';
 import { useActionSheet } from '@/ui/action-sheet';
+import { useMoodleStore } from '@/features/moodle/hooks/use-moodle-store';
+import { unregisterMoodleBackgroundSync } from '@/features/moodle/tasks/background-sync';
+import type { UnifiedAuthResult } from '@/features/moodle/components/unified-auth-modal';
 
 // Temporarily disabled so the real CAGR OAuth flow runs in dev builds (instead of
 // the mock login). Set back to `__DEV__` to restore the dev mock. Guest mode still
@@ -122,6 +125,13 @@ export interface UseCAGRLoginResult {
   handleForcedAuthentication: (code: string, state: string | undefined) => Promise<void>;
   /** Sessão da comunidade acabou: entra de novo no idUFSC só para recriá-la. */
   reconnectCommunitySession: () => Promise<void>;
+  unifiedAuth: {
+    visible: boolean;
+    authorizationUrl: string | null;
+    redirectUri: string;
+    onComplete: (result: UnifiedAuthResult) => void;
+    onCancel: () => void;
+  };
 }
 
 export const useCAGRLogin = (): UseCAGRLoginResult => {
@@ -140,6 +150,10 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   const { confirm } = useActionSheet();
 
   const [isLoading, setIsLoading] = useState(false);
+  const [unifiedAuthState, setUnifiedAuthState] = useState<{
+    visible: boolean;
+    authorizationUrl: string | null;
+  }>({ visible: false, authorizationUrl: null });
 
   const saveAccessToken = async (token: string | null) => {
     try {
@@ -298,18 +312,12 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
         await handleDevLogin();
         onSuccess();
       } else {
-        const result = await startCasLogin();
-        if (!result) {
-          throw new Error('No response from authentication');
+        if (!request) {
+          throw new Error('Auth request not ready');
         }
-        // Fechar a tela do idUFSC é escolha da pessoa, não erro: só para o spinner.
-        if (result.type === 'cancel' || result.type === 'dismiss') {
-          setIsLoading(false);
-          return;
-        }
-        if (result.type !== 'success') {
-          throw new Error(`Authentication failed: ${result.type}`);
-        }
+        const authorizationUrl = await request.makeAuthUrlAsync(discovery);
+        await savePendingLogin(request);
+        setUnifiedAuthState({ visible: true, authorizationUrl });
       }
     } catch (error) {
       console.error('Error during login:', error);
@@ -407,8 +415,27 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     await handleAuthentication(code, pending.codeVerifier);
   };
 
+  const handleUnifiedAuthComplete = async (result: UnifiedAuthResult) => {
+    setUnifiedAuthState({ visible: false, authorizationUrl: null });
+    SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+    if (request?.state && result.state && result.state !== request.state) {
+      setIsLoading(false);
+      Alert.alert(t('cagrLogin.loginFailedTitle'), t('cagrLogin.loginFailedMessage'));
+      return;
+    }
+    await handleAuthentication(result.code, request?.codeVerifier);
+  };
+
+  const handleUnifiedAuthCancel = () => {
+    setUnifiedAuthState({ visible: false, authorizationUrl: null });
+    SecureStore.deleteItemAsync(PENDING_LOGIN_KEY).catch(() => {});
+    setIsLoading(false);
+  };
+
   const handleLogout = async () => {
     await saveAccessToken(null);
+    await unregisterMoodleBackgroundSync();
+    await useMoodleStore.getState().clearMoodle();
     await cancelAllLocalReminders();
     await clearConvexSession();
     clearEnvironment();
@@ -559,5 +586,12 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     reloadSubjects,
     handleForcedAuthentication,
     reconnectCommunitySession,
+    unifiedAuth: {
+      visible: unifiedAuthState.visible,
+      authorizationUrl: unifiedAuthState.authorizationUrl,
+      redirectUri: REDIRECT_URI,
+      onComplete: handleUnifiedAuthComplete,
+      onCancel: handleUnifiedAuthCancel,
+    },
   };
 };

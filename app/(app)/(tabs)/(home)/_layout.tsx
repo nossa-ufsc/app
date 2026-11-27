@@ -3,6 +3,7 @@ import { useStackAnimation } from '@/utils/reduce-motion';
 import { NewsModal } from '@/features/news/news-modal';
 import { SemesterTransitionSheet } from '@/features/semester-transition/components/semester-transition-sheet';
 import { Stack } from 'expo-router';
+import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 export default function HomeLayout() {
@@ -17,7 +18,15 @@ export default function HomeLayout() {
           name="subject/[id]"
           options={{
             headerBackButtonDisplayMode: 'minimal',
-            headerStyle: { backgroundColor: colors.background },
+            // iOS: transparent header so the system blurs the content scrolling
+            // under it (scroll edge effect on iOS 26, material blur before that).
+            ...(Platform.OS === 'ios'
+              ? {
+                  headerTransparent: true,
+                  headerBlurEffect:
+                    Number(Platform.Version) >= 26 ? undefined : 'systemChromeMaterial',
+                }
+              : { headerStyle: { backgroundColor: colors.background } }),
             title: '',
           }}
         />

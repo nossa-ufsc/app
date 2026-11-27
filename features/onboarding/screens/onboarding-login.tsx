@@ -14,6 +14,7 @@ import {
 } from '../components/primary-action';
 import { Wordmark } from './onboarding-initial';
 import { useCAGRLogin } from '@/features/onboarding/hooks/use-cagr-login';
+import { UnifiedAuthModal } from '@/features/moodle/components/unified-auth-modal';
 import { router } from 'expo-router';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 
@@ -25,7 +26,7 @@ type Point = {
 export const OnboardingLoginScreen = ({ onBack }: { onBack?: () => void }) => {
   const { colors } = useColorScheme();
   const { t } = useTranslation();
-  const { handleLogin, handleReviewerLogin, isLoading } = useCAGRLogin();
+  const { handleLogin, handleReviewerLogin, isLoading, unifiedAuth } = useCAGRLogin();
   const { setIsGuest } = useEnvironmentStore();
 
   // Acesso discreto para revisão da App Store / Google Play (5 toques no ícone).
@@ -192,6 +193,7 @@ export const OnboardingLoginScreen = ({ onBack }: { onBack?: () => void }) => {
           </View>
         </View>
       </Modal>
+      <UnifiedAuthModal {...unifiedAuth} />
     </View>
   );
 };

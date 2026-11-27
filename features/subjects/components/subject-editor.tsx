@@ -30,13 +30,11 @@ const InputRow = ({
   placeholder,
   onChangeText,
   characters,
-  autoFocus,
 }: {
   value: string;
   placeholder: string;
   onChangeText: (text: string) => void;
   characters?: boolean;
-  autoFocus?: boolean;
 }) => {
   const { colors } = useColorScheme();
   return (
@@ -46,7 +44,6 @@ const InputRow = ({
       placeholder={placeholder}
       placeholderTextColor={colors.grey2}
       autoCapitalize={characters ? 'characters' : 'sentences'}
-      autoFocus={autoFocus}
       className="min-h-11 px-4 py-3 text-[17px] text-foreground"
     />
   );
@@ -114,7 +111,6 @@ export const SubjectEditor = ({
             value={subject.name}
             placeholder={t('subjects.namePlaceholder')}
             onChangeText={(name) => onUpdateField({ name })}
-            autoFocus={isNew}
           />
           <InputRow
             value={subject.code}

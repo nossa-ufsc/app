@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Switch,
+  View,
+} from 'react-native';
 import { useRouter, useLocalSearchParams, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -279,7 +287,6 @@ export const ManageSubjectsScreen = () => {
     showsVerticalScrollIndicator: false,
     keyboardShouldPersistTaps: 'handled' as const,
     keyboardDismissMode: 'interactive' as const,
-    automaticallyAdjustKeyboardInsets: true,
     contentInsetAdjustmentBehavior: 'automatic' as const,
   };
 
@@ -287,39 +294,46 @@ export const ManageSubjectsScreen = () => {
     return (
       <Container>
         {header}
-        <ScrollView {...scrollProps}>
-          {editing ? (
-            <SubjectEditor
-              subject={editing}
-              isNew={isNew}
-              conflictingSlotIndices={conflictsFor(editing)}
-              onToggleIgnored={() =>
-                patchSubject(editing.id, (subject) => ({ ...subject, ignored: !subject.ignored }))
-              }
-              onUpdateField={(patch) =>
-                patchSubject(editing.id, (subject) => ({ ...subject, ...patch }))
-              }
-              onAddSlot={() =>
-                patchSubject(editing.id, (subject) => ({
-                  ...subject,
-                  schedule: [...subject.schedule, makeNextSlot(subject.schedule)],
-                }))
-              }
-              onRemoveSlot={(slotIndex) =>
-                patchSubject(editing.id, (subject) => ({
-                  ...subject,
-                  schedule: subject.schedule.filter((_, index) => index !== slotIndex),
-                }))
-              }
-              onUpdateSlot={(slotIndex, patch) => updateSlot(editing.id, slotIndex, patch)}
-              onDelete={() => deleteSubject(editing)}
-            />
-          ) : (
-            <Text className="mt-8 text-center text-[15px] text-muted-foreground">
-              {t('subjects.noneToManage')}
-            </Text>
-          )}
-        </ScrollView>
+        <KeyboardAvoidingView
+          className="flex-1"
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView {...scrollProps}>
+            {editing ? (
+              <SubjectEditor
+                subject={editing}
+                isNew={isNew}
+                conflictingSlotIndices={conflictsFor(editing)}
+                onToggleIgnored={() =>
+                  patchSubject(editing.id, (subject) => ({
+                    ...subject,
+                    ignored: !subject.ignored,
+                  }))
+                }
+                onUpdateField={(patch) =>
+                  patchSubject(editing.id, (subject) => ({ ...subject, ...patch }))
+                }
+                onAddSlot={() =>
+                  patchSubject(editing.id, (subject) => ({
+                    ...subject,
+                    schedule: [...subject.schedule, makeNextSlot(subject.schedule)],
+                  }))
+                }
+                onRemoveSlot={(slotIndex) =>
+                  patchSubject(editing.id, (subject) => ({
+                    ...subject,
+                    schedule: subject.schedule.filter((_, index) => index !== slotIndex),
+                  }))
+                }
+                onUpdateSlot={(slotIndex, patch) => updateSlot(editing.id, slotIndex, patch)}
+                onDelete={() => deleteSubject(editing)}
+              />
+            ) : (
+              <Text className="mt-8 text-center text-[15px] text-muted-foreground">
+                {t('subjects.noneToManage')}
+              </Text>
+            )}
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Container>
     );
   }

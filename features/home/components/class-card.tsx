@@ -3,7 +3,7 @@ import { Text } from '@/ui/text';
 import { Pressable, TouchableOpacity, View } from 'react-native';
 import { ProgressIndicator } from '@/ui/progress-indicator';
 import { cn } from '@/utils/cn';
-import { useSubjectAbsence } from '../hooks/use-subject-absence';
+import { getAbsenceRisk, useSubjectAbsence } from '../hooks/use-subject-absence';
 import { formatClassPlace } from '../hooks/use-schedule-store';
 import { useCalendar } from '@/features/calendar/hooks/use-calendar';
 import { useCalendarColors } from '@/features/calendar/hooks/use-calendar-colors';
@@ -47,8 +47,9 @@ export const ClassCard = ({
     removeAbsence,
     restoreAbsence,
   } = useSubjectAbsence(subject.id);
-  const isHighAbsence = remainingAbsences < Math.ceil(maxAbsences * 0.15);
-  const isMediumAbsence = remainingAbsences < Math.ceil(maxAbsences * 0.4);
+  const absenceRisk = getAbsenceRisk(remainingAbsences, maxAbsences);
+  const isHighAbsence = absenceRisk === 'high';
+  const isMediumAbsence = absenceRisk === 'medium';
   const { getItemsByDateAndSubject } = useCalendar();
   const { colors } = useColorScheme();
   const { t } = useTranslation();

@@ -9,6 +9,7 @@ import {
 } from '../utils/saved-event';
 import { getSavedEvents, useCalendarStore } from './calendar-store';
 import { withScheduleLock } from '@/utils/local-reminders';
+import { useMoodleStore } from '@/features/moodle/hooks/use-moodle-store';
 
 export {
   getCalendarItems,
@@ -92,6 +93,9 @@ export const useCalendar = () => {
 
       if (item?.notificationId) {
         await cancelItemNotification(item.notificationId);
+      }
+      if (item?.externalId) {
+        useMoodleStore.getState().dismissActivity(item.externalId);
       }
 
       removeItemWithoutNotification(id);

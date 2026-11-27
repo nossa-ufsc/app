@@ -241,8 +241,9 @@
     "sections": {
       "general": "General",
       "notifications": "Notificaciones",
-      "user": "Cuenta",
-      "community": "Comunidad"
+      "user": "Usuario",
+      "community": "Comunidad",
+      "account": "Cuenta"
     },
     "semester": "Semestre",
     "campus": "Campus",
@@ -294,7 +295,12 @@
       "classroom": "Mi clase",
       "channelDefault": "General"
     },
-    "communityPushFooter": "Avisos de la comunidad en el celular. Respuestas: comentarios en tus posts y respuestas a tus comentarios. Votos: cuando tu post o comentario llega a 5, 10, 25… votos. Mi clase: avisos, exámenes y fechas confirmadas en las salas de tus materias."
+    "communityNotifications": "Comunidad",
+    "communityPushHints": {
+      "replies": "Comentarios en tus posts y respuestas a ti",
+      "votes": "Cuando tu post o comentario llega a 5, 10, 25… votos",
+      "classroom": "Avisos, exámenes y fechas en las salas de tus materias"
+    }
   },
   "home": {
     "noSubjectsTitle": "No hay asignaturas registradas",

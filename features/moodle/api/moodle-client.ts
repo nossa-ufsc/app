@@ -1,0 +1,736 @@
+const MOODLE_BASE_URL = 'https://presencial.moodle.ufsc.br';
+const MOODLE_REST_URL = `${MOODLE_BASE_URL}/webservice/rest/server.php`;
+
+export const MOODLE_URLS = {
+  base: MOODLE_BASE_URL,
+  login: `${MOODLE_BASE_URL}/login/index.php`,
+  manageToken: `${MOODLE_BASE_URL}/user/managetoken.php`,
+  rest: MOODLE_REST_URL,
+} as const;
+
+export class MoodleApiError extends Error {
+  errorcode?: string;
+  constructor(wsfunction: string, message: string, errorcode?: string) {
+    super(`${wsfunction}: ${errorcode ? `${errorcode} ` : ''}${message}`);
+    this.name = 'MoodleApiError';
+    this.errorcode = errorcode;
+  }
+}
+
+export const isInvalidTokenError = (error: unknown): boolean =>
+  error instanceof MoodleApiError &&
+  (error.errorcode === 'invalidtoken' || error.errorcode === 'expiredtoken');
+
+export async function moodleWs<T = unknown>(
+  token: string,
+  wsfunction: string,
+  params: Record<string, string> = {}
+): Promise<T> {
+  const body = new URLSearchParams({
+    wstoken: token,
+    wsfunction,
+    moodlewsrestformat: 'json',
+    ...params,
+  });
+
+  const res = await fetch(MOODLE_REST_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+
+  if (!res.ok) {
+    throw new MoodleApiError(wsfunction, `HTTP ${res.status}`);
+  }
+
+  const json = await res.json();
+  if (json && typeof json === 'object' && 'exception' in json) {
+    throw new MoodleApiError(wsfunction, json.message ?? 'Unknown error', json.errorcode);
+  }
+  return json as T;
+}
+
+export interface MoodleSiteInfo {
+  userid: number;
+  fullname: string;
+  username: string;
+  release?: string;
+}
+
+export interface MoodleCourse {
+  id: number;
+  shortname: string;
+  fullname: string;
+  startdate?: number;
+  enddate?: number;
+  hidden?: boolean;
+}
+
+export interface MoodleOverviewGrade {
+  courseid: number;
+  grade: string;
+  rawgrade: string | null;
+}
+
+export interface MoodleGradeItem {
+  id: number;
+  itemname: string | null;
+  itemtype: string;
+  itemmodule: string | null;
+  cmid?: number;
+  graderaw: number | null;
+  gradeformatted: string;
+  grademin: number;
+  grademax: number;
+  weightformatted?: string;
+  percentageformatted?: string;
+  contributionToCourseTotal?: string;
+  feedback?: string;
+  feedbackformat?: number;
+}
+
+export interface MoodleGradeGroup {
+  categoryId: string;
+  name: string;
+  weightFormatted: string | null;
+  weightPct: number | null;
+  gradeFormatted: string | null;
+  gradeRaw: number | null;
+  items: MoodleGradeItem[];
+}
+
+export interface MoodleGradesReport {
+  overviewGrade: string | null;
+  rawGrade: string | null;
+  items: MoodleGradeItem[];
+  groups: MoodleGradeGroup[];
+  /** true quando todas as avaliações/categorias com peso > 0 já possuem nota lançada. */
+  isFinal: boolean;
+  /** true se nota >= 6,0, false se < 6,0, null se sem nota. */
+  passed: boolean | null;
+}
+
+export interface MoodleAttendanceSummary {
+  cmid: number;
+  sessionsCompleted: number;
+  sessionsTotal: number;
+  pointsCompleted: number;
+  pointsCompletedMax: number;
+  /** Porcentagem sobre as sessões já registradas (0..100). */
+  percentageCompleted: number | null;
+  /** Porcentagem sobre todas as sessões planejadas (0..100). */
+  percentageAll: number | null;
+  maxPossiblePoints: number | null;
+  maxPossibleTotal: number | null;
+  /** Faltas estimadas em número de sessões/pontos perdidos já registrados. */
+  missedPoints: number;
+  updatedAt: number;
+}
+
+export interface MoodleCourseSection {
+  id: number;
+  name: string;
+  modules: {
+    id: number;
+    modname: string;
+    name: string;
+    url?: string;
+    instance?: number;
+    contents?: {
+      type: string;
+      filename: string;
+      fileurl?: string;
+      mimetype?: string;
+      filesize?: number;
+      timemodified?: number;
+    }[];
+  }[];
+}
+
+export interface MoodleForum {
+  id: number;
+  course: number;
+  type: string;
+  name: string;
+  cmid?: number;
+}
+
+export interface MoodleForumDiscussion {
+  id: number;
+  discussion: number;
+  name: string;
+  subject: string;
+  message: string;
+  userfullname: string;
+  timemodified: number;
+  created: number;
+  pinned?: boolean;
+}
+
+export interface MoodleAnnouncement {
+  id: number;
+  title: string;
+  body: string;
+  author: string;
+  postedAt: number;
+  pinned?: boolean;
+}
+
+export interface MoodleAssignment {
+  id: number;
+  cmid: number;
+  course: number;
+  name: string;
+  duedate: number;
+  cutoffdate?: number;
+  intro?: string;
+}
+
+export interface MoodleSubmissionStatus {
+  status: 'submitted' | 'draft' | 'new' | 'unknown';
+  gradingStatus?: string;
+}
+
+export interface MoodleActivity {
+  /** Chave determinística para dedup (`moodle:<courseId>:<kind>:<id>`). */
+  externalId: string;
+  courseId: number;
+  cmid?: number;
+  assignmentId?: number;
+  title: string;
+  description?: string;
+  type: 'exam' | 'assignment' | 'task';
+  /** Epoch ms. */
+  dueDate: number;
+  url?: string;
+  status: 'submitted' | 'pending' | 'overdue';
+}
+
+export interface MoodleMaterialItem {
+  id: string;
+  name: string;
+  kind: 'file' | 'url' | 'page';
+  url: string;
+  mimeType?: string;
+  sizeBytes?: number;
+}
+
+export interface MoodleMaterialTopic {
+  sectionId: number;
+  title: string;
+  items: MoodleMaterialItem[];
+}
+
+export interface MoodleActionEvent {
+  id: number;
+  name: string;
+  description?: string;
+  modulename?: string;
+  instance?: number;
+  timestart: number;
+  timeduration?: number;
+  url?: string;
+  course?: {
+    id: number;
+    fullname: string;
+    shortname: string;
+  };
+}
+
+export const getMoodleSiteInfo = (token: string) =>
+  moodleWs<MoodleSiteInfo>(token, 'core_webservice_get_site_info');
+
+export const getMoodleCourses = (token: string, userId: number) =>
+  moodleWs<MoodleCourse[]>(token, 'core_enrol_get_users_courses', {
+    userid: String(userId),
+  });
+
+export const getMoodleOverviewGrades = async (
+  token: string,
+  userId: number
+): Promise<MoodleOverviewGrade[]> => {
+  const res = await moodleWs<{ grades?: MoodleOverviewGrade[] }>(
+    token,
+    'gradereport_overview_get_course_grades',
+    { userid: String(userId) }
+  );
+  return (res.grades ?? []).map((g) => ({
+    ...g,
+    grade: stripHtml(g.grade ?? ''),
+  }));
+};
+
+export const getMoodleCourseGradeItems = async (
+  token: string,
+  courseId: number,
+  userId: number
+): Promise<MoodleGradeItem[]> => {
+  const res = await moodleWs<{
+    usergrades?: { gradeitems?: MoodleGradeItem[] }[];
+  }>(token, 'gradereport_user_get_grade_items', {
+    courseid: String(courseId),
+    userid: String(userId),
+  });
+  return (res.usergrades?.[0]?.gradeitems ?? []).map((item) => ({
+    ...item,
+    itemname: item.itemname ? stripHtml(item.itemname) : item.itemname,
+    gradeformatted: stripHtml(item.gradeformatted ?? ''),
+    weightformatted: item.weightformatted ? stripHtml(item.weightformatted) : item.weightformatted,
+    percentageformatted: item.percentageformatted
+      ? stripHtml(item.percentageformatted)
+      : item.percentageformatted,
+    feedback: item.feedback ? stripHtml(item.feedback) : item.feedback,
+  }));
+};
+
+interface MoodleGradesTableRow {
+  itemname?: { class?: string; colspan?: number; content?: string; id?: string };
+  weight?: { class?: string; content?: string };
+  grade?: { class?: string; content?: string };
+  range?: { class?: string; content?: string };
+  percentage?: { class?: string; content?: string };
+  feedback?: { class?: string; content?: string };
+  contributiontocoursetotal?: { class?: string; content?: string };
+  parentcategories?: number[];
+}
+
+const parseWeightPct = (raw?: string | null): number | null => {
+  if (!raw || raw === '-') return null;
+  const num = Number.parseFloat(raw.replace('%', '').replace(/\s+/g, '').replace(',', '.'));
+  return Number.isFinite(num) ? num : null;
+};
+
+const cleanGradeValue = (raw?: string | null): string | null => {
+  if (!raw) return null;
+  const clean = stripHtml(raw).trim();
+  return clean && clean !== '-' ? clean : null;
+};
+
+const parseRangeMax = (raw?: string | null): number => {
+  if (!raw) return 10;
+  const clean = stripHtml(raw);
+  const parts = clean.split(/[–-]/).map((p) => parsePtNumber(p));
+  return parts[1] ?? 10;
+};
+
+/**
+ * Busca a estrutura hierárquica completa de notas (categorias/grupos + pesos reais +
+ * subtotais + contribuição para o total do curso) via `gradereport_user_get_grades_table`,
+ * enriquecida com `gradereport_user_get_grade_items`.
+ */
+export const getMoodleGradesReport = async (
+  token: string,
+  courseId: number,
+  userId: number
+): Promise<MoodleGradesReport> => {
+  const [tableRes, flatItems] = await Promise.all([
+    moodleWs<{ tables?: { tabledata?: MoodleGradesTableRow[] }[] }>(
+      token,
+      'gradereport_user_get_grades_table',
+      { courseid: String(courseId), userid: String(userId) }
+    ).catch(() => null),
+    getMoodleCourseGradeItems(token, courseId, userId).catch(() => []),
+  ]);
+
+  const rows = tableRes?.tables?.[0]?.tabledata ?? [];
+  const courseTotalItem = flatItems.find((i) => i.itemtype === 'course');
+  const flatLeaves = flatItems.filter((i) => i.itemtype !== 'course' && Boolean(i.itemname));
+
+  // Mapeia categorias a partir de `tabledata` (preservando a ordem do Moodle).
+  const categoryNames = new Map<string, string>();
+  const groupsMap = new Map<string, MoodleGradeGroup>();
+  const groupOrder: string[] = [];
+  let rootCategoryId: string | null = null;
+  let courseGradeFromTable: string | null = null;
+
+  const ensureGroup = (catId: string, name: string): MoodleGradeGroup => {
+    let group = groupsMap.get(catId);
+    if (!group) {
+      group = {
+        categoryId: catId,
+        name,
+        weightFormatted: null,
+        weightPct: null,
+        gradeFormatted: null,
+        gradeRaw: null,
+        items: [],
+      };
+      groupsMap.set(catId, group);
+      groupOrder.push(catId);
+    }
+    return group;
+  };
+
+  let syntheticId = 1;
+  for (const row of rows) {
+    const itemClass = row.itemname?.class ?? '';
+    const itemId = row.itemname?.id ?? '';
+    const rawContent = row.itemname?.content ? stripHtml(row.itemname.content) : '';
+    const parents = row.parentcategories ?? [];
+
+    // Cabeçalho de categoria (ex.: `cat_1234_9211` ou `class` contendo `category` sem `baggt`).
+    const catMatch = itemId.match(/^cat_(\d+)_/);
+    const isTotalRow = itemClass.includes('baggt') || itemClass.includes('courseitem');
+
+    if (catMatch && !isTotalRow) {
+      const catId = catMatch[1];
+      if (!rootCategoryId && parents.length === 0) {
+        rootCategoryId = catId;
+      } else {
+        categoryNames.set(catId, rawContent || 'Grupo');
+        ensureGroup(catId, rawContent || 'Grupo');
+      }
+      continue;
+    }
+
+    // Linha de total do curso.
+    if (itemClass.includes('courseitem') || (isTotalRow && parents.length === 0)) {
+      courseGradeFromTable = cleanGradeValue(row.grade?.content);
+      continue;
+    }
+
+    // Linha de total de categoria (traz o peso da categoria na média geral e o subtotal!).
+    if (isTotalRow && parents.length > 0) {
+      const catId = String(parents[parents.length - 1]);
+      const name =
+        categoryNames.get(catId) ??
+        rawContent.replace(/^Total\s*(da categoria|de)?\s*/i, '').trim() ??
+        'Grupo';
+      const group = ensureGroup(catId, name || 'Grupo');
+      const w = cleanGradeValue(row.weight?.content);
+      const g = cleanGradeValue(row.grade?.content);
+      if (w) {
+        group.weightFormatted = w;
+        group.weightPct = parseWeightPct(w);
+      }
+      if (g) {
+        group.gradeFormatted = g;
+        group.gradeRaw = parsePtNumber(g);
+      }
+      continue;
+    }
+
+    // Linha de item de avaliação individual.
+    if (rawContent && (itemClass.includes('item') || row.grade)) {
+      const gradeFormatted = cleanGradeValue(row.grade?.content) ?? '-';
+      const gradeRaw = gradeFormatted !== '-' ? parsePtNumber(gradeFormatted) : null;
+      const weightFormatted = cleanGradeValue(row.weight?.content) ?? undefined;
+      const contribution = cleanGradeValue(row.contributiontocoursetotal?.content) ?? undefined;
+      const feedback = cleanGradeValue(row.feedback?.content) ?? undefined;
+      const grademax = parseRangeMax(row.range?.content);
+
+      // Tenta achar o item correspondente em `flatLeaves` para preservar id/cmid.
+      const matchedFlat = flatLeaves.find(
+        (f) => f.itemname?.toLowerCase() === rawContent.toLowerCase()
+      );
+
+      const item: MoodleGradeItem = {
+        id: matchedFlat?.id ?? syntheticId++,
+        itemname: rawContent,
+        itemtype: matchedFlat?.itemtype ?? 'mod',
+        itemmodule: matchedFlat?.itemmodule ?? null,
+        cmid: matchedFlat?.cmid,
+        graderaw: matchedFlat?.graderaw ?? gradeRaw,
+        gradeformatted: gradeFormatted,
+        grademin: matchedFlat?.grademin ?? 0,
+        grademax: matchedFlat?.grademax ?? grademax,
+        weightformatted: weightFormatted,
+        percentageformatted: cleanGradeValue(row.percentage?.content) ?? undefined,
+        contributionToCourseTotal: contribution,
+        feedback,
+      };
+
+      // Categoria pai imediata (ignorando a raiz do curso).
+      const nonRootParents = parents
+        .map(String)
+        .filter((pid) => pid !== rootCategoryId);
+      const targetCatId =
+        nonRootParents.length > 0 ? nonRootParents[nonRootParents.length - 1] : 'root';
+      const targetName =
+        targetCatId === 'root' ? 'Avaliações' : (categoryNames.get(targetCatId) ?? 'Grupo');
+      ensureGroup(targetCatId, targetName).items.push(item);
+    }
+  }
+
+  const groups = groupOrder
+    .map((id) => groupsMap.get(id)!)
+    .filter((g) => g.items.length > 0);
+
+  const overviewGrade =
+    courseGradeFromTable ??
+    (courseTotalItem?.gradeformatted && courseTotalItem.gradeformatted !== '-'
+      ? courseTotalItem.gradeformatted
+      : null);
+  const rawNum =
+    courseTotalItem?.graderaw ?? (overviewGrade ? parsePtNumber(overviewGrade) : null);
+
+  // Considera "fechado" quando há média geral e todos os itens com peso > 0 já têm nota.
+  const allLeafItems = groups.length > 0 ? groups.flatMap((g) => g.items) : flatLeaves;
+  const weightedLeaves = allLeafItems.filter((item) => {
+    const w = parseWeightPct(item.weightformatted);
+    return w === null || w > 0;
+  });
+  const isFinal =
+    Boolean(overviewGrade) &&
+    weightedLeaves.length > 0 &&
+    weightedLeaves.every((item) => item.graderaw !== null && item.graderaw !== undefined);
+
+  const passed = rawNum !== null ? rawNum >= 6.0 : null;
+
+  return {
+    overviewGrade,
+    rawGrade: rawNum !== null ? String(rawNum) : null,
+    items: allLeafItems.length > 0 ? allLeafItems : flatLeaves,
+    groups,
+    isFinal,
+    passed,
+  };
+};
+
+export const getMoodleCourseContents = (token: string, courseId: number) =>
+  moodleWs<MoodleCourseSection[]>(token, 'core_course_get_contents', {
+    courseid: String(courseId),
+  });
+
+export const getMoodleActionEvents = async (
+  token: string,
+  fromTimestampSec: number,
+  limit = 50
+): Promise<MoodleActionEvent[]> => {
+  const res = await moodleWs<{ events?: MoodleActionEvent[] }>(
+    token,
+    'core_calendar_get_action_events_by_timesort',
+    {
+      timesortfrom: String(fromTimestampSec),
+      limitnum: String(limit),
+    }
+  );
+  return res.events ?? [];
+};
+
+const stripHtml = (html: string) =>
+  html
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<(br|\/p|\/div|\/li|\/tr|\/h\d)[^>]*>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n+/g, '\n')
+    .trim();
+
+const parsePtNumber = (raw: string | undefined): number | null => {
+  if (!raw) return null;
+  const cleaned = raw.replace(/%/g, '').replace(/\s+/g, '').replace(',', '.');
+  const num = Number.parseFloat(cleaned);
+  return Number.isFinite(num) ? num : null;
+};
+
+const extractAfterKey = (text: string, key: string): string | undefined => {
+  const regex = new RegExp(`plugin\\.mod_attendance\\.${key}'\\s*\\|\\s*translate\\s*\\}\\}\\s*([^\\n{]+)`, 'i');
+  return text.match(regex)?.[1]?.trim();
+};
+
+const parseFraction = (raw: string | undefined): [number | null, number | null] => {
+  if (!raw) return [null, null];
+  const parts = raw.split('/').map((p) => parsePtNumber(p));
+  return [parts[0] ?? null, parts[1] ?? null];
+};
+
+/**
+ * Busca o resumo de presença do plugin `mod_attendance` via `tool_mobile_get_content`.
+ * Passa apenas `cmid` e `courseid` (outros argumentos registram presença).
+ */
+export const getMoodleAttendanceSummary = async (
+  token: string,
+  courseId: number,
+  cmid: number
+): Promise<MoodleAttendanceSummary | null> => {
+  const content = await moodleWs<{ templates?: { html?: string }[] }>(
+    token,
+    'tool_mobile_get_content',
+    {
+      component: 'mod_attendance',
+      method: 'mobile_view_activity',
+      'args[0][name]': 'cmid',
+      'args[0][value]': String(cmid),
+      'args[1][name]': 'courseid',
+      'args[1][value]': String(courseId),
+    }
+  );
+
+  const html = content?.templates?.[0]?.html ?? '';
+  if (!html) return null;
+
+  const text = stripHtml(html);
+  const sessionsCompleted = parsePtNumber(extractAfterKey(text, 'sessionscompleted')) ?? 0;
+  const sessionsTotal = parsePtNumber(extractAfterKey(text, 'sessionstotal')) ?? 0;
+  const [pointsCompleted, pointsCompletedMax] = parseFraction(
+    extractAfterKey(text, 'pointssessionscompleted')
+  );
+  const percentageCompleted = parsePtNumber(
+    extractAfterKey(text, 'percentagesessionscompleted')
+  );
+  const percentageAll = parsePtNumber(extractAfterKey(text, 'percentageallsessions'));
+  const [maxPossiblePoints, maxPossibleTotal] = parseFraction(
+    extractAfterKey(text, 'maxpossiblepoints')
+  );
+
+  const completedPts = pointsCompleted ?? 0;
+  const completedMax = pointsCompletedMax ?? 0;
+  const missedPoints = Math.max(0, completedMax - completedPts);
+
+  return {
+    cmid,
+    sessionsCompleted,
+    sessionsTotal,
+    pointsCompleted: completedPts,
+    pointsCompletedMax: completedMax,
+    percentageCompleted,
+    percentageAll,
+    maxPossiblePoints,
+    maxPossibleTotal,
+    missedPoints,
+    updatedAt: Date.now(),
+  };
+};
+
+export const getMoodleCourseForums = (token: string, courseIds: number[]) => {
+  if (courseIds.length === 0) return Promise.resolve<MoodleForum[]>([]);
+  const params: Record<string, string> = {};
+  courseIds.forEach((id, idx) => {
+    params[`courseids[${idx}]`] = String(id);
+  });
+  return moodleWs<MoodleForum[]>(token, 'mod_forum_get_forums_by_courses', params);
+};
+
+export const getMoodleForumDiscussions = async (
+  token: string,
+  forumId: number,
+  perPage = 10
+): Promise<MoodleAnnouncement[]> => {
+  const res = await moodleWs<{ discussions?: MoodleForumDiscussion[] }>(
+    token,
+    'mod_forum_get_forum_discussions',
+    {
+      forumid: String(forumId),
+      sortorder: '1',
+      page: '0',
+      perpage: String(perPage),
+    }
+  );
+  return (res.discussions ?? []).map((d) => ({
+    id: d.discussion || d.id,
+    title: d.subject || d.name,
+    body: stripHtml(d.message ?? ''),
+    author: d.userfullname,
+    postedAt: (d.created || d.timemodified) * 1000,
+    pinned: Boolean(d.pinned),
+  }));
+};
+
+export const getMoodleAssignments = async (
+  token: string,
+  courseIds: number[]
+): Promise<MoodleAssignment[]> => {
+  if (courseIds.length === 0) return [];
+  const params: Record<string, string> = {};
+  courseIds.forEach((id, idx) => {
+    params[`courseids[${idx}]`] = String(id);
+  });
+  const res = await moodleWs<{ courses?: { id: number; assignments?: MoodleAssignment[] }[] }>(
+    token,
+    'mod_assign_get_assignments',
+    params
+  );
+  return (res.courses ?? []).flatMap((c) => c.assignments ?? []);
+};
+
+export const getMoodleSubmissionStatus = async (
+  token: string,
+  assignId: number
+): Promise<MoodleSubmissionStatus> => {
+  const res = await moodleWs<{
+    lastattempt?: {
+      submission?: { status?: string };
+      gradingstatus?: string;
+    };
+  }>(token, 'mod_assign_get_submission_status', { assignid: String(assignId) });
+  const raw = res.lastattempt?.submission?.status;
+  const status =
+    raw === 'submitted' || raw === 'draft' || raw === 'new' ? raw : 'unknown';
+  return { status, gradingStatus: res.lastattempt?.gradingstatus };
+};
+
+export const getMoodleCalendarExportUrl = async (
+  token: string,
+  userId: number
+): Promise<string | null> => {
+  const res = await moodleWs<{ token?: string }>(
+    token,
+    'core_calendar_get_calendar_export_token'
+  );
+  if (!res?.token) return null;
+  return `${MOODLE_BASE_URL}/calendar/export_execute.php?userid=${userId}&authtoken=${res.token}&preset_what=all&preset_time=recentupcoming`;
+};
+
+const attachTokenToPluginFile = (fileUrl: string, token: string): string => {
+  if (!fileUrl.includes('pluginfile.php')) return fileUrl;
+  const sep = fileUrl.includes('?') ? '&' : '?';
+  return `${fileUrl}${sep}token=${encodeURIComponent(token)}`;
+};
+
+/**
+ * Extrai materiais (arquivos PDF/slides, links e páginas) das seções de um curso.
+ * URLs de `pluginfile.php` recebem `?token=...` para abrir direto no navegador/visualizador.
+ */
+export const extractMoodleCourseMaterials = (
+  sections: MoodleCourseSection[],
+  token: string
+): MoodleMaterialTopic[] => {
+  const topics: MoodleMaterialTopic[] = [];
+  for (const section of sections) {
+    const items: MoodleMaterialItem[] = [];
+    for (const mod of section.modules ?? []) {
+      if (mod.modname === 'resource' || mod.modname === 'folder') {
+        for (const content of mod.contents ?? []) {
+          if (content.type === 'file' && content.fileurl) {
+            items.push({
+              id: `${mod.id}-${content.filename}`,
+              name: mod.modname === 'resource' ? mod.name : content.filename,
+              kind: 'file',
+              url: attachTokenToPluginFile(content.fileurl, token),
+              mimeType: content.mimetype,
+              sizeBytes: content.filesize,
+            });
+          }
+        }
+      } else if (mod.modname === 'url') {
+        const targetUrl = mod.contents?.[0]?.fileurl ?? mod.url;
+        if (targetUrl) {
+          items.push({
+            id: `${mod.id}-url`,
+            name: mod.name,
+            kind: 'url',
+            url: targetUrl,
+          });
+        }
+      } else if (mod.modname === 'page' && mod.url) {
+        items.push({
+          id: `${mod.id}-page`,
+          name: mod.name,
+          kind: 'page',
+          url: mod.url,
+        });
+      }
+    }
+    if (items.length > 0) {
+      topics.push({
+        sectionId: section.id,
+        title: section.name || 'Geral',
+        items,
+      });
+    }
+  }
+  return topics;
+};
+

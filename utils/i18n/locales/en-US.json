@@ -241,8 +241,9 @@
     "sections": {
       "general": "General",
       "notifications": "Notifications",
-      "user": "Account",
-      "community": "Community"
+      "user": "User",
+      "community": "Community",
+      "account": "Account"
     },
     "semester": "Semester",
     "campus": "Campus",
@@ -294,7 +295,12 @@
       "classroom": "My class",
       "channelDefault": "General"
     },
-    "communityPushFooter": "Community push notifications. Replies: comments on your posts and replies to your comments. Upvotes: when your post or comment hits 5, 10, 25… upvotes. My class: notices, exams and confirmed dates in your subjects' rooms."
+    "communityNotifications": "Community",
+    "communityPushHints": {
+      "replies": "Comments on your posts and replies to you",
+      "votes": "When your post or comment hits 5, 10, 25… upvotes",
+      "classroom": "Notices, exams and dates in your subjects' rooms"
+    }
   },
   "home": {
     "noSubjectsTitle": "No subjects added",

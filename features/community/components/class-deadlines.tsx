@@ -17,6 +17,7 @@ import { useBrand } from '@/theme/brand';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { useCalendar } from '@/features/calendar/hooks/use-calendar';
+import { MoodleBadge } from '@/features/moodle/components/moodle-badge';
 import type { Subject } from '@/types';
 import { communityErrorMessage } from '../utils/community';
 
@@ -100,8 +101,9 @@ export const useDeadlineActions = (subject: Subject) => {
     (deadline: Deadline) =>
       items.some(
         (item) =>
-          item.title.trim().toLowerCase() === deadline.title.trim().toLowerCase() &&
-          new Date(item.date).toDateString() === new Date(deadline.date).toDateString()
+          (deadline.externalId && item.externalId === deadline.externalId) ||
+          (item.title.trim().toLowerCase() === deadline.title.trim().toLowerCase() &&
+            new Date(item.date).toDateString() === new Date(deadline.date).toDateString())
       ),
     [items]
   );
@@ -343,6 +345,7 @@ export const DeadlineRow = memo(function DeadlineRow({
   hint?: boolean;
 }) {
   const { t } = useTranslation();
+  const isMoodle = deadline.source === 'moodle';
   return (
     <SwipeableRow
       leading={swipe.leading}
@@ -352,15 +355,22 @@ export const DeadlineRow = memo(function DeadlineRow({
         title={deadline.title}
         subtitle={[
           t(`calendarItemSheet.types.${deadline.type}`),
-          t('subjectActivities.confirmed', { count: deadline.confirmationsCount }),
-          deadline.confirmedByMe ? t('subjectActivities.confirmedByMe') : null,
+          !isMoodle
+            ? t('subjectActivities.confirmed', { count: deadline.confirmationsCount })
+            : null,
+          !isMoodle && deadline.confirmedByMe ? t('subjectActivities.confirmedByMe') : null,
           saved ? t('subjectActivities.saved') : null,
         ]
           .filter(Boolean)
           .join(' · ')}
         value={shortDate(deadline.date)}
-        onPress={onPress}
-      />
+        onPress={onPress}>
+        {isMoodle ? (
+          <View className="mt-1.5 flex-row items-center">
+            <MoodleBadge />
+          </View>
+        ) : null}
+      </Row>
     </SwipeableRow>
   );
 });

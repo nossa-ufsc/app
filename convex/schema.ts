@@ -387,10 +387,17 @@ export default defineSchema({
     confirmationsCount: v.number(),
     /** Quando a turma foi avisada por push (uma vez, ao chegar a 2 confirmações). */
     classNotifiedAt: v.optional(v.number()),
+    /** Origem da data: manual (aluno) ou importada oficialmente do Moodle. */
+    source: v.optional(v.union(v.literal('manual'), v.literal('moodle'))),
+    /** Chave externa para dedup/upsert de datas do Moodle (`moodle:<courseId>:<kind>:<id>`). */
+    externalId: v.optional(v.string()),
+    /** Link direto da atividade no Moodle. */
+    url: v.optional(v.string()),
     status: contentStatusValidator,
     createdAt: v.number(),
   })
     .index('by_subject_semester_status_date', ['subjectCode', 'semester', 'status', 'date'])
+    .index('by_subject_semester_external', ['subjectCode', 'semester', 'externalId'])
     .index('by_subject_semester_status_type_date', [
       'subjectCode',
       'semester',

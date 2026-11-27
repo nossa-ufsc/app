@@ -201,6 +201,12 @@ export interface CalendarItem {
   notificationEnabled?: boolean;
   notificationDate?: Date;
   notificationId?: string;
+  /** Origem do item: criado manualmente pelo aluno ou importado do Moodle. */
+  source?: 'manual' | 'moodle';
+  /** Chave externa para dedup/atualização (ex.: `moodle:<courseId>:<eventId>`). */
+  externalId?: string;
+  /** Link direto para a atividade no Moodle (quando importado). */
+  url?: string;
 }
 
 export interface CalendarClassItem extends Omit<CalendarItem, 'type'> {

@@ -10,6 +10,7 @@ import { OfflineNotice } from '@/ui/offline-notice';
 import { useStackAnimation } from '@/utils/reduce-motion';
 import { useLocalRemindersTopUp } from '@/utils/local-reminders';
 import { useHomeCampusSync } from '@/utils/use-home-campus-sync';
+import { useMoodleSync } from '@/features/moodle/hooks/use-moodle-sync';
 
 export default function AppLayout() {
   const { isAuthenticated } = useEnvironmentStore();
@@ -20,6 +21,7 @@ export default function AppLayout() {
   usePushRegistration();
   useNotificationNavigation(isAuthenticated);
   useLocalRemindersTopUp();
+  useMoodleSync();
   const pushAnimation = useStackAnimation('ios_from_right'); // for android
   const modalAnimation = useStackAnimation('fade_from_bottom'); // for android
 
@@ -42,6 +44,10 @@ export default function AppLayout() {
             title: t('settings.title'),
             headerRight: () => <ThemeToggle />,
           }}
+        />
+        <Stack.Screen
+          name="notification-preferences"
+          options={{ title: t('settings.communityNotifications') }}
         />
         <Stack.Screen
           name="manage-subjects"
@@ -152,6 +158,13 @@ export default function AppLayout() {
           name="menu"
           options={{
             headerBackButtonDisplayMode: 'minimal',
+          }}
+        />
+        <Stack.Screen
+          name="moodle-materials/[id]"
+          options={{
+            headerBackButtonDisplayMode: 'minimal',
+            headerShadowVisible: false,
           }}
         />
       </Stack>

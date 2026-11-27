@@ -250,7 +250,8 @@
       "general": "Geral",
       "notifications": "Notificações",
       "user": "Usuário",
-      "community": "Comunidade"
+      "community": "Comunidade",
+      "account": "Conta"
     },
     "semester": "Semestre",
     "campus": "Campus",
@@ -302,7 +303,12 @@
       "classroom": "Minha turma",
       "channelDefault": "Geral"
     },
-    "communityPushFooter": "Avisos da comunidade no celular. Respostas: comentários nos seus posts e respostas aos seus comentários. Votos: quando seu post ou comentário bate 5, 10, 25… votos. Minha turma: avisos, provas e datas confirmadas nas salas das suas matérias."
+    "communityNotifications": "Comunidade",
+    "communityPushHints": {
+      "replies": "Comentários nos seus posts e respostas a você",
+      "votes": "Quando seu post ou comentário bate 5, 10, 25… votos",
+      "classroom": "Avisos, provas e datas nas salas das suas matérias"
+    }
   },
   "home": {
     "noSubjectsTitle": "Nenhuma disciplina cadastrada",

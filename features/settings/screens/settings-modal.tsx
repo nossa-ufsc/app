@@ -33,12 +33,6 @@ import { isConvexConfigured } from '@/utils/convex';
 import { cn } from '@/utils/cn';
 import { useNotificationPermission } from '@/utils/use-notification-permission';
 
-const PUSH_CATEGORIES = [
-  { key: 'replies', icon: 'comment-text' },
-  { key: 'votes', icon: 'arrow-up-bold' },
-  { key: 'classroom', icon: 'school' },
-] as const;
-
 const GITHUB_REPO_URL = 'https://github.com/nossa-ufsc/app';
 const GITHUB_ISSUES_URL = 'https://github.com/nossa-ufsc/app/issues/new/choose';
 
@@ -69,20 +63,10 @@ export const SettingsModal = () => {
   const semesterPlan = useSemesterPlan();
   const { profile } = useMyProfile();
   const deleteAccount = useConvexMutation(api.users.deleteAccount);
-  const setPushPref = useConvexMutation(api.users.setPushPref).withOptimisticUpdate(
-    (store, { category, enabled }) => {
-      const me = store.getQuery(api.users.me, {});
-      if (me)
-        store.setQuery(
-          api.users.me,
-          {},
-          { ...me, pushPrefs: { ...me.pushPrefs, [category]: enabled } }
-        );
-    }
-  );
   // Só existe no perfil do servidor (convidado e modo offline não têm push da comunidade).
   const pushPrefs = profile && 'pushPrefs' in profile ? profile.pushPrefs : null;
   const canDeleteAccount = !isGuest && isConvexConfigured;
+  const showManageSchedule = !isGuest && user?.cagrLinked !== false;
   const [isReloading, setIsReloading] = useState(false);
 
   // Com calendário acadêmico oficial para o semestre × campus, a duração vem dele e
@@ -400,39 +384,20 @@ export const SettingsModal = () => {
             </TouchableOpacity>
           )}
 
-          {notificationsEnabled &&
-            pushPrefs &&
-            PUSH_CATEGORIES.map(({ key, icon }, index) => (
-              <View
-                key={key}
-                className={cn(
-                  'flex-row items-center justify-between px-4 py-3',
-                  index < PUSH_CATEGORIES.length - 1 &&
-                    'border-b border-gray-400/20 dark:border-gray-200/10'
-                )}>
-                <View className="flex-row items-center gap-3">
-                  <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400/60 shadow-xs">
-                    <MaterialCommunityIcons name={icon} size={22} color="white" />
-                  </View>
-                  <Text variant="body">{t(`settings.communityPush.${key}`)}</Text>
+          {notificationsEnabled && pushPrefs && (
+            <TouchableOpacity
+              onPress={() => router.push('/notification-preferences')}
+              className="flex-row items-center justify-between px-4 py-3">
+              <View className="flex-row items-center gap-3">
+                <View className="h-8 w-8 items-center justify-center rounded-md bg-red-400/60 shadow-xs">
+                  <MaterialCommunityIcons name="forum" size={22} color="white" />
                 </View>
-                <Switch
-                  value={pushPrefs[key]}
-                  onValueChange={(enabled) => {
-                    setPushPref({ category: key, enabled }).catch((error) =>
-                      console.warn('Failed to update push preference:', error)
-                    );
-                  }}
-                  trackColor={{ false: colors.grey, true: colors.primary }}
-                />
+                <Text variant="body">{t('settings.communityNotifications')}</Text>
               </View>
-            ))}
+              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
+            </TouchableOpacity>
+          )}
         </View>
-        {notificationsEnabled && pushPrefs ? (
-          <Text variant="footnote" className="-mt-4 mb-6 px-2 text-gray-500">
-            {t('settings.communityPushFooter')}
-          </Text>
-        ) : null}
 
         <Text variant="footnote" className="mb-2 px-2 text-gray-500">
           {t('settings.sections.user')}
@@ -440,7 +405,10 @@ export const SettingsModal = () => {
         <View className="mb-6 rounded-lg bg-card">
           <TouchableOpacity
             onPress={() => router.push('/manage-subjects')}
-            className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
+            className={cn(
+              'flex-row items-center justify-between px-4 py-3',
+              showManageSchedule && 'border-b border-gray-400/20 dark:border-gray-200/10'
+            )}>
             <View className="flex-row items-center gap-3">
               <View className="h-8 w-8 items-center justify-center rounded-md bg-blue-400/80 shadow-xs">
                 <MaterialCommunityIcons name="pencil" size={24} color="white" />
@@ -451,46 +419,15 @@ export const SettingsModal = () => {
           </TouchableOpacity>
 
           {/* Recarregar a grade só faz sentido para quem tem grade no CAGR. */}
-          {!isGuest && user?.cagrLinked !== false && (
+          {showManageSchedule && (
             <TouchableOpacity
               onPress={handleScheduleActions}
-              className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
+              className="flex-row items-center justify-between px-4 py-3">
               <View className="flex-row items-center gap-3">
                 <View className="h-8 w-8 items-center justify-center rounded-md bg-blue-400 shadow-xs">
                   <MaterialCommunityIcons name="timetable" size={24} color="white" />
                 </View>
                 <Text variant="body">{t('settings.manageSchedule')}</Text>
-              </View>
-              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            onPress={confirmLogout}
-            className={cn(
-              'flex-row items-center justify-between px-4 py-3',
-              canDeleteAccount && 'border-b border-gray-400/20 dark:border-gray-200/10'
-            )}>
-            <View className="flex-row items-center gap-3">
-              <View className="h-8 w-8 items-center justify-center rounded-md bg-red-500 shadow-xs">
-                <MaterialCommunityIcons name="logout" size={24} color="white" />
-              </View>
-              <Text variant="body">{t('settings.logout')}</Text>
-            </View>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
-          </TouchableOpacity>
-
-          {canDeleteAccount && (
-            <TouchableOpacity
-              onPress={confirmDeleteAccount}
-              className="flex-row items-center justify-between px-4 py-3">
-              <View className="flex-row items-center gap-3">
-                <View className="h-8 w-8 items-center justify-center rounded-md bg-red-700 shadow-xs">
-                  <MaterialCommunityIcons name="account-remove" size={24} color="white" />
-                </View>
-                <Text variant="body" className="text-destructive">
-                  {t('settings.deleteAccount')}
-                </Text>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
             </TouchableOpacity>
@@ -542,6 +479,42 @@ export const SettingsModal = () => {
         <Text variant="footnote" className="-mt-4 mb-6 px-2 text-gray-500">
           {t('profile.openSource.footer')}
         </Text>
+
+        <Text variant="footnote" className="mb-2 px-2 text-gray-500">
+          {t('settings.sections.account')}
+        </Text>
+        <View className="mb-6 rounded-lg bg-card">
+          <TouchableOpacity
+            onPress={confirmLogout}
+            className={cn(
+              'flex-row items-center justify-between px-4 py-3',
+              canDeleteAccount && 'border-b border-gray-400/20 dark:border-gray-200/10'
+            )}>
+            <View className="flex-row items-center gap-3">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-red-500 shadow-xs">
+                <MaterialCommunityIcons name="logout" size={24} color="white" />
+              </View>
+              <Text variant="body">{t('settings.logout')}</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
+          </TouchableOpacity>
+
+          {canDeleteAccount && (
+            <TouchableOpacity
+              onPress={confirmDeleteAccount}
+              className="flex-row items-center justify-between px-4 py-3">
+              <View className="flex-row items-center gap-3">
+                <View className="h-8 w-8 items-center justify-center rounded-md bg-red-700 shadow-xs">
+                  <MaterialCommunityIcons name="account-remove" size={24} color="white" />
+                </View>
+                <Text variant="body" className="text-destructive">
+                  {t('settings.deleteAccount')}
+                </Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
+            </TouchableOpacity>
+          )}
+        </View>
       </Container>
     </>
   );

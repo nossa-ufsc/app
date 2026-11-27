@@ -13,27 +13,32 @@ import { cn } from '@/utils/cn';
 export const SectionHeader = ({
   title,
   detail,
+  badge,
   action,
   onAction,
   className,
 }: {
   title: string;
   detail?: string | null;
+  badge?: React.ReactNode;
   action?: string;
   onAction?: () => void;
   className?: string;
 }) => {
   const brand = useBrand();
   return (
-    <View className={cn('mb-3 flex-row items-baseline justify-between gap-3', className)}>
-      <RNText
-        className="flex-1 text-[17px] font-semibold leading-[22px] text-foreground"
-        numberOfLines={1}>
-        {title}
-        {detail ? (
-          <RNText className="font-normal text-muted-foreground">{`  ${detail}`}</RNText>
-        ) : null}
-      </RNText>
+    <View className={cn('mb-3 flex-row items-center justify-between gap-3', className)}>
+      <View className="flex-1 flex-row items-center gap-2">
+        <RNText
+          className="shrink text-[17px] font-semibold leading-[22px] text-foreground"
+          numberOfLines={1}>
+          {title}
+          {detail ? (
+            <RNText className="font-normal text-muted-foreground">{`  ${detail}`}</RNText>
+          ) : null}
+        </RNText>
+        {badge}
+      </View>
       {action && onAction ? (
         <Pressable
           hitSlop={12}

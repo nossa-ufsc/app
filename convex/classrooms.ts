@@ -47,6 +47,9 @@ async function presentDeadline(
     type: d.type,
     date: d.date,
     description: d.description ?? null,
+    source: d.source ?? ('manual' as const),
+    externalId: d.externalId ?? null,
+    url: d.url ?? null,
     confirmationsCount: d.confirmationsCount,
     createdBy,
     isMine: d.createdBy === viewerId,
@@ -581,5 +584,178 @@ export const removeDeadline = mutation({
     const deadline = await ctx.db.get(args.deadlineId);
     if (!deadline || deadline.createdBy !== user._id) return fail('FORBIDDEN');
     await ctx.db.patch(args.deadlineId, { status: 'deleted' as const });
+  },
+});
+
+const normalizeTitleForDedup = (value: string) =>
+  normalizeSearch(value)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const titlesLookSimilar = (a: string, b: string) => {
+  const na = normalizeTitleForDedup(a);
+  const nb = normalizeTitleForDedup(b);
+  if (!na || !nb) return false;
+  return na === nb || (na.length >= 6 && nb.includes(na)) || (nb.length >= 6 && na.includes(nb));
+};
+
+/**
+ * Sincronização colaborativa de atividades oficiais do Moodle para a turma:
+ * qualquer aluno matriculado que abrir o app faz upsert dos eventos públicos
+ * (sem nunca enviar o token do Moodle ao servidor).
+ * - Dedup determinístico por `(subjectCode, semester, externalId)`;
+ * - Dedup por proximidade (±1 dia + título parecido) com datas manuais da turma;
+ * - Atualiza data/título automaticamente se o professor alterar no Moodle;
+ * - Dispara push para a turma (com rate limit) quando surge uma entrega nova.
+ */
+export const syncMoodleDeadlines = mutation({
+  args: {
+    subjectCode: v.string(),
+    items: v.array(
+      v.object({
+        externalId: v.string(),
+        title: v.string(),
+        type: deadlineTypeValidator,
+        date: v.string(),
+        description: v.optional(v.string()),
+        url: v.optional(v.string()),
+      })
+    ),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx);
+    const enrollment = await getEnrollment(ctx, user._id, args.subjectCode);
+    if (!enrollment) return { inserted: 0, updated: 0, linked: 0 };
+
+    const batch = args.items.slice(0, 30);
+    if (batch.length === 0) return { inserted: 0, updated: 0, linked: 0 };
+
+    const now = Date.now();
+    const minWindowIso = new Date(now - 30 * DAY_MS).toISOString();
+    const existingClassDeadlines = await ctx.db
+      .query('sharedDeadlines')
+      .withIndex('by_subject_semester_status_date', (q) =>
+        q
+          .eq('subjectCode', enrollment.subjectCode)
+          .eq('semester', enrollment.semester)
+          .eq('status', 'active')
+          .gte('date', minWindowIso)
+      )
+      .take(100);
+
+    const sameGroupActive = existingClassDeadlines.filter(
+      (d) => !d.classGroup || d.classGroup === enrollment.classGroup
+    );
+
+    let inserted = 0;
+    let updated = 0;
+    let linked = 0;
+
+    for (const raw of batch) {
+      const title = raw.title.trim().slice(0, LIMITS.deadlineTitleMax);
+      if (title.length < LIMITS.deadlineTitleMin) continue;
+      const parsedTime = Date.parse(raw.date);
+      if (Number.isNaN(parsedTime) || parsedTime > now + 400 * DAY_MS) continue;
+      const isoDate = new Date(parsedTime).toISOString();
+      const description = raw.description?.trim().slice(0, LIMITS.deadlineDescriptionMax) || undefined;
+      const url = raw.url?.trim() || undefined;
+
+      // 1) Dedup determinístico por externalId.
+      const byExternal = await ctx.db
+        .query('sharedDeadlines')
+        .withIndex('by_subject_semester_external', (q) =>
+          q
+            .eq('subjectCode', enrollment.subjectCode)
+            .eq('semester', enrollment.semester)
+            .eq('externalId', raw.externalId)
+        )
+        .filter((q) =>
+          q.or(
+            q.eq(q.field('classGroup'), undefined),
+            q.eq(q.field('classGroup'), enrollment.classGroup)
+          )
+        )
+        .first();
+
+      if (byExternal) {
+        if (byExternal.status !== 'active') continue;
+        const changed =
+          byExternal.title !== title ||
+          byExternal.date !== isoDate ||
+          byExternal.type !== raw.type ||
+          byExternal.description !== description ||
+          byExternal.url !== url;
+        if (changed) {
+          await ctx.db.patch(byExternal._id, {
+            title,
+            date: isoDate,
+            type: raw.type,
+            description,
+            url,
+            source: 'moodle',
+          });
+          updated++;
+        }
+        continue;
+      }
+
+      // 2) Dedup com evento manual já cadastrado na turma (±1 dia + título parecido).
+      const manualMatch = sameGroupActive.find((d) => {
+        if (d.externalId) return false;
+        const diff = Math.abs(Date.parse(d.date) - parsedTime);
+        return diff <= DAY_MS && titlesLookSimilar(d.title, title);
+      });
+
+      if (manualMatch) {
+        await ctx.db.patch(manualMatch._id, {
+          source: 'moodle',
+          externalId: raw.externalId,
+          url,
+          date: isoDate,
+          confirmationsCount: Math.max(manualMatch.confirmationsCount, DEADLINE_CONFIRMATIONS_TO_NOTIFY),
+        });
+        linked++;
+        continue;
+      }
+
+      // 3) Novo evento oficial do Moodle.
+      const isFuture = parsedTime >= now - DAY_MS;
+      const shouldNotify =
+        isFuture &&
+        (await tryConsumeRateLimit(
+          ctx,
+          'classDeadlinePush',
+          `${enrollment.subjectCode}|${enrollment.semester}|${enrollment.classGroup}`
+        ));
+
+      const deadlineId = await ctx.db.insert('sharedDeadlines', {
+        subjectCode: enrollment.subjectCode,
+        semester: enrollment.semester,
+        classGroup: enrollment.classGroup,
+        title,
+        type: raw.type,
+        date: isoDate,
+        description,
+        url,
+        source: 'moodle',
+        externalId: raw.externalId,
+        createdBy: user._id,
+        confirmationsCount: DEADLINE_CONFIRMATIONS_TO_NOTIFY,
+        ...(shouldNotify ? { classNotifiedAt: now } : {}),
+        status: 'active',
+        createdAt: now,
+      });
+
+      if (shouldNotify) {
+        await ctx.scheduler.runAfter(0, internal.notifications.fanOutClass, {
+          deadlineId,
+          cursor: null,
+        });
+      }
+      inserted++;
+    }
+
+    return { inserted, updated, linked };
   },
 });
