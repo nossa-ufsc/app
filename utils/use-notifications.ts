@@ -1,12 +1,12 @@
 import * as Notifications from 'expo-notifications';
 import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useEnvironmentStore } from './use-environment-store';
 import { getDateLocale } from './i18n/get-date-locale';
 import { CalendarClassItem, SavedEvent } from '@/types';
 import { generateSemesterCalendarFromPlan } from '@/features/calendar/utils/generate-semester-calendar';
 import { getSemesterPlan } from '@/features/calendar/hooks/use-semester-plan';
+import { ensureNotificationChannels } from '@/features/notifications/channels';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -21,7 +21,6 @@ Notifications.setNotificationHandler({
 export const useNotifications = () => {
   const [notification, setNotification] = useState<Notifications.Notification>();
   const notificationListener = useRef<Notifications.EventSubscription>(null);
-  const responseListener = useRef<Notifications.EventSubscription>(null);
   const { notificationDelay, notificationsEnabled, subjects } = useEnvironmentStore();
   const { t } = useTranslation();
 
@@ -34,16 +33,11 @@ export const useNotifications = () => {
       setNotification(notification);
     });
 
-    responseListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
-      console.log(response);
-    });
+    // Toque na notificação: tratado só em `useNotificationNavigation` (layout autenticado).
 
     return () => {
       if (notificationListener.current) {
         notificationListener.current.remove();
-      }
-      if (responseListener.current) {
-        responseListener.current.remove();
       }
     };
   }, [notificationsEnabled]);
@@ -57,7 +51,8 @@ export const useNotifications = () => {
     if (!notificationsEnabled) return;
 
     const notificationDate = new Date(date);
-    const delayMinutes = notificationDelay || 0;
+    // Lido do store (não da closure) para valer logo após `setNotificationDelay`.
+    const delayMinutes = useEnvironmentStore.getState().notificationDelay || 0;
 
     const totalMinutes =
       notificationDate.getHours() * 60 + notificationDate.getMinutes() - delayMinutes;
@@ -214,20 +209,21 @@ export const useNotifications = () => {
   };
 };
 
-async function registerForPushNotificationsAsync() {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#FF231F7C',
-    });
-  }
+/** Já pedimos nesta sessão (o hook monta em várias telas ao mesmo tempo). */
+let askedThisSession = false;
 
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+async function registerForPushNotificationsAsync() {
+  await ensureNotificationChannels();
+
+  const { status: existingStatus, canAskAgain } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
 
-  if (existingStatus !== 'granted') {
+  // Só pede depois do login, quando os lembretes das aulas fazem sentido, e uma vez
+  // por sessão: antes o pedido aparecia na primeira tela do onboarding e de novo
+  // logo após entrar, gastando as duas chances que o Android dá.
+  const signedIn = useEnvironmentStore.getState().isAuthenticated;
+  if (existingStatus !== 'granted' && canAskAgain && signedIn && !askedThisSession) {
+    askedThisSession = true;
     const { status } = await Notifications.requestPermissionsAsync();
     finalStatus = status;
   }
