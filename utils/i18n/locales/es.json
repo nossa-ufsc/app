@@ -40,7 +40,6 @@
     "errorSubtitle": "No pudimos cargar esto ahora. Revisa tu conexión e inténtalo de nuevo.",
     "screenErrorSubtitle": "Esta pantalla falló al abrirse. Inténtalo de nuevo; si sigue pasando, vuelve y ábrela otra vez.",
     "retry": "Reintentar",
-    "offlineNotice": "Sin conexión. Intentando reconectar…",
     "discardTitle": "¿Descartar cambios?",
     "discardMessage": "Lo que escribiste aquí se perderá.",
     "discard": "Descartar",

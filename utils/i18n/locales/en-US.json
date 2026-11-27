@@ -40,7 +40,6 @@
     "errorSubtitle": "We couldn't load this right now. Check your connection and try again.",
     "screenErrorSubtitle": "This screen crashed while opening. Try again; if it keeps happening, go back and reopen it.",
     "retry": "Try again",
-    "offlineNotice": "No connection. Trying to reconnect…",
     "discardTitle": "Discard changes?",
     "discardMessage": "What you wrote here will be lost.",
     "discard": "Discard",

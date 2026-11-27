@@ -48,7 +48,6 @@
     "errorSubtitle": "Não conseguimos carregar agora. Confira sua conexão e tente de novo.",
     "screenErrorSubtitle": "Esta tela travou ao abrir. Tente de novo; se continuar, volte e abra outra vez.",
     "retry": "Tentar de novo",
-    "offlineNotice": "Sem conexão. Tentando reconectar…",
     "discardTitle": "Descartar alterações?",
     "discardMessage": "O que você escreveu aqui vai ser perdido.",
     "discard": "Descartar",

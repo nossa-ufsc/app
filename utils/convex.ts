@@ -12,8 +12,81 @@ export const isConvexConfigured = Boolean(configuredUrl);
 
 const convexUrl = configuredUrl || 'https://dev-placeholder.convex.cloud';
 
+/**
+ * Em rede ruim o handshake do WebSocket pode ficar pendurado em "connecting". O Convex só
+ * desiste depois de 60s sem ouvir o servidor, e nesse meio tempo nenhuma query ou mutation
+ * anda (e um `stopSocket` da renovação de login espera esse socket abrir para sempre).
+ * Aqui o socket que não abriu a tempo é dado como fechado e o Convex tenta de novo. O prazo
+ * cresce a cada estouro seguido, para uma rede só lenta (TLS demorado) conseguir conectar.
+ */
+const WS_CONNECT_TIMEOUTS_MS = [10_000, 15_000, 20_000, 30_000];
+let consecutiveConnectTimeouts = 0;
+
+// Só define a classe onde existe `WebSocket` (o render estático da web roda sem ele).
+const TimedWebSocket =
+  typeof WebSocket === 'undefined'
+    ? undefined
+    : class TimedWebSocket extends WebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          let settled = false;
+          let timedOut = false;
+          const timeoutMs =
+            WS_CONNECT_TIMEOUTS_MS[
+              Math.min(consecutiveConnectTimeouts, WS_CONNECT_TIMEOUTS_MS.length - 1)
+            ];
+          const timer = setTimeout(() => {
+            if (settled || this.readyState !== WebSocket.CONNECTING) return;
+            settled = true;
+            timedOut = true;
+            consecutiveConnectTimeouts += 1;
+            // Pega o handler atual (o Convex troca o `onclose` quando fecha um socket em
+            // "connecting") e solta os outros, para um evento atrasado do nativo não mexer no
+            // estado do Convex, que a essa altura já pode estar com outro socket.
+            const onclose = this.onclose;
+            this.onopen = null;
+            this.onmessage = null;
+            this.onerror = null;
+            this.onclose = null;
+            try {
+              this.close();
+            } catch {
+              // socket já morreu do lado nativo
+            }
+            onclose?.call(this, { code: 1006, reason: '', wasClean: false } as CloseEvent);
+          }, timeoutMs);
+          this.addEventListener('open', () => {
+            if (timedOut) {
+              // No Android o `close()` antes de abrir não faz nada (o nativo só registra o
+              // socket no `onOpen`): fecha agora para não sobrar conexão órfã.
+              try {
+                this.close();
+              } catch {
+                // já fechado
+              }
+              return;
+            }
+            settled = true;
+            clearTimeout(timer);
+            consecutiveConnectTimeouts = 0;
+          });
+          this.addEventListener('close', () => {
+            settled = true;
+            clearTimeout(timer);
+          });
+        }
+      };
+
 export const convex = new ConvexReactClient(convexUrl, {
   unsavedChangesWarning: false,
+  webSocketConstructor: TimedWebSocket,
+  // Sem isso, logo depois do servidor aceitar o JWT salvo o Convex força uma renovação por
+  // HTTP (gira o refresh token) em toda abertura do app. Com o JWT ainda válido, ele só
+  // agenda a renovação para perto do vencimento.
+  initialAuthTokenReuse: true,
+  // Renova 2 min antes de vencer (o padrão é 10s): numa rede lenta a renovação ainda
+  // termina com o JWT atual valendo.
+  authRefreshTokenLeewaySeconds: 120,
 });
 
 /**
@@ -22,3 +95,19 @@ export const convex = new ConvexReactClient(convexUrl, {
  * antes de chamar `fetchAccessToken`; chamar `convex.action` ali trava em deadlock.
  */
 export const convexHttp = new ConvexHttpClient(convexUrl);
+
+/** Prazo da renovação do JWT; ao estourar, a requisição é cancelada de verdade. */
+export const REFRESH_REQUEST_TIMEOUT_MS = 15_000;
+
+const fetchWithAbortTimeout: typeof fetch = (input, init) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REFRESH_REQUEST_TIMEOUT_MS);
+  return fetch(input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
+};
+
+/**
+ * Cliente HTTP só para `refreshSession`. A requisição precisa ser abortada (não só ignorada):
+ * se uma renovação esquecida chegasse ao servidor depois de outra mais nova, o caminho de
+ * carência do token anterior giraria a sessão de novo e invalidaria o token que o app salvou.
+ */
+export const convexRefreshHttp = new ConvexHttpClient(convexUrl, { fetch: fetchWithAbortTimeout });

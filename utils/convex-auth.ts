@@ -3,7 +3,13 @@ import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { ConvexError } from 'convex/values';
 import { create } from 'zustand';
-import { convex, convexHttp, isConvexConfigured } from './convex';
+import {
+  REFRESH_REQUEST_TIMEOUT_MS,
+  convex,
+  convexHttp,
+  convexRefreshHttp,
+  isConvexConfigured,
+} from './convex';
 import { useEnvironmentStore } from './use-environment-store';
 import { withTimeout } from './with-timeout';
 import { api } from '@/convex/_generated/api';
@@ -64,7 +70,17 @@ const TRIGGER_MIN_GAP_MS = 5_000;
 function retryAuthNow() {
   if (retryTimer) clearTimeout(retryTimer);
   retryTimer = null;
-  if (!refreshFailed || !useConvexAuthStore.getState().session) return;
+  const session = useConvexAuthStore.getState().session;
+  if (!refreshFailed || !session) return;
+  // JWT ainda vale: o Convex seguiu autenticado com ele (ver `fetchAccessToken`). Trocar o
+  // `fetchAccessToken` agora faria o provider chamar `clearAuth` e derrubar essa sessão, então
+  // renova por fora e só reinicia o `setAuth` quando já houver token novo para entregar.
+  if (Date.now() + EXPIRY_SKEW_MS < session.expiresAt) {
+    refreshSessionDeduped(session.refreshToken).then((next) => {
+      if (next) useConvexAuthStore.getState().bumpRetry();
+    });
+    return;
+  }
   useConvexAuthStore.getState().bumpRetry();
 }
 
@@ -97,6 +113,8 @@ const isSessionExpiredError = (error: unknown) =>
 const KEYCHAIN_TIMEOUT_MS = 3_000;
 const DEV_RECOVERY_TIMEOUT_MS = 8_000;
 const LOGOUT_REMOTE_TIMEOUT_MS = 5_000;
+/** Quanto o Convex espera a renovação (o pedido em si é abortado antes, em `convexRefreshHttp`). */
+const REFRESH_WAIT_MS = REFRESH_REQUEST_TIMEOUT_MS + 5_000;
 
 // Conta de dev/revisão (`loginDemoReviewer`) e o mock offline do login de visitante.
 const DEV_ENROLLMENTS = new Set(['demo-reviewer', '20240001']);
@@ -247,9 +265,13 @@ async function refreshSessionDeduped(refreshToken: string): Promise<ConvexAuthSe
 
   refreshInFlight = (async () => {
     try {
-      // Usa `convexHttp` (HTTP puro), nunca `convex.action` (WebSocket): o Convex
-      // pausa/para o WebSocket enquanto `fetchAccessToken` roda, o que causaria deadlock.
-      const next = await convexHttp.action(api.authActions.refreshSession, { refreshToken });
+      // HTTP puro, nunca `convex.action` (WebSocket): o Convex pausa/para o WebSocket
+      // enquanto `fetchAccessToken` roda, o que causaria deadlock. O cliente aborta o pedido
+      // depois de `REFRESH_REQUEST_TIMEOUT_MS`, e `refreshInFlight` só libera quando ele
+      // termina de fato: nunca há dois pedidos com o mesmo refresh token ao mesmo tempo.
+      const next = await convexRefreshHttp.action(api.authActions.refreshSession, {
+        refreshToken,
+      });
       const nextSession: ConvexAuthSession = {
         jwt: next.jwt,
         refreshToken: next.refreshToken,
@@ -318,9 +340,21 @@ export function useConvexCustomAuth() {
         return current.jwt;
       }
 
-      const refreshed = await refreshSessionDeduped(current.refreshToken);
-      if (refreshed) resetAuthRetry();
-      return refreshed?.jwt ?? null;
+      // Rede travada não segura o WebSocket: o Convex pode estar com ele parado esperando isto.
+      const refreshed = await withTimeout(
+        refreshSessionDeduped(current.refreshToken),
+        REFRESH_WAIT_MS,
+        'Session refresh'
+      ).catch(() => null);
+      if (refreshed) {
+        resetAuthRetry();
+        return refreshed.jwt;
+      }
+      // Renovação falhou por rede, mas o JWT atual ainda vale: segue com ele em vez de
+      // derrubar a autenticação (o Convex trataria `null` como deslogado). A nova tentativa
+      // já ficou agendada em `scheduleAuthRetry`.
+      const latest = useConvexAuthStore.getState().session;
+      return latest && Date.now() < latest.expiresAt ? latest.jwt : null;
     },
     // `retryNonce` só existe para trocar a identidade da função (ver o store).
     // eslint-disable-next-line react-hooks/exhaustive-deps
