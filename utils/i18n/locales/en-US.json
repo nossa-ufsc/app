@@ -820,6 +820,13 @@
       "courseMissing": "Program not found in your enrollment",
       "courseFromEnrollment": "Comes from your CAGR enrollment and can't be changed",
       "invalidSocial": "Check your social links: use just the @handle or your own profile link.",
+      "loadFailed": "Couldn't load your profile. Check your connection or sign in again.",
+      "placeholders": {
+        "instagram": "@your_instagram",
+        "twitter": "@your_x",
+        "linkedin": "linkedin.com/in/you",
+        "github": "@your_github"
+      },
       "notSaved": "We didn't save your profile"
     },
     "openSource": {

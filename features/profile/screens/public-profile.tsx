@@ -19,6 +19,7 @@ import { Group, GroupLabel, Row } from '@/ui/grouped-list';
 import { useBrand } from '@/theme/brand';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { isConvexConfigured } from '@/utils/convex';
+import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { openExternalUrl } from '@/utils/open-external-url';
 import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import type { Campus } from '@/types';
@@ -34,9 +35,20 @@ export const PublicProfileScreen = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const brand = useBrand();
-  const { profile: myProfile, isLoading: isLoadingMe } = useMyProfile();
+  const {
+    profile: myProfile,
+    isLoading: isLoadingMe,
+    isRemote: isMeRemote,
+    isAuthLoading,
+  } = useMyProfile();
+  const localUserId = useEnvironmentStore((state) => state.user?.convexUserId);
 
-  const isOwnProfile = id === 'me' || (!!myProfile?._id && id === String(myProfile._id));
+  const isOwnProfile =
+    id === 'me' ||
+    (!!myProfile?._id && id === String(myProfile._id)) ||
+    (!!localUserId && id === localUserId);
+  // Sem saber quem é a pessoa, o próprio perfil ganharia o menu de denunciar/bloquear.
+  const knowsOwnIdentity = !isLoadingMe && !isAuthLoading && (isMeRemote || !!localUserId);
   // Link com id malformado (deep link antigo, colado errado) faria a query lançar
   // `ArgumentValidationError`; tratamos como "perfil não encontrado".
   const looksLikeId = !!id && CONVEX_ID.test(id);
@@ -131,7 +143,7 @@ export const PublicProfileScreen = () => {
                     </Text>
                   </Pressable>
                 )
-              : targetUserId && profile
+              : targetUserId && profile && knowsOwnIdentity
                 ? () => (
                     // Denunciar e bloquear (App Store Guideline 1.2) ficam no menu "…".
                     <DropdownMenu.Root>

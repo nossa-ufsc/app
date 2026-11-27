@@ -26,6 +26,8 @@ import { useConfirmDiscard } from '@/utils/use-confirm-discard';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { isConvexConfigured } from '@/utils/convex';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
+import { useCommunitySessionMissing } from '@/utils/convex-auth';
+import { CommunitySessionExpired } from '@/features/community/components/community-session-expired';
 import { useMyProfile } from '../hooks/use-my-profile';
 import { UserAvatar } from '../components/user-avatar';
 import { uploadProfileAvatar } from '../utils/upload-avatar';
@@ -39,7 +41,7 @@ interface ProfileEditorProps {
 export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
-  const { profile, isLoading, isAuthLoading } = useMyProfile();
+  const { profile, isLoading, isAuthLoading, isRemote } = useMyProfile();
   const { user, setUser, campus } = useEnvironmentStore();
   const updateProfile = useAction(api.users.updateProfile);
 
@@ -74,8 +76,22 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
   ]);
   const isDirty = initialized && currentValues !== initialValues.current;
 
+  // Com Convex, só abre com o perfil do servidor: o fallback local não tem bio nem
+  // redes, e salvar a partir dele apagaria o que já está lá.
+  const canInitialize = !isConvexConfigured || isRemote;
+  const waitingForServer = isConvexConfigured && !isRemote && !isLoading && !isAuthLoading;
+  const sessionMissing = useCommunitySessionMissing();
+  // Offline com token guardado, `users.me` fica carregando para sempre.
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
   useEffect(() => {
-    if (initialized || isLoading || isAuthLoading || !profile) return;
+    if (initialized) return;
+    const timer = setTimeout(() => setLoadTimedOut(true), 10_000);
+    return () => clearTimeout(timer);
+  }, [initialized]);
+  const couldNotLoad = waitingForServer || loadTimedOut;
+
+  useEffect(() => {
+    if (initialized || isLoading || isAuthLoading || !profile || !canInitialize) return;
     setDisplayName(profile.displayName || user?.displayName || user?.name || '');
     setBio(profile.bio ?? '');
     setInstagram(profile.socialLinks?.instagram ?? '');
@@ -99,7 +115,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
       false,
     ]);
     setInitialized(true);
-  }, [initialized, isLoading, isAuthLoading, profile, user]);
+  }, [initialized, isLoading, isAuthLoading, profile, user, canInitialize]);
 
   // Só na edição: no cadastro inicial o fluxo segue com `replace`, sem "descartar".
   const { cancel: handleCancel, leave } = useConfirmDiscard(
@@ -139,6 +155,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
   };
 
   const handleSave = async () => {
+    if (!initialized) return;
     const trimmedName = displayName.trim();
     if (trimmedName.length < 2) {
       Alert.alert(t('common.error'), t('profile.editor.nameTooShort'));
@@ -212,7 +229,12 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
     <HeaderTextButton label={t('common.cancel')} onPress={handleCancel} disabled={isSaving} />
   );
   const saveButton = (
-    <HeaderTextButton label={t('common.save')} onPress={handleSave} isLoading={isSaving} />
+    <HeaderTextButton
+      label={t('common.save')}
+      onPress={handleSave}
+      disabled={!initialized}
+      isLoading={isSaving}
+    />
   );
   const skipButton = (
     <HeaderTextButton label={t('profile.setup.skip')} onPress={handleSkip} disabled={isSaving} />
@@ -234,8 +256,18 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
 
       {!initialized ? (
         <Container>
-          <View className="flex-1 items-center justify-center pb-24">
-            <ActivityIndicator color={colors.grey} accessibilityLabel={t('common.loading')} />
+          <View className="flex-1 items-center justify-center px-8 pb-24">
+            {sessionMissing ? (
+              <View className="self-stretch">
+                <CommunitySessionExpired />
+              </View>
+            ) : couldNotLoad ? (
+              <Text className="text-center text-[15px] leading-5 text-muted-foreground">
+                {t('profile.editor.loadFailed')}
+              </Text>
+            ) : (
+              <ActivityIndicator color={colors.grey} accessibilityLabel={t('common.loading')} />
+            )}
           </View>
         </Container>
       ) : (
@@ -365,7 +397,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
                   color: '#E1306C',
                   value: instagram,
                   onChange: setInstagram,
-                  placeholder: '@seu_instagram',
+                  placeholder: t('profile.editor.placeholders.instagram'),
                 },
                 {
                   key: 'twitter',
@@ -373,7 +405,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
                   color: '#1DA1F2',
                   value: twitter,
                   onChange: setTwitter,
-                  placeholder: '@seu_x',
+                  placeholder: t('profile.editor.placeholders.twitter'),
                 },
                 {
                   key: 'linkedin',
@@ -381,7 +413,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
                   color: '#0A66C2',
                   value: linkedin,
                   onChange: setLinkedin,
-                  placeholder: 'linkedin.com/in/voce',
+                  placeholder: t('profile.editor.placeholders.linkedin'),
                 },
                 {
                   key: 'github',
@@ -389,7 +421,7 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
                   color: '#6E7681',
                   value: github,
                   onChange: setGithub,
-                  placeholder: '@seu_github',
+                  placeholder: t('profile.editor.placeholders.github'),
                 },
                 {
                   key: 'lattes',

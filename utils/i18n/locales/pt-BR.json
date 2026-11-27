@@ -828,6 +828,13 @@
       "courseMissing": "Curso não encontrado na matrícula",
       "courseFromEnrollment": "Vem da sua matrícula no CAGR e não pode ser alterado",
       "invalidSocial": "Confira suas redes sociais: use só o @ ou o link do próprio perfil.",
+      "loadFailed": "Não deu pra carregar seu perfil. Confere a internet ou entra de novo.",
+      "placeholders": {
+        "instagram": "@seu_instagram",
+        "twitter": "@seu_x",
+        "linkedin": "linkedin.com/in/voce",
+        "github": "@seu_github"
+      },
       "notSaved": "Não salvamos seu perfil"
     },
     "openSource": {

@@ -17,10 +17,19 @@ const PREFIX_MAP: Record<SocialPlatform, string> = {
 };
 
 /** Domínios aceitos em URLs coladas e o formato do handle de cada rede (mesmas regras do backend). */
-const RULES: Record<SocialPlatform, { hosts: string[]; pathPrefix?: string; handle: RegExp }> = {
+const RULES: Record<
+  SocialPlatform,
+  { hosts: string[]; pathPrefix?: string; countrySubdomain?: boolean; handle: RegExp }
+> = {
   instagram: { hosts: ['instagram.com'], handle: /^[A-Za-z0-9._-]{1,40}$/ },
   twitter: { hosts: ['x.com', 'twitter.com'], handle: /^[A-Za-z0-9._-]{1,40}$/ },
-  linkedin: { hosts: ['linkedin.com'], pathPrefix: 'in', handle: /^[A-Za-z0-9_-]{3,100}$/ },
+  // O LinkedIn compartilha links como br.linkedin.com/in/...; o país é descartado.
+  linkedin: {
+    hosts: ['linkedin.com'],
+    pathPrefix: 'in',
+    countrySubdomain: true,
+    handle: /^[A-Za-z0-9_-]{3,100}$/,
+  },
   github: { hosts: ['github.com'], handle: /^[A-Za-z0-9._-]{1,40}$/ },
   lattes: { hosts: ['lattes.cnpq.br'], handle: /^\d{10,20}$/ },
 };
@@ -42,7 +51,10 @@ export function cleanSocialInput(
   let candidate = trimmed;
   if (/^https?:\/\//i.test(trimmed) || trimmed.includes('/')) {
     const match = /^(?:https?:\/\/)?(?:www\.|m\.|mobile\.)?([^/?#]+)([^?#]*)/i.exec(trimmed);
-    if (!match || !rule.hosts.includes(match[1].toLowerCase())) return null;
+    if (!match) return null;
+    let host = match[1].toLowerCase();
+    if (rule.countrySubdomain) host = host.replace(/^[a-z]{2}\./, '');
+    if (!rule.hosts.includes(host)) return null;
     const segments = match[2].split('/').filter(Boolean);
     if (rule.pathPrefix) {
       if (segments.shift()?.toLowerCase() !== rule.pathPrefix) return null;
