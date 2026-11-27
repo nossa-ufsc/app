@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useEffect } from 'react';
+import { useCallback, useMemo, useEffect, useRef } from 'react';
 import { View, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/text';
 import { useColorScheme } from '@/utils/use-color-scheme';
@@ -37,26 +37,30 @@ export const MonthSelector = ({
 }: MonthSelectorProps) => {
   const { colors } = useColorScheme();
   const { t } = useTranslation();
-  const weekdayLetters = t('common.weekdayLetters', { returnObjects: true }) as string[];
-  const { isExpanded, setIsExpanded, currentDate, setCurrentDate, setSelectedDay } =
-    useCalendarState();
+  const weekdayLetters = useMemo(
+    () => t('common.weekdayLetters', { returnObjects: true }) as string[],
+    [t]
+  );
+  const isExpanded = useCalendarState((state) => state.isExpanded);
+  const setIsExpanded = useCalendarState((state) => state.setIsExpanded);
+  const currentDate = useCalendarState((state) => state.currentDate);
+  const setDayAndCurrent = useCalendarState((state) => state.setDayAndCurrent);
 
   const { width: SCREEN_WIDTH } = useWindowDimensions();
   const SLIDE_WIDTH = SCREEN_WIDTH;
 
-  const expandProgress = useSharedValue(0);
+  const expandProgress = useSharedValue(isExpanded ? 1 : 0);
   const translateX = useSharedValue(0);
+  const isFirstExpandEffect = useRef(true);
 
   useEffect(() => {
     expandProgress.value = withTiming(isExpanded ? 1 : 0, { duration: 250 });
+    if (isFirstExpandEffect.current) {
+      isFirstExpandEffect.current = false;
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [isExpanded, expandProgress]);
-
-  useEffect(() => {
-    if (!isExpanded) {
-      setCurrentDate(new Date(selectedDay));
-    }
-  }, [selectedDay, isExpanded, setCurrentDate]);
 
   const expand = useCallback(() => {
     setIsExpanded(true);
@@ -69,11 +73,10 @@ export const MonthSelector = ({
     (direction: 'next' | 'prev') => {
       const newDate = new Date(currentDate);
       newDate.setDate(direction === 'next' ? newDate.getDate() + 7 : newDate.getDate() - 7);
-      setCurrentDate(newDate);
-      setSelectedDay(newDate);
+      setDayAndCurrent(newDate);
       Haptics.selectionAsync();
     },
-    [currentDate, setCurrentDate, setSelectedDay]
+    [currentDate, setDayAndCurrent]
   );
 
   const bumpMonth = useCallback(
@@ -84,11 +87,10 @@ export const MonthSelector = ({
       const daysInMonth = new Date(year, month + 1, 0).getDate();
       const newDate = new Date(currentDate);
       newDate.setFullYear(year, month, Math.min(currentDate.getDate(), daysInMonth));
-      setCurrentDate(newDate);
-      setSelectedDay(newDate);
+      setDayAndCurrent(newDate);
       Haptics.selectionAsync();
     },
-    [currentDate, setCurrentDate, setSelectedDay]
+    [currentDate, setDayAndCurrent]
   );
 
   const animateSlide = useCallback(

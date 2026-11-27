@@ -12,7 +12,7 @@ import { useHomeCampusSync } from '@/utils/use-home-campus-sync';
 import { useMoodleSync } from '@/features/moodle/hooks/use-moodle-sync';
 
 export default function AppLayout() {
-  const { isAuthenticated } = useEnvironmentStore();
+  const isAuthenticated = useEnvironmentStore((state) => state.isAuthenticated);
   const { t } = useTranslation();
   useHomeCampusSync();
   useSyncAcademicCalendar();

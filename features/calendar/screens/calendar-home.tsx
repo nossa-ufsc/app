@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { Container } from '@/ui/container';
-import { useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { Sheet } from '@/ui/bottom-sheet';
 import { CalendarDayView } from '../components/calendar-day-view';
 import { MonthSelector } from '../components/month-selector';
-import { useCalendar } from '../hooks/use-calendar';
+import { useCalendarStore } from '../hooks/calendar-store';
 import { CalendarClassItem, CalendarItem } from '@/types';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -23,79 +23,108 @@ export const CalendarHome = () => {
   const { t } = useTranslation();
   const classSheetRef = useRef<BottomSheetModal>(null);
 
-  const { subjects } = useEnvironmentStore();
-  const { selectedDay, setSelectedDay } = useCalendarState();
-  const { isExpanded, setIsExpanded } = useCalendarState();
-  const {
-    items: allItems,
-    savedEvents: allSavedEvents,
-    getItemsByDate,
-    getClassItemsByDate,
-    getSavedEventsByDate,
-  } = useCalendar();
+  const hasSubjects = useEnvironmentStore((state) => !!state.subjects?.length);
+  const selectedDay = useCalendarState((state) => state.selectedDay);
+  const setSelectedDay = useCalendarState((state) => state.setSelectedDay);
+  const isExpanded = useCalendarState((state) => state.isExpanded);
+  const setIsExpanded = useCalendarState((state) => state.setIsExpanded);
+
+  const allItems = useCalendarStore((state) => state.items);
+  const allClassItems = useCalendarStore((state) => state.classItems);
+  const allSavedEvents = useCalendarStore((state) => state.savedEvents);
+  const getItemsByDate = useCalendarStore((state) => state.getItemsByDate);
+  const getClassItemsByDate = useCalendarStore((state) => state.getClassItemsByDate);
+  const getSavedEventsByDate = useCalendarStore((state) => state.getSavedEventsByDate);
+
   const [selectedClassItem, setSelectedClassItem] = useState<CalendarClassItem | undefined>(
     undefined
   );
 
-  const items = getItemsByDate(selectedDay);
-  const classItems = getClassItemsByDate(selectedDay);
-  const savedEvents = getSavedEventsByDate(selectedDay);
+  const selectedDayKey = selectedDay.toDateString();
+  const items = useMemo(
+    () => getItemsByDate(selectedDay),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allItems, selectedDayKey, getItemsByDate]
+  );
+  const classItems = useMemo(
+    () => getClassItemsByDate(selectedDay),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allClassItems, selectedDayKey, getClassItemsByDate]
+  );
+  const savedEvents = useMemo(
+    () => getSavedEventsByDate(selectedDay),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allSavedEvents, selectedDayKey, getSavedEventsByDate]
+  );
 
-  const handleAddPress = () => {
+  const handleAddPress = useCallback(() => {
     router.push({ pathname: '/calendar-item', params: { date: selectedDay.toISOString() } });
-  };
+  }, [selectedDay]);
 
-  const handlePressItem = (item: CalendarItem) => {
+  const handlePressItem = useCallback((item: CalendarItem) => {
     router.push({ pathname: '/calendar-item', params: { itemId: item.id } });
-  };
+  }, []);
 
-  const handlePressClass = (item: CalendarClassItem) => {
+  const handlePressClass = useCallback((item: CalendarClassItem) => {
     setSelectedClassItem(item);
     classSheetRef.current?.present();
-  };
+  }, []);
 
-  const handleDayViewPress = () => {
+  const handleDayViewPress = useCallback(() => {
     if (isExpanded) {
       setIsExpanded(false);
     }
-  };
+  }, [isExpanded, setIsExpanded]);
 
-  const changeDate = (direction: 'next' | 'prev') => {
-    const newDate = new Date(selectedDay);
-    if (direction === 'prev') {
-      newDate.setDate(newDate.getDate() - 1);
-    } else {
-      newDate.setDate(newDate.getDate() + 1);
-    }
-    setSelectedDay(newDate);
-  };
-
-  const combinedGesture = Gesture.Race(
-    Gesture.Pan()
-      .activeOffsetX([-25, 25])
-      .minDistance(25)
-      .enabled(!isExpanded)
-      .onEnd((event) => {
-        if (Math.abs(event.velocityX) < 400) return;
-        if (Math.abs(event.translationX) < Math.abs(event.translationY)) return;
-        if (Math.abs(event.translationX) < 40) return;
-
-        if (event.velocityX > 0) {
-          runOnJS(changeDate)('prev');
-          runOnJS(Haptics.selectionAsync)();
-        } else {
-          runOnJS(changeDate)('next');
-          runOnJS(Haptics.selectionAsync)();
-        }
-      }),
-    Gesture.Tap()
-      .enabled(isExpanded)
-      .onEnd(() => {
-        runOnJS(handleDayViewPress)();
-      })
+  const handleSelectDay = useCallback(
+    (day: Date) => {
+      Haptics.selectionAsync();
+      setSelectedDay(day);
+    },
+    [setSelectedDay]
   );
 
-  const hasSubjects = !!subjects?.length;
+  const changeDate = useCallback(
+    (direction: 'next' | 'prev') => {
+      const newDate = new Date(selectedDay);
+      if (direction === 'prev') {
+        newDate.setDate(newDate.getDate() - 1);
+      } else {
+        newDate.setDate(newDate.getDate() + 1);
+      }
+      setSelectedDay(newDate);
+    },
+    [selectedDay, setSelectedDay]
+  );
+
+  const combinedGesture = useMemo(
+    () =>
+      Gesture.Race(
+        Gesture.Pan()
+          .activeOffsetX([-25, 25])
+          .minDistance(25)
+          .enabled(!isExpanded)
+          .onEnd((event) => {
+            if (Math.abs(event.velocityX) < 400) return;
+            if (Math.abs(event.translationX) < Math.abs(event.translationY)) return;
+            if (Math.abs(event.translationX) < 40) return;
+
+            if (event.velocityX > 0) {
+              runOnJS(changeDate)('prev');
+              runOnJS(Haptics.selectionAsync)();
+            } else {
+              runOnJS(changeDate)('next');
+              runOnJS(Haptics.selectionAsync)();
+            }
+          }),
+        Gesture.Tap()
+          .enabled(isExpanded)
+          .onEnd(() => {
+            runOnJS(handleDayViewPress)();
+          })
+      ),
+    [isExpanded, changeDate, handleDayViewPress]
+  );
 
   // Olha o calendário todo, não o dia: senão esconde o seletor de mês num dia vazio.
   if (!hasSubjects && !allSavedEvents.length && !allItems.length) {
@@ -108,13 +137,7 @@ export const CalendarHome = () => {
 
   return (
     <Container>
-      <MonthSelector
-        selectedDay={selectedDay}
-        onSelectDay={(day) => {
-          Haptics.selectionAsync();
-          setSelectedDay(day);
-        }}
-      />
+      <MonthSelector selectedDay={selectedDay} onSelectDay={handleSelectDay} />
       <GestureDetector gesture={combinedGesture}>
         <CalendarDayView
           onPressClass={handlePressClass}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Campus } from '@/types';
@@ -7,6 +7,8 @@ import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { CAMPUS_MAP_UNITS } from '../data/units';
 import CampusMap3D from '../dom/campus-map-3d';
 import { useMapPrewarmStore } from '../hooks/use-map-prewarm';
+
+const MemoCampusMap3D = memo(CampusMap3D);
 
 const IDLE_DELAY_MS = 1800;
 const NOOP = () => {};
@@ -28,7 +30,7 @@ const WARM_DOM_PROPS = {
  * WebGL nem cena 3D) aquece o processo WebKit e o cache antes do toque, e desmonta assim que
  * a aba Mapa é aberta.
  */
-export function MapPrewarmer() {
+export const MapPrewarmer = memo(function MapPrewarmer() {
   const campus = useEnvironmentStore((s) => s.campus) ?? Campus.FLORIANOPOLIS;
   const eligible = useMapPrewarmStore((s) => s.eligible);
   const openedThisSession = useMapPrewarmStore((s) => s.openedThisSession);
@@ -56,7 +58,7 @@ export function MapPrewarmer() {
 
   return (
     <View pointerEvents="none" style={styles.hidden} collapsable={false}>
-      <CampusMap3D
+      <MemoCampusMap3D
         warmOnly
         unitKey={unit.key}
         dark={false}
@@ -80,7 +82,7 @@ export function MapPrewarmer() {
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   hidden: {

@@ -40,6 +40,7 @@ export const SkeletonPulse = ({
       -1,
       true
     );
+    return () => cancelAnimation(opacity);
   }, [opacity, reduceMotion]);
 
   const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));

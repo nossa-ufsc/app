@@ -8,17 +8,21 @@ import type { SavedEvent } from '@/types';
 const EVENT_TZ = 'America/Sao_Paulo';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Reutiliza o formatador: instanciar `Intl.DateTimeFormat` a cada `toLocaleDateString`
+// com `timeZone` é caro no Hermes (era chamado 3× por evento × cada dia visível no calendário).
+const eventTzDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: EVENT_TZ,
+});
+
 /** Nº de dias desde a época pro dia civil de `date` no fuso pedido (ou no do aparelho). */
 const dayNumber = (date: Date, timeZone?: string) => {
-  const [year, month, day] = date
-    .toLocaleDateString('en-CA', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      timeZone,
-    })
-    .split('-')
-    .map(Number);
+  if (!timeZone) {
+    return Math.round(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS);
+  }
+  const [year, month, day] = eventTzDateFormatter.format(date).split('-').map(Number);
   return Math.round(Date.UTC(year, month - 1, day) / DAY_MS);
 };
 

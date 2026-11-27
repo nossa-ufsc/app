@@ -1,4 +1,4 @@
-import { type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, memo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Text as RNText, View } from 'react-native';
 import { Image } from '@/ui/image';
 import Animated, { Easing, FadeIn, FadeInUp } from 'react-native-reanimated';
@@ -183,7 +183,7 @@ const RuSkeleton = () => (
   </SkeletonPulse>
 );
 
-const EventCarousel = () => {
+const EventCarousel = memo(() => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const brand = useBrand();
@@ -303,7 +303,7 @@ const EventCarousel = () => {
       )}
     </View>
   );
-};
+});
 
 const EventCoverSkeleton = () => (
   <View style={{ width: COVER }}>
@@ -369,7 +369,7 @@ const EventCover = ({ event }: { event: Event }) => {
   );
 };
 
-const Trending = () => {
+const Trending = memo(() => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const campus = useEnvironmentStore((s) => s.campus);
@@ -439,7 +439,7 @@ const Trending = () => {
       </View>
     </View>
   );
-};
+});
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 

@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 export default function TabLayout() {
   const { colors, isDarkColorScheme } = useColorScheme();
   const { t } = useTranslation();
-  const { setCurrentDate } = useCalendarState();
+  const setCurrentDate = useCalendarState((state) => state.setCurrentDate);
 
   useFocusEffect(
     useCallback(() => {

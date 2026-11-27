@@ -7,6 +7,7 @@ import { useColorScheme } from '@/utils/use-color-scheme';
 import { useStackAnimation } from '@/utils/reduce-motion';
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
+import { useCallback, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
@@ -15,17 +16,20 @@ export default function CalendarLayout() {
   const { colors } = useColorScheme();
   const animation = useStackAnimation('default');
   const { t } = useTranslation();
-  const months = t('common.months', { returnObjects: true }) as string[];
-  const { currentDate, isExpanded, setIsExpanded } = useCalendarState();
+  const months = useMemo(() => t('common.months', { returnObjects: true }) as string[], [t]);
+  // Assina só o índice do mês (não o objeto Date), para trocar de dia não reconstruir o header.
+  const monthIndex = useCalendarState((state) => state.currentDate.getMonth());
+  const isExpanded = useCalendarState((state) => state.isExpanded);
+  const setIsExpanded = useCalendarState((state) => state.setIsExpanded);
   const mode = useAgendaModeStore((state) => state.mode);
   const toggleMode = useAgendaModeStore((state) => state.toggle);
   const isCalendar = mode === 'calendar';
   const toggleLabel = isCalendar ? t('agenda.showSchedule') : t('agenda.showCalendar');
 
-  const onToggle = () => {
+  const onToggle = useCallback(() => {
     Haptics.selectionAsync();
     toggleMode();
-  };
+  }, [toggleMode]);
 
   return (
     <Stack screenOptions={{ ...SCREEN_OPTIONS, animation }}>
@@ -54,7 +58,7 @@ export default function CalendarLayout() {
               ? [
                   {
                     type: 'button' as const,
-                    label: months[currentDate.getMonth()],
+                    label: months[monthIndex],
                     onPress: () => setIsExpanded(!isExpanded),
                     sharesBackground: false,
                   },
