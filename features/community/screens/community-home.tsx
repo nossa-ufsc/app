@@ -29,6 +29,8 @@ import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
 import { GroupedPostRow, type FeedPost } from '../components/post-card';
 import { GENERAL_FLAIRS } from '../utils/community';
 import { animateNextLayout } from '@/utils/reduce-motion';
+import { useCommunitySessionMissing } from '@/utils/convex-auth';
+import { CommunitySessionExpired } from '../components/community-session-expired';
 
 const uiStorage = new MMKV({ id: 'community-ui' });
 
@@ -43,6 +45,7 @@ export const CommunityHome = () => {
   const { colors } = useColorScheme();
   const brand = useBrand();
   const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  const sessionMissing = useCommunitySessionMissing();
   const subjects = useEnvironmentStore((state) => state.subjects);
   // Seção "Suas salas" recolhida ou não; fica salva entre aberturas do app.
   const [roomsCollapsed = false, setRoomsCollapsed] = useMMKVBoolean(
@@ -232,7 +235,9 @@ export const CommunityHome = () => {
         onEndReachedThreshold={0.5}
         onEndReached={handleLoadMore}
         ListEmptyComponent={
-          isLoading ? (
+          sessionMissing ? (
+            <CommunitySessionExpired />
+          ) : isLoading ? (
             <View className="h-32 items-center justify-center">
               <ActivityIndicator color={colors.grey} />
             </View>

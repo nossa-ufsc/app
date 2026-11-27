@@ -101,6 +101,11 @@
     },
     "emptyTitle": "No posts here yet",
     "emptySubtitle": "Be the first to write here.",
+    "sessionExpired": {
+      "title": "You're signed out of the community",
+      "message": "Your session ended. Sign in again with idUFSC to see and write posts.",
+      "action": "Sign in again"
+    },
     "upvote": "Upvote",
     "moderation": {
       "harassment": "This looks like it attacks or insults someone. Rewrite it without targeting people and try again.",

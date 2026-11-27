@@ -101,6 +101,11 @@
     },
     "emptyTitle": "Todavía no hay posts",
     "emptySubtitle": "Sé la primera persona en escribir aquí.",
+    "sessionExpired": {
+      "title": "Saliste de la comunidad",
+      "message": "Tu sesión terminó. Entra de nuevo con idUFSC para ver y escribir posts.",
+      "action": "Entrar de nuevo"
+    },
     "upvote": "Apoyar",
     "moderation": {
       "harassment": "El texto parece ofender o atacar a alguien. Reescríbelo sin apuntar a personas e inténtalo de nuevo.",

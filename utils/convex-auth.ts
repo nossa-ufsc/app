@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
+import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { ConvexError } from 'convex/values';
 import { create } from 'zustand';
 import { convex, convexHttp, isConvexConfigured } from './convex';
 import { useEnvironmentStore } from './use-environment-store';
@@ -18,8 +20,11 @@ export interface ConvexAuthSession {
 interface ConvexAuthState {
   session: ConvexAuthSession | null;
   hydrated: boolean;
+  /** Recria o `fetchAccessToken`: o provider só chama `setAuth` de novo se ele mudar. */
+  retryNonce: number;
   setSession: (session: ConvexAuthSession | null) => void;
   setHydrated: (hydrated: boolean) => void;
+  bumpRetry: () => void;
 }
 
 // Fica no `globalThis` para o Fast Refresh não recriar o store ao editar este arquivo:
@@ -33,8 +38,10 @@ function createAuthStore() {
   return create<ConvexAuthState>((set) => ({
     session: null,
     hydrated: false,
+    retryNonce: 0,
     setSession: (session) => set({ session }),
     setHydrated: (hydrated) => set({ hydrated }),
+    bumpRetry: () => set((state) => ({ retryNonce: state.retryNonce + 1 })),
   }));
 }
 
@@ -42,6 +49,48 @@ if (!authGlobal.__nossaConvexAuthStore) authGlobal.__nossaConvexAuthStore = crea
 export const useConvexAuthStore = authGlobal.__nossaConvexAuthStore;
 
 let refreshInFlight: Promise<ConvexAuthSession | null> | null = null;
+
+// Renovação falhou por rede/servidor: sem nova tentativa o Convex fica deslogado.
+const RETRY_BASE_MS = 2_000;
+const RETRY_MAX_MS = 60_000;
+let retryAttempt = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let refreshFailed = false;
+let lastFailureAt = 0;
+/** Gatilhos (app ativo, WebSocket de volta) não furam a espera mínima: evita laço. */
+const TRIGGER_MIN_GAP_MS = 5_000;
+
+function retryAuthNow() {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  if (!refreshFailed || !useConvexAuthStore.getState().session) return;
+  useConvexAuthStore.getState().bumpRetry();
+}
+
+function retryAuthOnTrigger() {
+  if (!refreshFailed || Date.now() - lastFailureAt < TRIGGER_MIN_GAP_MS) return;
+  retryAuthNow();
+}
+
+function scheduleAuthRetry() {
+  refreshFailed = true;
+  lastFailureAt = Date.now();
+  if (retryTimer) clearTimeout(retryTimer);
+  const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** retryAttempt);
+  retryAttempt += 1;
+  retryTimer = setTimeout(retryAuthNow, delay);
+}
+
+function resetAuthRetry() {
+  refreshFailed = false;
+  retryAttempt = 0;
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+}
+
+const isSessionExpiredError = (error: unknown) =>
+  error instanceof ConvexError &&
+  (error.data as { code?: unknown } | undefined)?.code === 'SESSION_EXPIRED';
 
 /** Keychain às vezes não responde (simulador, aparelho bloqueado): nunca segura o boot. */
 const KEYCHAIN_TIMEOUT_MS = 3_000;
@@ -78,6 +127,7 @@ async function persistSession(session: ConvexAuthSession | null) {
 }
 
 export async function setConvexSession(session: ConvexAuthSession | null) {
+  resetAuthRetry();
   useConvexAuthStore.getState().setSession(session);
   await persistSession(session);
 }
@@ -219,12 +269,12 @@ async function refreshSessionDeduped(refreshToken: string): Promise<ConvexAuthSe
       // Só descarta a sessão quando o servidor diz que ela acabou. Erro de rede ou
       // rate limit não pode jogar fora o refresh token (a pessoa ficaria deslogada
       // da comunidade até entrar de novo pelo idUFSC).
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.includes('SESSION_EXPIRED')) {
+      if (isSessionExpiredError(error)) {
         await setConvexSession(null);
         if (__DEV__) await recoverDevSession();
         return useConvexAuthStore.getState().session;
       }
+      scheduleAuthRetry();
       return null;
     } finally {
       refreshInFlight = null;
@@ -241,9 +291,26 @@ async function refreshSessionDeduped(refreshToken: string): Promise<ConvexAuthSe
 export function useConvexCustomAuth() {
   const session = useConvexAuthStore((state) => state.session);
   const hydrated = useConvexAuthStore((state) => state.hydrated);
+  const retryNonce = useConvexAuthStore((state) => state.retryNonce);
 
   useEffect(() => {
     hydrateSessionOnce();
+  }, []);
+
+  // WebSocket reconectado = rede de volta: tenta sem esperar o próximo passo da espera.
+  useEffect(() => {
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') retryAuthOnTrigger();
+    });
+    let wasConnected = convex.connectionState().isWebSocketConnected;
+    const unsubscribe = convex.subscribeToConnectionState((state) => {
+      if (state.isWebSocketConnected && !wasConnected) retryAuthOnTrigger();
+      wasConnected = state.isWebSocketConnected;
+    });
+    return () => {
+      appState.remove();
+      unsubscribe();
+    };
   }, []);
 
   const fetchAccessToken = useCallback(
@@ -253,13 +320,18 @@ export function useConvexCustomAuth() {
 
       const isExpiredOrSoon = Date.now() + EXPIRY_SKEW_MS >= current.expiresAt;
       if (!forceRefreshToken && !isExpiredOrSoon) {
+        // Senão cada volta ao app refaria o `setAuth` à toa, piscando a autenticação.
+        resetAuthRetry();
         return current.jwt;
       }
 
       const refreshed = await refreshSessionDeduped(current.refreshToken);
+      if (refreshed) resetAuthRetry();
       return refreshed?.jwt ?? null;
     },
-    []
+    // `retryNonce` só existe para trocar a identidade da função (ver o store).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [retryNonce]
   );
 
   return useMemo(
@@ -270,4 +342,12 @@ export function useConvexCustomAuth() {
     }),
     [hydrated, session?.jwt, fetchAccessToken]
   );
+}
+
+/** Logado no app, mas sem sessão da comunidade (refresh vencido/revogado, keychain perdido). */
+export function useCommunitySessionMissing() {
+  const hydrated = useConvexAuthStore((state) => state.hydrated);
+  const hasSession = useConvexAuthStore((state) => Boolean(state.session));
+  const appAuthenticated = useEnvironmentStore((state) => state.isAuthenticated);
+  return isConvexConfigured && hydrated && appAuthenticated && !hasSession;
 }
