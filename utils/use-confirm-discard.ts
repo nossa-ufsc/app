@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { router, usePreventRemove } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useActionSheet } from '@/ui/action-sheet';
@@ -14,7 +14,10 @@ import { useActionSheet } from '@/ui/action-sheet';
 export const useConfirmDiscard = (isDirty: boolean | (() => boolean)) => {
   const { t } = useTranslation();
   const { confirm } = useActionSheet();
-  const dirty = typeof isDirty === 'function' ? isDirty() : isDirty;
+  // Depois de `leave`, a tela está saindo: um render que chegue no meio (ex.: o
+  // `setIsSaving(false)` do `finally`) não pode religar a confirmação.
+  const leaving = useRef(false);
+  const dirty = !leaving.current && (typeof isDirty === 'function' ? isDirty() : isDirty);
 
   const disablePrevention = usePreventRemove(dirty, ({ repeat }) => {
     confirm({
@@ -32,6 +35,7 @@ export const useConfirmDiscard = (isDirty: boolean | (() => boolean)) => {
   const cancel = useCallback(() => router.back(), []);
   const leave = useCallback(
     (navigate: () => void = () => router.back()) => {
+      leaving.current = true;
       disablePrevention();
       navigate();
     },
