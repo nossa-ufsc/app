@@ -6,6 +6,7 @@ import { v } from 'convex/values';
 import type { Id } from './_generated/dataModel';
 import { extractLinks } from './lib/links';
 import { inspectLinks } from './lib/linkSafety';
+import { hasMaskedInsult } from './lib/maskedInsults';
 
 /**
  * Auto-moderação de tudo que é publicado na comunidade (posts, comentários,
@@ -48,7 +49,7 @@ const TEXT_QUESTIONS = {
     instructions:
       'O texto ofende, assedia, humilha ou ameaça alguém (colegas, professores, servidores ou grupos), usa discurso de ódio ou expõe dados pessoais de outra pessoa?',
     criteria: {
-      true: 'Insultos diretos, xingamentos contra pessoas, ataques pessoais, preconceito, ameaças ou doxxing.',
+      true: 'Insultos diretos, xingamentos contra pessoas, ataques pessoais, preconceito, ameaças ou doxxing. Vale também para xingamento disfarçado com asteriscos, números no lugar de letras, letras espaçadas ou siglas (ex.: "filho da p***", "vtnc", "c0rn0", "v a i s e f o d e r"): leia como se estivesse escrito por extenso.',
       false:
         'Críticas a disciplinas, provas, ao RU ou à universidade feitas sem atacar pessoas; palavrões soltos que não miram ninguém.',
     },
@@ -127,6 +128,8 @@ export async function moderateText(
   flairScope?: FlairScope
 ): Promise<ModerationResult & { flair?: string }> {
   if (isDisabled() || !text.trim()) return { allowed: true, flair: flairScope && 'geral' };
+  // Xingamento mascarado o modelo nem sempre reconstrói: esse vem antes, sem IA.
+  if (hasMaskedInsult(text)) return { allowed: false, rule: 'harassment' };
 
   try {
     const decision = await evaluate({
