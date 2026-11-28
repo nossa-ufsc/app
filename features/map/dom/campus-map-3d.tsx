@@ -60,6 +60,8 @@ export interface CampusMap3DProps {
   onRoute: (route: RouteResult | null) => void;
   onEtas: (etas: Record<string, { lengthM: number; minutes: number }>) => void;
   onError: (message: string) => void;
+  /** Falha de que o mapa se recuperou ou vai se recuperar (contexto WebGL, quadro que quebrou). */
+  onIssue?: (kind: string, detail: string | null) => void;
   /** Rumo atual da câmera (rad) quando um voo ou gesto termina. */
   onHeading?: (azimuth: number) => void;
   /**
@@ -175,6 +177,9 @@ export default function CampusMap3D(props: CampusMap3DProps) {
             onRoute: (r) => cbs.current.onRoute(r),
             onEtas: (x) => cbs.current.onEtas(x),
             onHeading: (az) => cbs.current.onHeading?.(az),
+            onIssue: (kind, detail) => {
+              if (!cancelled) cbs.current.onIssue?.(kind, detail ?? null);
+            },
             // só o contexto WebGL: a queda da WebView inteira o wrapper do Expo já recarrega
             onContextLost: () => {
               if (cancelled) return;

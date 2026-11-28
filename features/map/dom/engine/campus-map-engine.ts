@@ -148,6 +148,9 @@ export class CampusMapEngine {
   private contextLost = false;
   private lostTimer = 0;
   private active = true;
+  // o pedido de recriar o motor sai uma vez só: dois avisos seguidos virariam tela de erro
+  private recoveryRequested = false;
+  private renderFailed = false;
 
   constructor(
     container: HTMLElement,
@@ -294,6 +297,12 @@ export class CampusMapEngine {
 
     // toque num prédio (sem arrastar nem após pinça com dois dedos)
     canvas.addEventListener('pointerdown', (e) => {
+      // toque no canvas = mapa na tela: se o "ativo" vindo do nativo se perdeu no caminho, o
+      // loop ficaria parado para sempre (mapa congelado com os rótulos ainda clicáveis)
+      if (!this.active && !document.hidden) {
+        this.cb.onIssue?.('inactive-touch');
+        this.setActive(true);
+      }
       this.activePointers.add(e.pointerId);
       if (this.activePointers.size > 1) {
         this.hadMultiTouch = true;
@@ -773,14 +782,44 @@ export class CampusMapEngine {
         this.raf = 0;
       }
     } else {
-      if (this.contextLost) this.armLostTimer();
-      this.wake();
+      this.resume();
     }
   }
 
   private onVisibility = () => {
-    if (this.contextLost) this.armLostTimer();
+    if (!document.hidden && this.active) this.resume();
+    else if (this.contextLost) this.armLostTimer();
   };
+
+  /**
+   * Volta a desenhar depois de a aba ou o app ficarem escondidos. Um rAF agendado com a WebView
+   * fora da tela pode nunca disparar no iPhone, e com `raf` preso nenhum `wake()` agenda outro;
+   * o iOS também pode ter descartado o conteúdo do canvas sem avisar. Então: descarta o rAF
+   * pendente, confere o contexto e pede um quadro novo.
+   */
+  private resume() {
+    if (this.disposed) return;
+    if (this.raf) {
+      cancelAnimationFrame(this.raf);
+      this.raf = 0;
+    }
+    if (!this.contextLost && this.renderer.getContext().isContextLost()) {
+      // perdido sem o evento: não haverá "restored", então recria o motor já
+      this.contextLost = true;
+      this.requestRecovery('context-lost-silent');
+      return;
+    }
+    if (this.contextLost) this.armLostTimer();
+    this.invalidate();
+  }
+
+  private requestRecovery(reason: string, detail?: string) {
+    if (this.recoveryRequested || this.disposed) return;
+    this.recoveryRequested = true;
+    clearTimeout(this.lostTimer);
+    this.cb.onIssue?.(reason, detail);
+    this.cb.onContextLost?.();
+  }
 
   private armLostTimer() {
     clearTimeout(this.lostTimer);
@@ -788,7 +827,7 @@ export class CampusMapEngine {
     this.lostTimer = window.setTimeout(() => {
       if (this.disposed || !this.contextLost) return;
       if (!this.active || document.hidden) return; // setActive rearma ao voltar
-      this.cb.onContextLost?.();
+      this.requestRecovery('context-lost');
     }, CONTEXT_RESTORE_MS);
   }
 
@@ -814,7 +853,9 @@ export class CampusMapEngine {
   }
 
   private wake() {
-    if (!this.raf && !this.disposed) this.raf = requestAnimationFrame(this.loop);
+    // inativo, só marca o que mudou: `resume()` desenha ao voltar (rAF agendado com a WebView
+    // escondida pode nunca disparar e deixaria `raf` preso)
+    if (!this.raf && !this.disposed && this.active) this.raf = requestAnimationFrame(this.loop);
   }
 
   private applyQuality(q: MapQuality, first = false) {
@@ -2137,9 +2178,18 @@ export class CampusMapEngine {
       // vento: o tempo só anda nos quadros desenhados (parado, as copas ficam paradas e nada é
       // redesenhado); dt limitado para não dar salto ao voltar a mexer
       if (this.spec.wind && !this.reduceMotion) this.treeTime.value += Math.min(dt, 50) / 1000;
-      this.renderer.render(this.scene, this.camera);
+      try {
+        this.renderer.render(this.scene, this.camera);
+        rendered = true;
+      } catch (err) {
+        // um quadro que quebra quebraria todos os seguintes: recria o motor (uma vez) em vez de
+        // ficar com o canvas vazio
+        if (!this.renderFailed) {
+          this.renderFailed = true;
+          this.requestRecovery('render-error', err instanceof Error ? err.message : String(err));
+        }
+      }
       this.needsRender = false;
-      rendered = true;
       this.lastPos.copy(this.camera.position);
       this.lastQuat.copy(this.camera.quaternion);
       if (this.deferPending) {

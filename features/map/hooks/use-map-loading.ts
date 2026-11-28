@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
+import { usePostHog } from 'posthog-react-native';
 import { AppState } from 'react-native';
 
 import type { MapPlace, MapReadyInfo } from '../types';
@@ -49,10 +50,32 @@ export function useMapLoading() {
     setPlaces(info.places);
     setReady(true);
   }, []);
-  const onError = useCallback((message: string) => {
-    console.warn('[map] engine error:', message);
-    setError(message);
-  }, []);
+  // o console não vai para o PostHog (autocapture.console vazio): falhas do motor vão explícitas
+  const posthog = usePostHog();
+  const onError = useCallback(
+    (message: string) => {
+      console.warn('[map] engine error:', message);
+      posthog.capture('map_engine_error', { message });
+      setError(message);
+    },
+    [posthog]
+  );
+  const onIssue = useCallback(
+    (kind: string, detail: string | null) => {
+      console.warn('[map] engine issue:', kind, detail ?? '');
+      posthog.capture('map_engine_recovery', { kind, detail });
+    },
+    [posthog]
+  );
 
-  return { places, ready, error, focused, active: focused && appActive, onReady, onError };
+  return {
+    places,
+    ready,
+    error,
+    focused,
+    active: focused && appActive,
+    onReady,
+    onError,
+    onIssue,
+  };
 }

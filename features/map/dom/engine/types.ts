@@ -63,6 +63,11 @@ export interface EngineCallbacks {
   onFirstFrame?: () => void;
   /** O contexto WebGL caiu e não voltou a tempo com o mapa ativo. */
   onContextLost?: () => void;
+  /**
+   * Algo deu errado e o motor se recuperou ou pediu para ser recriado (telemetria):
+   * `context-lost`, `context-lost-silent`, `render-error` ou `inactive-touch`.
+   */
+  onIssue?: (kind: string, detail?: string) => void;
   /** Rumo da câmera (rad, 0 = norte) depois de um voo ou gesto: mantém o slider de girar em dia. */
   onHeading?: (azimuth: number) => void;
 }

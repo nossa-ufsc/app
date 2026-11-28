@@ -244,6 +244,7 @@ const CampusMapScreen = ({
         onRoute={walkingRoute.onRoute}
         onEtas={walk.onEtas}
         onError={loading.onError}
+        onIssue={loading.onIssue}
         onBridge={bridge.onBridge}
         onHeading={controls.onHeading}
       />
