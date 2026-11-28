@@ -44,6 +44,20 @@ export default function HomeLayout() {
               : { headerStyle: { backgroundColor: colors.background } }),
           }}
         />
+        <Stack.Screen
+          name="grades/[id]"
+          options={{
+            headerBackButtonDisplayMode: 'minimal',
+            title: t('grades.title'),
+            ...(Platform.OS === 'ios'
+              ? {
+                  headerTransparent: true,
+                  headerBlurEffect:
+                    Number(Platform.Version) >= 26 ? undefined : 'systemChromeMaterial',
+                }
+              : { headerStyle: { backgroundColor: colors.background } }),
+          }}
+        />
       </Stack>
       <NewsModal />
       <SemesterTransitionSheet />

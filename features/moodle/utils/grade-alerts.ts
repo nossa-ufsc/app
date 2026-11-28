@@ -1,4 +1,6 @@
 import * as Notifications from 'expo-notifications';
+
+import { i18n } from '@/utils/i18n';
 import type { MoodleGradeItem } from '../api/moodle-client';
 import { useMoodleStore } from '../hooks/use-moodle-store';
 
@@ -51,14 +53,22 @@ export async function syncGradeFingerprintAndMaybeNotify(params: {
     if (status !== 'granted') return false;
 
     const body = params.overviewGrade
-      ? `Nova nota lançada em ${params.subjectName} (média atual: ${params.overviewGrade}).`
-      : `Nova avaliação corrigida em ${params.subjectName}.`;
+      ? i18n.t('moodle.gradeAlert.bodyWithAverage', {
+          subject: params.subjectName,
+          average: params.overviewGrade,
+        })
+      : i18n.t('moodle.gradeAlert.body', { subject: params.subjectName });
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: 'Nota nova no Moodle',
+        title: i18n.t('moodle.gradeAlert.title'),
         body,
-        data: { subjectId: params.subjectId, source: 'moodle_grade' },
+        data: {
+          subjectId: params.subjectId,
+          source: 'moodle_grade',
+          // Tocar abre a tela de notas da matéria.
+          url: `/grades/${encodeURIComponent(params.subjectId)}`,
+        },
       },
       trigger: null,
     });

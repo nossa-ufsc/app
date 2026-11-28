@@ -195,8 +195,10 @@ export async function syncMoodleOverview(
       );
 
       // 1) Médias gerais das matérias mapeadas (+ alerta local quando rodando em background).
-      const gradeUpdates: Record<string, { overviewGrade: string | null; rawGrade: string | null }> =
-        {};
+      const gradeUpdates: Record<
+        string,
+        { overviewGrade: string | null; rawGrade: string | null; courseId: number }
+      > = {};
       for (const [subjectId, link] of Object.entries(courseLinks)) {
         const g = overviewGrades.find((item) => item.courseid === link.courseId);
         if (g) {
@@ -204,6 +206,7 @@ export async function syncMoodleOverview(
           gradeUpdates[subjectId] = {
             overviewGrade: formatted,
             rawGrade: g.rawgrade,
+            courseId: link.courseId,
           };
           const subj = subjects.find((s) => s.id === subjectId);
           if (subj && formatted) {
@@ -354,17 +357,38 @@ export async function syncMoodleSubjectDetails(subjectId: string): Promise<void>
 
     // 1) Notas hierárquicas (categorias/grupos + pesos reais + subtotais + feedback).
     const gradesPromise = getMoodleGradesReport(token, link.courseId, userId)
-      .then((report) => {
-        const prev = useMoodleStore.getState().gradesBySubjectId[subjectId];
-        useMoodleStore.getState().setSubjectGrades(subjectId, {
+      .then(async (report) => {
+        // Resposta chegou depois de desconectar, sair da conta ou trocar de curso: descarta.
+        const current = useMoodleStore.getState();
+        if (
+          !current.isConnected ||
+          current.coursesBySubjectId[subjectId]?.courseId !== link.courseId
+        )
+          return;
+        const stored = current.gradesBySubjectId[subjectId];
+        // A média de outro curso (o do semestre passado, antes do atual existir) não serve.
+        const prev =
+          stored && (stored.courseId === undefined || stored.courseId === link.courseId)
+            ? stored
+            : undefined;
+        const grades = {
+          courseId: link.courseId,
           overviewGrade: report.overviewGrade ?? prev?.overviewGrade ?? null,
           rawGrade: report.rawGrade ?? prev?.rawGrade ?? null,
+          courseGradeMax: report.courseGradeMax,
           items: report.items,
           groups: report.groups,
           isFinal: report.isFinal,
           passed: report.passed,
           updatedAt: Date.now(),
-        });
+        };
+        useMoodleStore.getState().setSubjectGrades(subjectId, grades);
+        // Só aqui, em primeiro plano e com uma resposta de verdade do Moodle: nota que o
+        // professor lançou substitui a que a pessoa tinha posto à mão. Import tardio pra a
+        // tarefa em segundo plano (que importa este arquivo) nem carregar o store das notas.
+        const { reconcileSubjectGradePlan } =
+          await import('@/features/grades/hooks/use-grade-plan-store');
+        reconcileSubjectGradePlan(subjectId, grades);
       })
       .catch(() => {});
 

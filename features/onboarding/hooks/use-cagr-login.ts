@@ -19,6 +19,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'react-native';
 import { useActionSheet } from '@/ui/action-sheet';
+import { useGradePlanStore } from '@/features/grades/hooks/use-grade-plan-store';
 import { useMoodleStore } from '@/features/moodle/hooks/use-moodle-store';
 import { unregisterMoodleBackgroundSync } from '@/features/moodle/tasks/background-sync';
 import type { UnifiedAuthResult } from '@/features/moodle/components/unified-auth-modal';
@@ -231,6 +232,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     if (applySchedule && payload.cagrLinked) {
       if (payload.semester !== null) {
         setSemester(payload.semester);
+        useGradePlanStore.getState().onSemester(payload.semester);
       }
       setSubjects(payload.subjects);
     }
@@ -439,6 +441,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       await step('access token', () => saveAccessToken(null));
       await step('moodle background sync', unregisterMoodleBackgroundSync);
       await step('moodle data', () => useMoodleStore.getState().clearMoodle());
+      await step('grade plans', async () => useGradePlanStore.getState().clearAll());
       await step('local reminders', cancelAllLocalReminders);
       await step('convex session', clearConvexSession, LOGOUT_CONVEX_TIMEOUT_MS);
     } finally {
@@ -503,7 +506,11 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   };
 
   const applySchedule = async (semester: number | null, userSubjects: Subject[]) => {
-    if (semester !== null) setSemester(semester);
+    if (semester !== null) {
+      setSemester(semester);
+      // Notas manuais de semestres anteriores saem; as feitas sem semestre passam pra este.
+      useGradePlanStore.getState().onSemester(semester);
+    }
     setSubjects(userSubjects);
     await rebuildLocalSchedule(userSubjects);
   };

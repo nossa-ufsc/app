@@ -374,6 +374,7 @@ export default defineSchema({
       v.literal('post'),
       v.literal('comment'),
       v.literal('deadline'),
+      v.literal('gradeScheme'),
       v.literal('user')
     ),
     targetId: v.string(),
@@ -449,6 +450,63 @@ export default defineSchema({
     .index('by_creator', ['createdBy', 'createdAt'])
     .index('by_status_created', ['status', 'createdAt'])
     .index('by_semester', ['semester']),
+
+  /**
+   * Pesos de avaliação que alunos sugerem para a própria turma quando o Moodle não tem
+   * nenhum (só nomes e pesos, nunca notas). Anônimos para quem vê; uma sugestão viva por
+   * pessoa por turma. Trocar cria um documento novo: o antigo fica `deleted`, pra não dar
+   * pra juntar adoções com uma sugestão e trocar o conteúdo depois.
+   */
+  gradeSchemes: defineTable({
+    subjectCode: v.string(),
+    semester: v.number(),
+    classGroup: v.string(),
+    createdBy: v.id('users'),
+    items: v.array(v.object({ name: v.string(), weight: v.number() })),
+    /** Nomes normalizados + pesos normalizados, para não duplicar sugestões iguais. */
+    fingerprint: v.string(),
+    /** Quantas pessoas usam (o autor conta). */
+    adoptionsCount: v.number(),
+    status: contentStatusValidator,
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index('by_class_status_adoptions', [
+      'subjectCode',
+      'semester',
+      'classGroup',
+      'status',
+      'adoptionsCount',
+    ])
+    .index('by_class_status_fingerprint', [
+      'subjectCode',
+      'semester',
+      'classGroup',
+      'status',
+      'fingerprint',
+    ])
+    .index('by_creator_class', ['createdBy', 'subjectCode', 'semester', 'classGroup'])
+    .index('by_creator_class_status', [
+      'createdBy',
+      'subjectCode',
+      'semester',
+      'classGroup',
+      'status',
+    ])
+    .index('by_status_updated', ['status', 'updatedAt'])
+    .index('by_semester', ['semester']),
+
+  /** Quem usa qual sugestão: no máximo uma por pessoa por turma. */
+  gradeSchemeAdoptions: defineTable({
+    schemeId: v.id('gradeSchemes'),
+    userId: v.id('users'),
+    subjectCode: v.string(),
+    semester: v.number(),
+    classGroup: v.string(),
+    createdAt: v.number(),
+  })
+    .index('by_scheme_user', ['schemeId', 'userId'])
+    .index('by_user_class', ['userId', 'subjectCode', 'semester', 'classGroup']),
 
   sharedDeadlineConfirmations: defineTable({
     deadlineId: v.id('sharedDeadlines'),

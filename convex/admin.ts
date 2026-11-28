@@ -5,6 +5,7 @@ import { revokeAllSessions } from './authInternal';
 import { adjustCommentsCount } from './lib/community';
 import { removeAttendee } from './lib/attendance';
 import { postStorageIds, releaseUpload } from './lib/uploads';
+import { retireOwnActive } from './gradeSchemes';
 
 /**
  * Moderação humana da comunidade, pela rota POST /admin/moderation (ADMIN_API_KEY).
@@ -12,10 +13,20 @@ import { postStorageIds, releaseUpload } from './lib/uploads';
  * foi denunciado à toa e suspende quem abusa.
  */
 
-const targetTypeValidator = v.union(v.literal('post'), v.literal('comment'), v.literal('deadline'));
-type TargetType = 'post' | 'comment' | 'deadline';
+const targetTypeValidator = v.union(
+  v.literal('post'),
+  v.literal('comment'),
+  v.literal('deadline'),
+  v.literal('gradeScheme')
+);
+type TargetType = 'post' | 'comment' | 'deadline' | 'gradeScheme';
 
-const TABLE = { post: 'posts', comment: 'comments', deadline: 'sharedDeadlines' } as const;
+const TABLE = {
+  post: 'posts',
+  comment: 'comments',
+  deadline: 'sharedDeadlines',
+  gradeScheme: 'gradeSchemes',
+} as const;
 
 async function reportsFor(ctx: QueryCtx, targetType: TargetType | 'user', targetId: string) {
   const rows = await ctx.db
@@ -49,6 +60,11 @@ export const listHidden = internalQuery({
     const deadlines = await ctx.db
       .query('sharedDeadlines')
       .withIndex('by_status_created', (q) => q.eq('status', 'hidden_by_reports'))
+      .order('desc')
+      .take(50);
+    const gradeSchemes = await ctx.db
+      .query('gradeSchemes')
+      .withIndex('by_status_updated', (q) => q.eq('status', 'hidden_by_reports'))
       .order('desc')
       .take(50);
 
@@ -86,6 +102,15 @@ export const listHidden = internalQuery({
           title: deadline.title,
           description: deadline.description ?? null,
           reports: await reportsFor(ctx, 'deadline', deadline._id),
+        }))
+      ),
+      gradeSchemes: await Promise.all(
+        gradeSchemes.map(async (scheme) => ({
+          id: scheme._id,
+          createdBy: scheme.createdBy,
+          subjectCode: scheme.subjectCode,
+          items: scheme.items,
+          reports: await reportsFor(ctx, 'gradeScheme', scheme._id),
         }))
       ),
     };
@@ -139,6 +164,11 @@ export const setContentStatus = internalMutation({
       // Datas compartilhadas não têm `updatedAt`.
       const stamp = args.targetType === 'deadline' ? {} : { updatedAt: now };
       if (args.action === 'restore') {
+        // Uma sugestão de pesos viva por pessoa por turma: a restaurada tira as outras do ar.
+        if (args.targetType === 'gradeScheme') {
+          const scheme = doc as Doc<'gradeSchemes'>;
+          await retireOwnActive(ctx, scheme.createdBy, scheme, scheme._id);
+        }
         await ctx.db.patch(doc._id, { status: 'active' as const, ...stamp });
         if (args.targetType === 'comment') {
           await adjustCommentsCount(ctx, (doc as Doc<'comments'>).postId, 1);

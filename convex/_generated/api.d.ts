@@ -20,6 +20,7 @@ import type * as crons from "../crons.js";
 import type * as devSeed from "../devSeed.js";
 import type * as eventAttendance from "../eventAttendance.js";
 import type * as events from "../events.js";
+import type * as gradeSchemes from "../gradeSchemes.js";
 import type * as http from "../http.js";
 import type * as lib_attachmentRules from "../lib/attachmentRules.js";
 import type * as lib_attendance from "../lib/attendance.js";
@@ -69,6 +70,7 @@ declare const fullApi: ApiFromModules<{
   devSeed: typeof devSeed;
   eventAttendance: typeof eventAttendance;
   events: typeof events;
+  gradeSchemes: typeof gradeSchemes;
   http: typeof http;
   "lib/attachmentRules": typeof lib_attachmentRules;
   "lib/attendance": typeof lib_attendance;

@@ -1,5 +1,16 @@
 import { PASSING_GRADE } from '../utils/grade-simulator';
 
+/**
+ * Nomes que o parser grava quando o Moodle não dá um. Ficam em pt-BR nos dados
+ * salvos e são traduzidos na hora de mostrar (`utils/display-names`).
+ */
+export const MOODLE_FALLBACK_NAMES = {
+  group: 'Grupo',
+  rootGroup: 'Avaliações',
+  section: 'Geral',
+} as const;
+const groupFallback = () => MOODLE_FALLBACK_NAMES.group;
+
 const MOODLE_BASE_URL = 'https://presencial.moodle.ufsc.br';
 const MOODLE_REST_URL = `${MOODLE_BASE_URL}/webservice/rest/server.php`;
 
@@ -89,6 +100,16 @@ export interface MoodleGradeItem {
   contributionToCourseTotal?: string;
   feedback?: string;
   feedbackformat?: number;
+  /** Na lista plana do Moodle: categoria do item e peso dentro dela (0..1). */
+  categoryid?: number | null;
+  weightraw?: number | null;
+  /** Peso no curso (0..100), multiplicando o peso de cada categoria acima. null = desconhecido. */
+  effectiveWeightPct?: number | null;
+  /**
+   * false quando o app não conseguiu o id real do item (nome repetido ou divergente). Item
+   * sem id estável não recebe nota manual, porque ela não teria como seguir o item.
+   */
+  stableId?: boolean;
 }
 
 export interface MoodleGradeGroup {
@@ -99,11 +120,17 @@ export interface MoodleGradeGroup {
   gradeFormatted: string | null;
   gradeRaw: number | null;
   items: MoodleGradeItem[];
+  /** Peso da categoria no curso (0..100). null para a raiz ou peso desconhecido. */
+  effectiveWeightPct?: number | null;
 }
 
 export interface MoodleGradesReport {
+  courseId?: number;
   overviewGrade: string | null;
+  /** Nota crua do total do curso, na escala `0..courseGradeMax`. */
   rawGrade: string | null;
+  /** Escala do total do curso (10 quase sempre; alguns professores usam 100). */
+  courseGradeMax: number;
   items: MoodleGradeItem[];
   groups: MoodleGradeGroup[];
   /** true quando todas as avaliações/categorias com peso > 0 já possuem nota lançada. */
@@ -285,7 +312,7 @@ export const getMoodleCourseGradeItems = async (
   }));
 };
 
-interface MoodleGradesTableRow {
+export interface MoodleGradesTableRow {
   itemname?: { class?: string; colspan?: number; content?: string; id?: string };
   weight?: { class?: string; content?: string };
   grade?: { class?: string; content?: string };
@@ -331,19 +358,62 @@ export const getMoodleGradesReport = async (
       'gradereport_user_get_grades_table',
       { courseid: String(courseId), userid: String(userId) }
     ).catch(() => null),
-    getMoodleCourseGradeItems(token, courseId, userId).catch(() => []),
+    getMoodleCourseGradeItems(token, courseId, userId).catch(() => null),
   ]);
+  // Sem nenhuma das duas respostas não dá pra saber se a matéria ficou vazia ou se a rede
+  // caiu. Quem chama mantém o que já tinha (e as notas manuais ficam intactas).
+  if (!tableRes && !flatItems) throw new Error('moodle_grades_unavailable');
+  return parseMoodleGradesReport(tableRes?.tables?.[0]?.tabledata ?? [], flatItems ?? [], courseId);
+};
 
-  const rows = tableRes?.tables?.[0]?.tabledata ?? [];
+/** "row_123_456", "row_ig123_456" → 123. É o id do item de nota na tabela do Moodle. */
+const rowItemId = (rawId: string): number | null => {
+  const match = rawId.match(/^row_[a-z]*(\d+)_/i);
+  return match ? Number(match[1]) : null;
+};
+
+/**
+ * Monta o relatório de notas a partir da tabela (`gradereport_user_get_grades_table`,
+ * que traz a hierarquia e os pesos) e da lista plana (`gradereport_user_get_grade_items`,
+ * que traz id, nota crua e escala). Função pura, testada em `scripts/grades.test.ts`.
+ */
+export const parseMoodleGradesReport = (
+  rows: MoodleGradesTableRow[],
+  flatItems: MoodleGradeItem[],
+  courseId?: number
+): MoodleGradesReport => {
   const courseTotalItem = flatItems.find((i) => i.itemtype === 'course');
-  const flatLeaves = flatItems.filter((i) => i.itemtype !== 'course' && Boolean(i.itemname));
+  const flatLeaves = flatItems.filter(
+    (i) => i.itemtype !== 'course' && i.itemtype !== 'category' && Boolean(i.itemname)
+  );
+  const flatById = new Map(flatLeaves.map((i) => [i.id, i]));
+  const flatNameCount = new Map<string, number>();
+  for (const f of flatLeaves) {
+    const key = (f.itemname ?? '').toLowerCase();
+    flatNameCount.set(key, (flatNameCount.get(key) ?? 0) + 1);
+  }
+  const usedFlatIds = new Set<number>();
 
-  // Mapeia categorias a partir de `tabledata` (preservando a ordem do Moodle).
-  const categoryNames = new Map<string, string>();
+  // Categorias de todos os níveis, inclusive as que só têm subcategorias.
+  const categories = new Map<
+    string,
+    { name: string; parentId: string | null; weightPct: number | null }
+  >();
   const groupsMap = new Map<string, MoodleGradeGroup>();
   const groupOrder: string[] = [];
+  const itemParents = new Map<MoodleGradeItem, string[]>();
   let rootCategoryId: string | null = null;
   let courseGradeFromTable: string | null = null;
+  let courseRangeFromTable: number | null = null;
+
+  const ensureCategory = (catId: string) => {
+    let cat = categories.get(catId);
+    if (!cat) {
+      cat = { name: groupFallback(), parentId: null, weightPct: null };
+      categories.set(catId, cat);
+    }
+    return cat;
+  };
 
   const ensureGroup = (catId: string, name: string): MoodleGradeGroup => {
     let group = groupsMap.get(catId);
@@ -363,129 +433,194 @@ export const getMoodleGradesReport = async (
     return group;
   };
 
-  let syntheticId = 1;
+  let syntheticId = -1;
   for (const row of rows) {
     const itemClass = row.itemname?.class ?? '';
-    const itemId = row.itemname?.id ?? '';
+    const rowId = row.itemname?.id ?? '';
     const rawContent = row.itemname?.content ? stripHtml(row.itemname.content) : '';
-    const parents = row.parentcategories ?? [];
+    const parents = (row.parentcategories ?? []).map(String);
 
-    // Cabeçalho de categoria (ex.: `cat_1234_9211` ou `class` contendo `category` sem `baggt`).
-    const catMatch = itemId.match(/^cat_(\d+)_/);
+    const catMatch = rowId.match(/^cat_(\d+)_/);
     const isTotalRow = itemClass.includes('baggt') || itemClass.includes('courseitem');
 
+    // Cabeçalho de categoria.
     if (catMatch && !isTotalRow) {
       const catId = catMatch[1];
       if (!rootCategoryId && parents.length === 0) {
         rootCategoryId = catId;
       } else {
-        categoryNames.set(catId, rawContent || 'Grupo');
-        ensureGroup(catId, rawContent || 'Grupo');
+        const cat = ensureCategory(catId);
+        cat.name = rawContent || groupFallback();
+        if (parents.length > 0) cat.parentId = parents[parents.length - 1];
       }
       continue;
     }
 
-    // Linha de total do curso.
+    // Total do curso.
     if (itemClass.includes('courseitem') || (isTotalRow && parents.length === 0)) {
       courseGradeFromTable = cleanGradeValue(row.grade?.content);
+      if (row.range?.content) courseRangeFromTable = parseRangeMax(row.range.content);
       continue;
     }
 
-    // Linha de total de categoria (traz o peso da categoria na média geral e o subtotal!).
+    // Total de categoria: peso dela dentro da categoria pai e o subtotal.
     if (isTotalRow && parents.length > 0) {
-      const catId = String(parents[parents.length - 1]);
-      const name =
-        categoryNames.get(catId) ??
-        rawContent.replace(/^Total\s*(da categoria|de)?\s*/i, '').trim() ??
-        'Grupo';
-      const group = ensureGroup(catId, name || 'Grupo');
-      const w = cleanGradeValue(row.weight?.content);
-      const g = cleanGradeValue(row.grade?.content);
-      if (w) {
-        group.weightFormatted = w;
-        group.weightPct = parseWeightPct(w);
+      const catId = parents[parents.length - 1];
+      const cat = ensureCategory(catId);
+      if (parents.length > 1) cat.parentId = parents[parents.length - 2];
+      if (cat.name === groupFallback()) {
+        const fromTotal = rawContent.replace(/^Total\s*(da categoria|de)?\s*/i, '').trim();
+        if (fromTotal) cat.name = fromTotal;
       }
-      if (g) {
-        group.gradeFormatted = g;
-        group.gradeRaw = parsePtNumber(g);
+      const w = cleanGradeValue(row.weight?.content);
+      if (w) cat.weightPct = parseWeightPct(w);
+      if (catId !== rootCategoryId) {
+        const group = ensureGroup(catId, cat.name);
+        group.name = cat.name;
+        const g = cleanGradeValue(row.grade?.content);
+        if (w) {
+          group.weightFormatted = w;
+          group.weightPct = cat.weightPct;
+        }
+        if (g) {
+          group.gradeFormatted = g;
+          group.gradeRaw = parsePtNumber(g);
+        }
       }
       continue;
     }
 
-    // Linha de item de avaliação individual.
+    // Avaliação.
     if (rawContent && (itemClass.includes('item') || row.grade)) {
       const gradeFormatted = cleanGradeValue(row.grade?.content) ?? '-';
       const gradeRaw = gradeFormatted !== '-' ? parsePtNumber(gradeFormatted) : null;
       const weightFormatted = cleanGradeValue(row.weight?.content) ?? undefined;
-      const contribution = cleanGradeValue(row.contributiontocoursetotal?.content) ?? undefined;
-      const feedback = cleanGradeValue(row.feedback?.content) ?? undefined;
-      const grademax = parseRangeMax(row.range?.content);
 
-      // Tenta achar o item correspondente em `flatLeaves` para preservar id/cmid.
-      const matchedFlat = flatLeaves.find(
-        (f) => f.itemname?.toLowerCase() === rawContent.toLowerCase()
-      );
+      // Casa com a lista plana pelo id da linha; pelo nome só quando ele é único.
+      const parsedId = rowItemId(rowId);
+      let matchedFlat = parsedId !== null ? flatById.get(parsedId) : undefined;
+      if (!matchedFlat) {
+        const key = rawContent.toLowerCase();
+        if (flatNameCount.get(key) === 1) {
+          matchedFlat = flatLeaves.find(
+            (f) => (f.itemname ?? '').toLowerCase() === key && !usedFlatIds.has(f.id)
+          );
+        }
+      }
+      if (matchedFlat) usedFlatIds.add(matchedFlat.id);
+      const id = matchedFlat?.id ?? parsedId;
 
       const item: MoodleGradeItem = {
-        id: matchedFlat?.id ?? syntheticId++,
+        id: id ?? syntheticId--,
+        stableId: id !== null && id !== undefined,
         itemname: rawContent,
         itemtype: matchedFlat?.itemtype ?? 'mod',
         itemmodule: matchedFlat?.itemmodule ?? null,
         cmid: matchedFlat?.cmid,
-        graderaw: matchedFlat?.graderaw ?? gradeRaw,
+        graderaw: matchedFlat ? (matchedFlat.graderaw ?? null) : gradeRaw,
         gradeformatted: gradeFormatted,
         grademin: matchedFlat?.grademin ?? 0,
-        grademax: matchedFlat?.grademax ?? grademax,
-        weightformatted: weightFormatted,
+        grademax: matchedFlat?.grademax ?? parseRangeMax(row.range?.content),
+        weightformatted: weightFormatted ?? matchedFlat?.weightformatted,
         percentageformatted: cleanGradeValue(row.percentage?.content) ?? undefined,
-        contributionToCourseTotal: contribution,
-        feedback,
+        contributionToCourseTotal:
+          cleanGradeValue(row.contributiontocoursetotal?.content) ?? undefined,
+        feedback: cleanGradeValue(row.feedback?.content) ?? undefined,
       };
 
-      // Categoria pai imediata (ignorando a raiz do curso).
-      const nonRootParents = parents
-        .map(String)
-        .filter((pid) => pid !== rootCategoryId);
+      const nonRootParents = parents.filter((pid) => pid !== rootCategoryId);
+      itemParents.set(item, nonRootParents);
       const targetCatId =
         nonRootParents.length > 0 ? nonRootParents[nonRootParents.length - 1] : 'root';
       const targetName =
-        targetCatId === 'root' ? 'Avaliações' : (categoryNames.get(targetCatId) ?? 'Grupo');
+        targetCatId === 'root'
+          ? MOODLE_FALLBACK_NAMES.rootGroup
+          : (categories.get(targetCatId)?.name ?? groupFallback());
       ensureGroup(targetCatId, targetName).items.push(item);
     }
   }
 
-  const groups = groupOrder
-    .map((id) => groupsMap.get(id)!)
-    .filter((g) => g.items.length > 0);
+  // Peso no curso = peso no pai × peso de cada categoria acima, até a raiz.
+  const categoryShare = (catId: string): number | null => {
+    let share = 1;
+    let current: string | null = catId;
+    const seen = new Set<string>();
+    while (current && current !== rootCategoryId && !seen.has(current)) {
+      seen.add(current);
+      const cat = categories.get(current);
+      if (!cat || cat.weightPct === null) return null;
+      share *= cat.weightPct / 100;
+      current = cat.parentId;
+    }
+    return share;
+  };
 
+  const groups = groupOrder.map((id) => groupsMap.get(id)!).filter((g) => g.items.length > 0);
+  for (const group of groups) {
+    if (group.categoryId === 'root') {
+      group.effectiveWeightPct = null;
+      continue;
+    }
+    const share = categoryShare(group.categoryId);
+    group.effectiveWeightPct = share === null ? null : share * 100;
+    group.name = categories.get(group.categoryId)?.name ?? group.name;
+  }
+
+  const tableLeaves = groups.flatMap((g) => g.items);
+  for (const item of tableLeaves) {
+    const own = parseWeightPct(item.weightformatted);
+    const parents = itemParents.get(item) ?? [];
+    const share = parents.length > 0 ? categoryShare(parents[parents.length - 1]) : 1;
+    // Categoria com peso 0 (recuperação, bônus): tudo dentro dela pesa 0, mesmo sem peso próprio.
+    item.effectiveWeightPct = share === 0 ? 0 : own === null || share === null ? null : own * share;
+  }
+
+  // Tabela indisponível: usa a lista plana. Sem subcategorias, o peso de cada item já é o
+  // peso no curso; com elas não dá pra saber a hierarquia, e o simulador usa pesos iguais.
+  const hasSubcategories = flatItems.some((i) => i.itemtype === 'category');
+  const items =
+    tableLeaves.length > 0
+      ? tableLeaves
+      : flatLeaves.map((f) => ({
+          ...f,
+          stableId: true,
+          effectiveWeightPct: hasSubcategories ? null : parseWeightPct(f.weightformatted),
+        }));
+
+  const courseGradeMax =
+    courseTotalItem && courseTotalItem.grademax > 0
+      ? courseTotalItem.grademax
+      : courseRangeFromTable && courseRangeFromTable > 0
+        ? courseRangeFromTable
+        : 10;
   const overviewGrade =
     courseGradeFromTable ??
     (courseTotalItem?.gradeformatted && courseTotalItem.gradeformatted !== '-'
       ? courseTotalItem.gradeformatted
       : null);
-  const rawNum =
-    courseTotalItem?.graderaw ?? (overviewGrade ? parsePtNumber(overviewGrade) : null);
+  const rawNum = courseTotalItem?.graderaw ?? (overviewGrade ? parsePtNumber(overviewGrade) : null);
+  const raw10 = rawNum !== null ? (rawNum / courseGradeMax) * 10 : null;
 
-  // Considera "fechado" quando há média geral e todos os itens com peso > 0 já têm nota.
-  const allLeafItems = groups.length > 0 ? groups.flatMap((g) => g.items) : flatLeaves;
-  const weightedLeaves = allLeafItems.filter((item) => {
-    const w = parseWeightPct(item.weightformatted);
-    return w === null || w > 0;
+  // "Fechada" quando há média geral e toda avaliação que pesa já tem nota. Peso
+  // desconhecido conta como peso; peso zero (bônus, recuperação) não.
+  const weightedLeaves = items.filter((item) => {
+    const w = item.effectiveWeightPct ?? parseWeightPct(item.weightformatted);
+    return w === null || w === undefined || w > 0;
   });
   const isFinal =
     Boolean(overviewGrade) &&
     weightedLeaves.length > 0 &&
     weightedLeaves.every((item) => item.graderaw !== null && item.graderaw !== undefined);
 
-  const passed = rawNum !== null ? rawNum >= PASSING_GRADE : null;
-
   return {
+    courseId,
     overviewGrade,
     rawGrade: rawNum !== null ? String(rawNum) : null,
-    items: allLeafItems.length > 0 ? allLeafItems : flatLeaves,
+    courseGradeMax,
+    items,
     groups,
     isFinal,
-    passed,
+    passed: raw10 !== null ? raw10 >= PASSING_GRADE : null,
   };
 };
 
@@ -516,6 +651,8 @@ const stripHtml = (html: string) =>
     .replace(/<(br|\/p|\/div|\/li|\/tr|\/h\d)[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
+    // Faixa de nota vem como "0,00&ndash;10,00".
+    .replace(/&ndash;|&#8211;|&mdash;|&#8212;/g, '–')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n')
     .trim();
@@ -528,7 +665,10 @@ const parsePtNumber = (raw: string | undefined): number | null => {
 };
 
 const extractAfterKey = (text: string, key: string): string | undefined => {
-  const regex = new RegExp(`plugin\\.mod_attendance\\.${key}'\\s*\\|\\s*translate\\s*\\}\\}\\s*([^\\n{]+)`, 'i');
+  const regex = new RegExp(
+    `plugin\\.mod_attendance\\.${key}'\\s*\\|\\s*translate\\s*\\}\\}\\s*([^\\n{]+)`,
+    'i'
+  );
   return text.match(regex)?.[1]?.trim();
 };
 
@@ -569,9 +709,7 @@ export const getMoodleAttendanceSummary = async (
   const [pointsCompleted, pointsCompletedMax] = parseFraction(
     extractAfterKey(text, 'pointssessionscompleted')
   );
-  const percentageCompleted = parsePtNumber(
-    extractAfterKey(text, 'percentagesessionscompleted')
-  );
+  const percentageCompleted = parsePtNumber(extractAfterKey(text, 'percentagesessionscompleted'));
   const percentageAll = parsePtNumber(extractAfterKey(text, 'percentageallsessions'));
   const [maxPossiblePoints, maxPossibleTotal] = parseFraction(
     extractAfterKey(text, 'maxpossiblepoints')
@@ -658,8 +796,7 @@ export const getMoodleSubmissionStatus = async (
     };
   }>(token, 'mod_assign_get_submission_status', { assignid: String(assignId) });
   const raw = res.lastattempt?.submission?.status;
-  const status =
-    raw === 'submitted' || raw === 'draft' || raw === 'new' ? raw : 'unknown';
+  const status = raw === 'submitted' || raw === 'draft' || raw === 'new' ? raw : 'unknown';
   return { status, gradingStatus: res.lastattempt?.gradingstatus };
 };
 
@@ -667,10 +804,7 @@ export const getMoodleCalendarExportUrl = async (
   token: string,
   userId: number
 ): Promise<string | null> => {
-  const res = await moodleWs<{ token?: string }>(
-    token,
-    'core_calendar_get_calendar_export_token'
-  );
+  const res = await moodleWs<{ token?: string }>(token, 'core_calendar_get_calendar_export_token');
   if (!res?.token) return null;
   return `${MOODLE_BASE_URL}/calendar/export_execute.php?userid=${userId}&authtoken=${res.token}&preset_what=all&preset_time=recentupcoming`;
 };
@@ -728,11 +862,10 @@ export const extractMoodleCourseMaterials = (
     if (items.length > 0) {
       topics.push({
         sectionId: section.id,
-        title: section.name || 'Geral',
+        title: section.name || MOODLE_FALLBACK_NAMES.section,
         items,
       });
     }
   }
   return topics;
 };
-

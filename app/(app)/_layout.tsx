@@ -90,6 +90,14 @@ export default function AppLayout() {
           }}
         />
         <Stack.Screen
+          name="edit-grade-items"
+          options={{
+            presentation: 'modal',
+            animation: modalAnimation,
+            gestureEnabled: false,
+          }}
+        />
+        <Stack.Screen
           name="profile-setup"
           options={{
             headerBackVisible: false,

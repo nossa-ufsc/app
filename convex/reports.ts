@@ -12,6 +12,7 @@ import {
 } from './lib/community';
 import { consumeRateLimit } from './lib/rateLimit';
 import { notify } from './notifications';
+import { inSameClass } from './gradeSchemes';
 
 export const reportReasonValidator = v.union(
   v.literal('harassment'),
@@ -21,7 +22,7 @@ export const reportReasonValidator = v.union(
   v.literal('other')
 );
 
-type ReportableType = 'post' | 'comment' | 'deadline';
+type ReportableType = 'post' | 'comment' | 'deadline' | 'gradeScheme';
 
 /** Carrega o alvo só se quem denuncia consegue vê-lo; senão `NOT_FOUND`. */
 async function loadVisibleTarget(
@@ -49,6 +50,14 @@ async function loadVisibleTarget(
       return fail('NOT_FOUND');
     return { doc: comment, authorId: comment.authorId, votes: comment.upvotesCount };
   }
+  if (targetType === 'gradeScheme') {
+    const id = ctx.db.normalizeId('gradeSchemes', targetId);
+    const scheme = id ? await ctx.db.get(id) : null;
+    // Só quem é da mesma turma, no semestre atual, vê a sugestão; então só essa pessoa denuncia.
+    if (!scheme || scheme.status !== 'active' || !(await inSameClass(ctx, viewer._id, scheme)))
+      return fail('NOT_FOUND');
+    return { doc: scheme, authorId: scheme.createdBy, votes: scheme.adoptionsCount };
+  }
   const id = ctx.db.normalizeId('sharedDeadlines', targetId);
   const deadline = id ? await ctx.db.get(id) : null;
   if (
@@ -71,7 +80,12 @@ const reportCounts = (reporter: Doc<'users'>) =>
  */
 export const reportContent = mutation({
   args: {
-    targetType: v.union(v.literal('post'), v.literal('comment'), v.literal('deadline')),
+    targetType: v.union(
+      v.literal('post'),
+      v.literal('comment'),
+      v.literal('deadline'),
+      v.literal('gradeScheme')
+    ),
     targetId: v.string(),
     reason: reportReasonValidator,
   },
@@ -120,7 +134,7 @@ export const reportContent = mutation({
         });
       } else {
         // `updatedAt` põe o conteúdo no topo da fila da moderação (`admin.listHidden`).
-        await ctx.db.patch(target.doc._id as Id<'posts'> | Id<'comments'>, {
+        await ctx.db.patch(target.doc._id as Id<'posts'> | Id<'comments'> | Id<'gradeSchemes'>, {
           status: 'hidden_by_reports' as const,
           updatedAt: Date.now(),
         });
@@ -129,22 +143,24 @@ export const reportContent = mutation({
       if (args.targetType === 'comment') {
         await adjustCommentsCount(ctx, (target.doc as Doc<'comments'>).postId, -1);
       }
-      // Avisa o autor (anônimo: não diz quem denunciou).
-      await notify(ctx, {
-        recipientId: target.authorId,
-        kind: 'content_hidden',
-        targetKey: `${args.targetType}:${args.targetId}`,
-        ...(args.targetType === 'post' ? { postId: target.doc._id as Id<'posts'> } : {}),
-        ...(args.targetType === 'comment'
-          ? {
-              commentId: target.doc._id as Id<'comments'>,
-              postId: (target.doc as Doc<'comments'>).postId,
-            }
-          : {}),
-        ...(args.targetType === 'deadline'
-          ? { deadlineId: target.doc._id as Id<'sharedDeadlines'> }
-          : {}),
-      });
+      // Avisa o autor (anônimo: não diz quem denunciou). Sugestão de pesos é anônima e
+      // não tem aviso próprio: some da lista e a moderação revisa.
+      if (args.targetType !== 'gradeScheme')
+        await notify(ctx, {
+          recipientId: target.authorId,
+          kind: 'content_hidden',
+          targetKey: `${args.targetType}:${args.targetId}`,
+          ...(args.targetType === 'post' ? { postId: target.doc._id as Id<'posts'> } : {}),
+          ...(args.targetType === 'comment'
+            ? {
+                commentId: target.doc._id as Id<'comments'>,
+                postId: (target.doc as Doc<'comments'>).postId,
+              }
+            : {}),
+          ...(args.targetType === 'deadline'
+            ? { deadlineId: target.doc._id as Id<'sharedDeadlines'> }
+            : {}),
+        });
     }
     return { alreadyReported: false, hidden };
   },

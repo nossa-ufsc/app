@@ -6,9 +6,7 @@
     "add": "Add",
     "delete": "Delete",
     "remove": "Remove",
-    "start": "Start",
     "error": "Error",
-    "success": "Success",
     "classGroup": "Class {{group}}",
     "classCount_one": "{{count}} class",
     "classCount_other": "{{count}} classes",
@@ -38,13 +36,14 @@
     "undo": "Undo",
     "errorTitle": "Something went wrong",
     "errorSubtitle": "We couldn't load this right now. Check your connection and try again.",
-    "screenErrorSubtitle": "This screen crashed while opening. Try again; if it keeps happening, go back and reopen it.",
+    "screenErrorSubtitle": "This screen crashed while opening.",
     "retry": "Try again",
     "discardTitle": "Discard changes?",
     "discardMessage": "What you wrote here will be lost.",
     "discard": "Discard",
-    "keepEditing": "Keep editing",
-    "actionFailed": "That didn't work. Try again."
+    "actionFailed": "That didn't work. Try again.",
+    "ok": "OK",
+    "settings": "Settings"
   },
   "tabs": {
     "home": "Home",
@@ -163,7 +162,6 @@
       "notPublished": "Post not sent",
       "addImages": "Add images",
       "addFiles": "Attach files",
-      "filesHint": "PDF, Word, PowerPoint, Excel or OpenDocument, up to 10 MB each. Bigger file? Paste a Drive link in the text.",
       "filesRefused": "Not attached: {{names}}. Check the type, the size (up to 10 MB each, 20 MB per post) and the 3-file limit. Bigger files can go as a Drive link.",
       "uploading": "Uploading attachments ({{done}} of {{count}})…",
       "imageRemoved": "An image was removed."
@@ -173,7 +171,6 @@
       "save": "Save",
       "saved": "Saved",
       "delete": "Delete post",
-      "deleteTitle": "Delete this post?",
       "openFile": "Opens the file",
       "fileOpenError": "We couldn't open the file. Check that you have an app that opens this file type.",
       "filesCount_one": "{{count}} file",
@@ -207,7 +204,6 @@
         "other": "Other reason"
       },
       "thanksTitle": "Report sent",
-      "thanks": "Content with several reports is taken down automatically.",
       "already": "You had already reported this."
     },
     "time": {
@@ -252,7 +248,7 @@
     },
     "guidelines": {
       "title": "Before you post",
-      "message": "Nossa UFSC is made by students and has no moderation team. Moderation is automatic, and it blocks:",
+      "message": "Moderation is automatic, and it blocks:",
       "offense": "Insults and attacks on someone",
       "sexual": "Sexual content",
       "political": "Partisan political opinions",
@@ -264,8 +260,7 @@
       "open": "Shows previous versions",
       "current": "Current · since {{date}}",
       "edited": "Edited on {{date}}",
-      "original": "Original · {{date}}",
-      "explainer": "When someone edits a post, the previous version stays here for everyone to see."
+      "original": "Original · {{date}}"
     },
     "editPost": {
       "title": "Edit post",
@@ -273,7 +268,6 @@
       "saved": "Post edited",
       "notSaved": "Edit not saved",
       "historyNote": "The previous version stays in the post's history and it shows as edited.",
-      "graceNote": "Fixes in the first 5 minutes don't show as an edit.",
       "attachmentsKept_one": "The attachment stays on the post",
       "attachmentsKept_other": "The {{count}} attachments stay on the post"
     }
@@ -297,7 +291,6 @@
     "editSubjects": "Edit subjects",
     "manageSchedule": "Manage Schedule",
     "logout": "Log out",
-    "contribute": "Contribute to the Code",
     "contact": "Contact us",
     "language": "Language",
     "languageOptions": {
@@ -307,15 +300,12 @@
       "es": "Español"
     },
     "semesterDurationTitle": "Semester Duration",
-    "semesterDurationMessage": "Choose the semester duration",
     "weeks_one": "{{count}} week",
     "weeks_other": "{{count}} weeks",
     "campusTitle": "Campus",
-    "campusMessage": "Choose your campus",
-    "campusViewMessage": "See the RU menu, map, buses, events and forum of another campus. Your posts still go to {{campus}}.",
+    "campusViewMessage": "Your posts still go to {{campus}}.",
     "campusHomeOption": "{{campus}} (your campus)",
     "notificationDelayTitle": "Notification Notice Period",
-    "notificationDelayMessage": "Choose how far in advance you want to be notified about your classes",
     "minutes_one": "{{count}} minute",
     "minutes_other": "{{count}} minutes",
     "manageScheduleTitle": "Manage Schedule",
@@ -344,7 +334,6 @@
     },
     "communityNotifications": "Community",
     "communityPushHints": {
-      "replies": "Comments on your posts and replies to you",
       "votes": "When your post or comment hits 5, 10, 25… upvotes",
       "classroom": "Notices, exams and dates in your subjects' rooms"
     }
@@ -354,20 +343,57 @@
     "noSubjectsSubtitle": "Add your subjects to see your schedule",
     "noClassesOnDay": "No classes on this day",
     "noClassesTitle": "No classes today",
-    "noClassesSubtitle": "Enjoy your free time to study or rest",
     "addSubjectsCta": "Add subjects"
   },
   "subjectDetails": {
     "edit": "Edit",
     "noActivities": "No activities found",
-    "remainingCount_one": "{{count}} absence left",
-    "remainingCount_other": "{{count}} absences left",
-    "absences": "Absences",
     "addAbsence": "Add",
-    "absencesOf_one": "{{count}} of {{max}} absences",
-    "absencesOf_other": "{{count}} of {{max}} absences",
-    "limitFooter": "The limit is 25% of the semester's {{total}} classes.",
-    "openMap": "Show on map"
+    "openMap": "Show on map",
+    "noRoomHint": "Class rooms only exist for courses you're enrolled in this semester.",
+    "sourceMoodle": "From Moodle",
+    "sourceMoodleAndMine": "From Moodle and the grades you added",
+    "sourceSynced": "{{source}}, updated {{time}}.",
+    "sourceOnly": "{{source}}.",
+    "refreshing": "Updating from Moodle…",
+    "tokenExpiredSynced": "Your Moodle login expired. Last updated {{time}}. Connect again in Settings.",
+    "openGradesHint": "Opens the grade details",
+    "hideDetailsHint": "Hides the details",
+    "showDetailsHint": "Shows professors and schedule",
+    "professors_one": "Professor",
+    "professors_other": "Professors",
+    "allAnnouncements": "All announcements",
+    "openInMoodle": "Open in Moodle",
+    "announcements": "Announcements",
+    "announcementsMarkedRead_one": "Announcement marked as read",
+    "announcementsMarkedRead_other": "Announcements marked as read",
+    "newCount_one": "{{count}} new",
+    "newCount_other": "{{count}} new",
+    "markRead_one": "Mark as read",
+    "markRead_other": "Mark all as read",
+    "markUnread": "Mark as unread",
+    "read": "Read",
+    "untitledAnnouncement": "Untitled announcement",
+    "noAnnouncementBody": "No additional content.",
+    "showLess": "Show less",
+    "showAllAnnouncements_one": "Show all {{count}}",
+    "showAllAnnouncements_other": "Show all {{count}}",
+    "showAllActivities_one": "Show all {{count}}",
+    "showAllActivities_other": "Show all {{count}}",
+    "showAllMaterials_one": "See all {{count}}",
+    "showAllMaterials_other": "See all {{count}}",
+    "untitledActivity": "Untitled activity",
+    "activityStatus": {
+      "submitted": "Submitted",
+      "overdue": "Late",
+      "pending": "Pending"
+    },
+    "grades": {
+      "setUp": "Set up assessments and weights",
+      "viewAndEdit": "View and edit grades",
+      "onlyAverage": "Moodle only shows the overall average for this course.",
+      "points": "added {{points}}"
+    }
   },
   "absences": {
     "title": "Absences",
@@ -424,8 +450,6 @@
       "task": "Reminder",
       "assignment": "Assignment"
     },
-    "deleteTitle": "Delete Item",
-    "deleteMessage": "Are you sure you want to delete this item?",
     "titlePlaceholder": "Enter a title",
     "descriptionPlaceholder": "Enter a note (optional)",
     "date": "Date",
@@ -435,8 +459,8 @@
     "color": "Color",
     "class": {
       "share": "Share with your class",
-      "shareHint_one": "{{count}} classmate sees it and can confirm. Goes through automatic moderation.",
-      "shareHint_other": "{{count}} classmates see it and can confirm. Goes through automatic moderation.",
+      "shareHint_one": "{{count}} classmate sees it and can confirm.",
+      "shareHint_other": "{{count}} classmates see it and can confirm.",
       "shareHintAlone": "The date stays in the subject room for whoever joins later.",
       "match": "Your class already has “{{title}}” on this day.",
       "useMatch": "Use that",
@@ -482,8 +506,7 @@
     "location": "Location",
     "registeredAbsences": "Recorded Absences",
     "registerAbsence": "Record Absence",
-    "color": "Class color",
-    "colorHint": "Applies to all classes."
+    "color": "Class color"
   },
   "events": {
     "back": "Back",
@@ -501,7 +524,7 @@
     "endDateInPast": "This event would have already ended. Check the end date and time.",
     "devPublishBlocked": "Events can't be published from the development environment",
     "createEventFailed": "Couldn't create the event. Please try again.",
-    "previewDisclaimer": "Check that everything is correct before submitting. Your name will be shown as the event creator.",
+    "previewDisclaimer": "Your name will be shown as the event creator.",
     "publishDisclaimer": "Your event will be reviewed by the team before appearing in the app. By submitting, you agree to be responsible for its content.\n\nYour name ({{name}}) and student ID ({{enrollment}}) will be stored.",
     "publishDisclaimerNoEnrollment": "Your event will be reviewed by the team before appearing in the app. By submitting, you agree to be responsible for its content.\n\nYour name ({{name}}) and your idUFSC account will be stored.",
     "emptyTitle": "No events yet",
@@ -509,7 +532,6 @@
     "emptyAction": "Share an event",
     "sentBy": "Posted by {{name}}",
     "ticketLinkPlaceholder": "Ticket link (optional)",
-    "ticketLinkHint": "Paste the ticket sales page link (Cheers, Sympla, etc.)",
     "invalidUrl": "Enter a valid link starting with http:// or https://",
     "openLinkFailed": "Could not open the link.",
     "notFound": "Event not found",
@@ -517,7 +539,7 @@
     "tickets": "Tickets",
     "submit": "Submit",
     "submittedTitle": "Event submitted!",
-    "submittedMessage": "We got your suggestion. It will show up in the app once approved — usually within a few days.",
+    "submittedMessage": "It will show up in the app once approved — usually within a few days.",
     "registration": "Register",
     "allDay": "All day",
     "ongoing": "Ongoing",
@@ -530,7 +552,6 @@
     "free": "Free",
     "paid": "Paid",
     "viewOnUfscSite": "View on UFSC website",
-    "updatedAt": "Updated {{date}}",
     "filterAll": "All",
     "categories": {
       "festa": "Party",
@@ -561,7 +582,6 @@
     "lot": "Batch",
     "lotNumber": "Batch {{number}}",
     "lotUntil": "On sale until {{date}}",
-    "pricesFromCheers": "Prices come straight from Cheers and can change.",
     "ageRating": {
       "16": "16+",
       "18": "18+",
@@ -601,7 +621,6 @@
     "signInSubtitle": "The list is shown to people signed in with their UFSC account.",
     "otherCourses": "Other programs",
     "everyone": "Everyone",
-    "listHint": "The list is deleted 3 days after the event.",
     "listRemoved": "The list has been deleted.",
     "listRemovedTitle": "List deleted",
     "listRemovedSubtitle": "The list of who went is deleted 3 days after the event.",
@@ -633,15 +652,13 @@
     "codePlaceholder": "Code",
     "classGroupPlaceholder": "Group",
     "deleteSubjectTitle": "Delete subject",
-    "deleteSubjectMessage": "Delete \"{{name}}\"? Its registered absences and tasks/exams will also be removed.",
     "emptyTitle": "No subjects",
     "emptySubtitle": "Add your subjects manually to build your schedule.",
     "overlapError": "Some times on the same day overlap. Adjust them to save.",
     "classCountLabel": "Classes in this time",
-    "classCountHint": "Summed to calculate your absence limit",
     "newSubject": "New subject",
     "showInAgenda": "Show in schedule",
-    "showInAgendaFooter": "When off, the subject leaves your schedule, notifications and widgets. You can turn it back on anytime.",
+    "showInAgendaFooter": "When off, the subject leaves your schedule, notifications and widgets.",
     "slotTitle": "Time {{index}}",
     "weekday": "Day",
     "remove": "Remove",
@@ -655,13 +672,6 @@
     "notPublished": "The RU hasn't published this week's menu yet.",
     "outdatedWarning": "This menu may be outdated",
     "categories": {
-      "carne": "Main dish",
-      "vegetariano": "Vegetarian option",
-      "guarnicao": "Side dish",
-      "base": "Staples",
-      "salada": "Salads",
-      "molho": "Dressings",
-      "sobremesa": "Dessert",
       "outro": "Other"
     },
     "restaurant": "Restaurant",
@@ -678,11 +688,8 @@
       "animalOrigin": "Animal origin",
       "noAnimalOrigin": "No animal origin"
     },
-    "ingredients": "Ingredients",
     "ingredientsHint": "Tap to see dish details",
-    "allergensTitle": "Allergens & diet",
     "openSource": "View original menu",
-    "updatedAt": "Updated {{date}}",
     "noMenuForMeal": "Nothing specific for this meal",
     "and": "and",
     "withSide": "with {{side}}",
@@ -695,9 +702,8 @@
     },
     "closedDay": "Closed on this day.",
     "imageMenu": "Weekly menu",
-    "imageHint": "This restaurant posts its menu as an image. Tap to zoom.",
     "closedTitle": "Restaurant temporarily closed",
-    "closedMessage": "{{name}} is not serving meals for now. The menu will show up here again when it reopens.",
+    "closedMessage": "{{name}} is not serving meals for now.",
     "closedNotice": "Read the notice"
   },
   "onboarding": {
@@ -766,8 +772,6 @@
       "reviewerSubtitle": "Enter the store review code provided for testing.",
       "reviewerPlaceholder": "Review code",
       "invalidReviewCode": "Invalid review code.",
-      "notStudent": "Not a student?",
-      "enterAsGuest": "Continue as guest",
       "point1": "We import your schedule and major from CAGR",
       "point2": "We unlock the rooms for your subjects",
       "point3": "We never see or store your password"
@@ -777,8 +781,7 @@
       "weekDays": "Mon,Tue,Wed,Thu,Fri",
       "roomMembers": "34 classmates in this class",
       "replies_one": "{{count}} reply",
-      "replies_other": "{{count}} replies",
-      "loadMoreReplies": "View more replies"
+      "replies_other": "{{count}} replies"
     },
     "scenes": {
       "intro": {
@@ -797,8 +800,7 @@
         "syncing": "Syncing",
         "absences": "Absences",
         "of": "of {{max}}",
-        "canMiss_one": "{{count}} more allowed",
-        "canMiss_other": "{{count}} more allowed",
+        "canMiss": "{{count}} more allowed",
         "average": "Current average",
         "graded": "{{done}} of {{total}} graded",
         "announcements": "Announcements",
@@ -872,17 +874,16 @@
         "talkPlace": "Reitoria Auditorium",
         "course": "Comp Sci",
         "confirm": "I'm going"
-      }
+      },
+      "ufscCrest": "UFSC crest"
     }
   },
   "profile": {
     "title": "Profile",
     "myProfile": "My Profile",
     "viewProfile": "View & edit profile",
-    "editProfile": "Edit profile",
     "notFound": "Profile not found",
     "notFoundSubtitle": "The link may be wrong, or the account was removed.",
-    "emptyBioHint": "Add a bio, major, and social links to introduce yourself to the community.",
     "reportTitle": "Report user",
     "reportMessage": "Report this profile for violating community guidelines?",
     "reportAction": "Report profile",
@@ -905,7 +906,6 @@
     "setup": {
       "title": "Your Profile",
       "headline": "Set up your UFSC profile",
-      "subtitle": "Everything here is optional and can be edited later. Choose how you appear in the forum and course rooms.",
       "skip": "Skip",
       "continue": "Save & continue"
     },
@@ -922,12 +922,8 @@
       "socialsSection": "Social links (optional)",
       "privacySection": "Privacy",
       "showSocials": "Show social links",
-      "showSocialsHint": "Display your social links to other students on your profile.",
       "showInClassmates": "Appear in Classmates list",
-      "showInClassmatesHint": "Allow students in your courses to see you in the class roster.",
-      "enrollmentPrivateNotice": "Your UFSC enrollment number stays private on the server and is never shown on your public profile.",
       "nameTooShort": "Display name must be at least 2 characters.",
-      "saveError": "Couldn't save your profile. Please try again.",
       "courseMissing": "Program not found in your enrollment",
       "courseFromEnrollment": "Comes from your CAGR enrollment and can't be changed",
       "invalidSocial": "Check your social links: use just the @handle or your own profile link.",
@@ -942,8 +938,7 @@
     },
     "openSource": {
       "github": "Source code on GitHub",
-      "suggest": "Suggest an idea or report a bug",
-      "footer": "Nossa UFSC is built by students and is open source. Contributions are welcome."
+      "suggest": "Suggest an idea or report a bug"
     },
     "edit": "Edit",
     "addBio": "Add a bio",
@@ -978,11 +973,6 @@
     "eventReminderAllDay": "Today · {{location}}",
     "eventReminderAllDayNoPlace": "It is today!"
   },
-  "widget": {
-    "noClasses": "No classes today.",
-    "classTime": "{{start}} - {{end}} at {{classroom}}",
-    "classTimeNoRoom": "{{start}} - {{end}}"
-  },
   "notFound": {
     "title": "Oops!",
     "message": "This screen doesn't exist.",
@@ -1006,25 +996,18 @@
     "classSize_other": "{{count}} classmates use the app",
     "noClassmates": "None of them are listed yet.",
     "classmatesHint": "Only people who turned this on in their profile show up here.",
-    "showAll": "Show all",
-    "showLess": "Show less",
-    "postsTitle": "Posts",
-    "audienceAll": "All classes",
     "audienceClass": "My class only",
     "notEnrolled": "Sign in with your enrollment to see and join the room.",
     "unavailableTitle": "Room unavailable",
     "unavailableSubtitle": "This subject isn't in your schedule this semester. Rooms close when the semester ends.",
     "emptyTitle": "Nothing here yet",
     "emptySubtitle": "Questions, materials and notices for this subject show up here.",
-    "loadMore": "Load more",
     "firstInClass": "You are the first person from this class on the app.",
     "title": "Community",
     "write": "Write",
     "seeAll": "See all posts",
     "comments_one": "{{count}} comment",
     "comments_other": "{{count}} comments",
-    "semesterHint": "The room lasts for this semester. When it ends, posts and shared dates are deleted.",
-    "seeAllClassmates": "See all {{count}} classmates",
     "seeAllClassmatesLabel": "See all classmates",
     "searchClassmates": "Search by name or program",
     "noClassmatesFound": "No one found.",
@@ -1035,7 +1018,6 @@
     "add": "Add",
     "fromClass": "From your class",
     "share": "Share",
-    "noShared": "No one has shared dates yet.",
     "confirmed_one": "{{count}} confirmed",
     "confirmed_other": "{{count}} confirmed",
     "save": "Save to agenda",
@@ -1044,10 +1026,8 @@
     "confirm": "Confirm date",
     "unconfirm": "Remove my confirmation",
     "remove": "Delete date",
-    "removeTitle": "Delete this date for the class?",
     "noUpcoming": "No upcoming dates.",
     "seeAll": "See all dates",
-    "seeAllCount": "See all {{count}} dates",
     "listTitle": "Class dates",
     "upcoming": "Upcoming",
     "past": "Past",
@@ -1085,8 +1065,7 @@
     "titlePlaceholder": "E.g. Exam 1 — lists and recursion",
     "date": "Date",
     "descriptionPlaceholder": "Details (optional)",
-    "notShared": "Date not shared",
-    "hint": "Your class will see this date and can confirm it and save it to their agenda."
+    "notShared": "Date not shared"
   },
   "widgets": {
     "schedule": {
@@ -1187,7 +1166,6 @@
       "now": "now",
       "noneSoon": "No buses on the timetable in the next 3 hours",
       "linesHere": "Lines that stop here",
-      "tapLine": "Tap a line to see only its route",
       "noLines": "No lines listed for this stop",
       "source": "Estimated from the official timetable · updated {{date}}",
       "accessible": "Wheelchair lift",
@@ -1196,23 +1174,20 @@
     },
     "unavailable": {
       "title": "Campus map coming soon",
-      "body": "The 3D map of {{campus}} is still being built. Meanwhile, it's already live for Florianópolis."
+      "body": "The 3D map of {{campus}} is still being built."
     },
     "error": "Couldn't open the 3D map on this device.",
-    "errorHint": "Try again; if it keeps happening, close and reopen the app. Everything else works normally.",
+    "errorHint": "If it keeps happening, close and reopen the app.",
     "timeoutTitle": "The map is taking a while to open",
-    "timeoutHint": "Try again. Everything else in the app works normally.",
     "loading": "Building the campus…",
     "units": "Unit"
   },
   "semesterTransition": {
     "eyebrow": "Semester {{semester}}",
     "title": "Your new schedule is out",
-    "body": "Enrollment results are published. Sign in with your idUFSC to bring in your classes — times, rooms and reminders update on their own.",
+    "body": "Sign in with your idUFSC to bring in your classes.",
     "enrollmentResult": "Enrollment results",
     "classesStart": "Classes start",
-    "loginHint": "You'll go through the UFSC login screen.",
-    "syncingHint": "Fetching your schedule from CAGR…",
     "update": "Update schedule",
     "later": "Not now",
     "retry": "Try again",
@@ -1234,5 +1209,187 @@
     "open": "Open image",
     "share": "Share or save image",
     "saveError": "Couldn't download the image. Please try again."
+  },
+  "moodle": {
+    "connectingTitle": "Connecting your account...",
+    "connectingSubtitle": "Syncing CAGR and Moodle automatically.",
+    "unreachable": "Couldn't reach Moodle right now. Try again in a bit.",
+    "refresh": "Refresh from Moodle",
+    "gradeGroupFallback": "Group",
+    "gradeAlert": {
+      "title": "New grade on Moodle",
+      "bodyWithAverage": "New grade posted in {{subject}} (current average: {{average}}).",
+      "body": "New assessment graded in {{subject}}."
+    },
+    "materials": {
+      "title": "Materials",
+      "titleWithCode": "Materials · {{code}}",
+      "searchPlaceholder": "Search {{count}} materials...",
+      "noResults": "No materials match this search.",
+      "empty": "No materials available on Moodle.",
+      "file": "File",
+      "link": "Link",
+      "page": "Page",
+      "generalSection": "General"
+    }
+  },
+  "grades": {
+    "suggestions": {
+      "errors": {
+        "items": "A suggestion needs 1 to 20 assessments.",
+        "name": "Assessment names can have up to 40 characters, no links.",
+        "weight": "Weights need to be between 0 and 1000.",
+        "underReview": "Your previous suggestion was hidden after reports and is under review. You can suggest again once it has been reviewed.",
+        "notEnrolled": "You can only suggest weights for a class you are enrolled in."
+      },
+      "nobodyUses": "Nobody uses it yet",
+      "peopleUse_one": "One person uses it",
+      "peopleUse_other": "{{count}} people use it",
+      "sheetTitle": "Weights suggested by the class",
+      "use": "Use these weights",
+      "title": "Class suggestions",
+      "youUse": "You are using it",
+      "shareFailed": "Couldn’t suggest",
+      "alreadyYours": "This is already your suggestion for the class.",
+      "alreadySuggested": "Someone in the class had already suggested these weights. Now you count as someone using them.",
+      "shared": "Weights suggested to the class.",
+      "removeTitle": "Remove the suggestion?",
+      "removeMessage": "Your classmates stop seeing your weights. Anyone already using them keeps them.",
+      "removeConfirm": "Remove suggestion",
+      "underReviewTitle": "Suggestion under review",
+      "underReviewSubtitle": "Hidden after reports until moderators check it",
+      "sharedTitle": "Suggested to the class",
+      "nobodyUsed": "Nobody used it yet",
+      "peopleUsed_one": "One person used it",
+      "peopleUsed_other": "{{count}} people used it",
+      "remove": "Remove",
+      "privacyFooter": "Your classmates only see the names and weights, without your name or your grades.",
+      "sending": "Sending…",
+      "update": "Update suggestion for the class",
+      "share": "Suggest these weights to the class"
+    },
+    "title": "Grades",
+    "titleWithCode": "Grades · {{code}}",
+    "finalGrade": "Final grade",
+    "partialAverage": "Partial average",
+    "simulation": "Simulation",
+    "simulate": "Simulate",
+    "simulateGrades": "Simulate grades",
+    "exitSimulation": "Exit simulation",
+    "clear": "Clear",
+    "clearSimulatedA11y": "Clear simulated grades",
+    "fillWith": "Fill with {{grade}}",
+    "items": "Assessments",
+    "itemsClosed": "closed",
+    "itemsSimulating": "simulating",
+    "itemFallback": "Assessment",
+    "itemFallbackLower": "assessment",
+    "buildItems": "Set up assessments",
+    "editItemsAndWeights": "Edit assessments and weights",
+    "useMoodleWeights": "Use Moodle weights",
+    "useMoodleItems": "Use Moodle assessments",
+    "weight": "Weight {{weight}}",
+    "yourGrade": "your grade",
+    "simulatedTag": "simulated",
+    "forRecovery": "For the make-up exam",
+    "justPublished": "The professor just posted this grade on Moodle.",
+    "moodleAverage": "Moodle average: {{grade}}.",
+    "moodleAverageWithoutYours": "Moodle average: {{grade}}, without your grades.",
+    "notice": "The grade for {{name}} is out on Moodle: {{moodle}}. You had entered {{manual}}.",
+    "dismissNotice": "Dismiss notice",
+    "simulationHint": "Tap an assessment without a grade to see how it turns out.",
+    "recoveryNote": "The make-up exam is for students with enough attendance, if the course has one. The final grade becomes the average of the two.",
+    "tapToAdd": "Tap an assessment without a grade to add yours.",
+    "empty": {
+      "notConnected": "Set up the assessments with the weights your professor gave. If you connect Moodle in Settings, grades posted there come in on their own.",
+      "tokenExpired": "Your Moodle login expired. Connect again in Settings, or set up the assessments with the weights your professor gave.",
+      "notFound": "This course wasn’t found on Moodle. Set up the assessments with the weights your professor gave.",
+      "noItems": "Moodle doesn’t have the assessments for this course. Set up yours with the weights your professor gave."
+    },
+    "hints": {
+      "recoverySecured": "make-up exam already secured",
+      "needsForRecovery": "needs {{grade}} for the make-up exam",
+      "anyGradePasses": "any grade passes",
+      "needs": "needs {{grade}}"
+    },
+    "revert": {
+      "weightsTitle": "Use Moodle weights?",
+      "itemsTitle": "Use Moodle assessments?",
+      "message": "The assessments you set up are removed, and Moodle’s come back.",
+      "messageLost_one": "The assessments you set up are removed. One of your grades that isn’t on Moodle goes with them.",
+      "messageLost_other": "The assessments you set up are removed. {{count}} of your grades that aren’t on Moodle go with them.",
+      "confirm": "Use Moodle’s"
+    },
+    "adopt": {
+      "title": "Switch to the suggested assessments?",
+      "message_one": "Your assessments are removed, along with the grade you entered.",
+      "message_other": "Your assessments are removed, along with the {{count}} grades you entered.",
+      "confirm": "Switch"
+    },
+    "caption": {
+      "inHistory": "{{grade}} on your transcript",
+      "onlyMoodleAverage": "Only the Moodle average",
+      "noMoodleItems": "No assessments on Moodle",
+      "nothingYet": "Nothing posted yet",
+      "gradeEnough": "Grade is enough",
+      "belowAverage": "Below passing",
+      "approved": "Passed",
+      "passes": "Passing",
+      "goesToRecovery": "Goes to make-up exam",
+      "recoveryNeeds": "Make-up exam: needs {{grade}}",
+      "failed": "Failed",
+      "fails": "Failing",
+      "failsNoRecovery": "Failing, no make-up exam",
+      "alreadyPassed": "Already above passing",
+      "onlyRecovery": "Only with the make-up exam",
+      "cantPass": "Can’t pass anymore",
+      "needsOnRest": "Needs {{grade}} on the rest",
+      "gradedOf_one": "{{graded}} of {{count}} assessment",
+      "gradedOf_other": "{{graded}} of {{count}} assessments"
+    },
+    "composition": {
+      "a11y": "{{points}} points out of 10. Passing at {{cutoff}}.",
+      "a11ySimulated": "{{points}} points out of 10 in the simulation. Passing at {{cutoff}}.",
+      "a11yCutoff": "Passing at {{cutoff}}.",
+      "pointsSimulated": "points with the simulation",
+      "pointsSecured": "points already secured"
+    },
+    "edit": {
+      "minimum": "Minimum",
+      "localHint": "Stays only on your phone. Once the professor posts it on Moodle, Moodle’s grade counts.",
+      "neededA11y": "{{label}}: simulate {{grade}}",
+      "simulateGrade": "Simulate {{grade}}",
+      "otherGrade": "Other grade",
+      "inputA11y": "Grade for {{name}}, from 0 to {{max}}",
+      "ofMax": "of {{max}}",
+      "range": "The grade goes from 0 to {{max}}.",
+      "worth": "Worth {{weight}} of the final grade.",
+      "save": "Save grade",
+      "removeSimulation": "Remove from simulation",
+      "deleteMine": "Delete my grade"
+    },
+    "editItems": {
+      "title": "Assessments and weights",
+      "errors": {
+        "subjectGone": "This course is no longer in your schedule.",
+        "empty": "Add at least one assessment.",
+        "tooMany_one": "You can have up to {{count}} assessment. Merge or remove some.",
+        "tooMany_other": "You can have up to {{count}} assessments. Merge or remove some.",
+        "name": "Every assessment needs a name.",
+        "weight": "Every weight needs to be a number from 0 to {{max}}.",
+        "noWeight": "At least one assessment needs a weight."
+      },
+      "itemN": "Assessment {{n}}",
+      "itemNLower": "assessment {{n}}",
+      "nameA11y": "Name of assessment {{n}}",
+      "weightA11y": "Weight of assessment {{n}}",
+      "moveUpA11y": "Move {{name}} up",
+      "removeA11y": "Remove {{name}}",
+      "hasGrade": "Has your grade, which goes too if you remove it",
+      "add": "Add assessment",
+      "equalWeights": "Equal weights",
+      "total100": "Weights add up to 100%.",
+      "totalOther": "Weights add up to {{total}}%. The math scales them as if they added up to 100%."
+    }
   }
 }

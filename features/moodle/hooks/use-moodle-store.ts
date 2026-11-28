@@ -31,8 +31,12 @@ export interface MoodleCourseLink {
 }
 
 export interface MoodleSubjectGrades {
+  /** Curso do Moodle de onde vieram as avaliações (pode mudar quando o do semestre aparece). */
+  courseId?: number;
   overviewGrade: string | null;
   rawGrade: string | null;
+  /** Escala do total do curso; ausente = 10. */
+  courseGradeMax?: number;
   items: MoodleGradeItem[];
   groups?: MoodleGradeGroup[];
   isFinal?: boolean;
@@ -82,7 +86,10 @@ interface MoodleState {
   ) => void;
   setSubjectGrades: (subjectId: string, grades: MoodleSubjectGrades) => void;
   setSubjectOverviewGrades: (
-    updates: Record<string, { overviewGrade: string | null; rawGrade: string | null }>
+    updates: Record<
+      string,
+      { overviewGrade: string | null; rawGrade: string | null; courseId?: number }
+    >
   ) => void;
   setSubjectAttendance: (subjectId: string, summary: MoodleAttendanceSummary) => void;
   setSubjectAnnouncements: (subjectId: string, items: MoodleAnnouncement[]) => void;
@@ -178,10 +185,21 @@ export const useMoodleStore = create<MoodleState>()(
           const next = { ...state.gradesBySubjectId };
           const now = Date.now();
           for (const [subjectId, data] of Object.entries(updates)) {
-            const prev = next[subjectId];
+            const stored = next[subjectId];
+            // Curso trocou (o do semestre passado deu lugar ao atual): as avaliações
+            // guardadas são do outro curso e não podem se misturar com a média nova.
+            const prev =
+              stored &&
+              (data.courseId === undefined ||
+                stored.courseId === undefined ||
+                stored.courseId === data.courseId)
+                ? stored
+                : undefined;
             next[subjectId] = {
+              courseId: data.courseId ?? prev?.courseId,
               overviewGrade: data.overviewGrade,
               rawGrade: data.rawGrade,
+              courseGradeMax: prev?.courseGradeMax,
               items: prev?.items ?? [],
               groups: prev?.groups,
               isFinal: prev?.isFinal,

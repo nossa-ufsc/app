@@ -24,6 +24,7 @@ import { SectionHeader } from '@/ui/section-header';
 import { useBrand } from '@/theme/brand';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { useColorScheme } from '@/utils/use-color-scheme';
+import { i18n } from '@/utils/i18n';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { areClassesConsecutive, timeToMinutes } from '@/utils/time-mapping';
 import { cn } from '@/utils/cn';
@@ -32,7 +33,7 @@ import { useCalendar } from '@/features/calendar/hooks/use-calendar';
 import { timeAgo } from '@/features/community/utils/community';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
 import type { CalendarItem, Subject } from '@/types';
-import { AbsenceStat, Stat, tabular } from '../components/absence-stat';
+import { AbsenceStat, tabular } from '../components/absence-stat';
 import { Group, Row } from '@/ui/grouped-list';
 import {
   ClassDeadlines,
@@ -48,60 +49,37 @@ import {
   type MoodleAnnouncement,
   type MoodleGradeItem,
 } from '@/features/moodle/api/moodle-client';
+import { moodleGroupName } from '@/features/moodle/utils/display-names';
 import { useMoodleStore, type MoodleSubjectGrades } from '@/features/moodle/hooks/use-moodle-store';
 import {
   syncMoodleOverview,
   syncMoodleSubjectDetails,
 } from '@/features/moodle/hooks/use-moodle-sync';
-import { PASSING_GRADE, simulateMoodleGrades } from '@/features/moodle/utils/grade-simulator';
+import { GradeStat } from '@/features/grades/components/grade-stat';
+import { GradeComposition } from '@/features/grades/components/grade-composition';
+import { useSubjectGrades } from '@/features/grades/hooks/use-subject-grades';
+import { itemValueLabel, noCapture, weightLabel } from '@/features/grades/utils/format';
 
 const POSTS_PREVIEW = 3;
-const NO_ROOM_HINT =
-  'A sala da turma só existe pras matérias em que você tá matriculado neste semestre.';
 /** Com mais avisos novos que isso, a seção mostra os primeiros e um "Mostrar todos". */
 const ANNOUNCEMENTS_COLLAPSE_AFTER = 5;
 const ANNOUNCEMENTS_PREVIEW = 4;
 const ACTIVITIES_COLLAPSE_AFTER = 6;
 const ACTIVITIES_PREVIEW = 5;
 const MATERIALS_PREVIEW = 4;
+const MATERIAL_KIND_KEY = {
+  file: 'moodle.materials.file',
+  url: 'moodle.materials.link',
+  page: 'moodle.materials.page',
+} as const;
 
 /** Uma casa decimal com vírgula, como o Moodle e o CAGR mostram as notas. */
 const decimal = (value: number) => value.toFixed(1).replace('.', ',');
-
-/** Nota que ainda falta tirar: arredonda pra cima, pra nunca prometer menos que o necessário. */
-const neededDecimal = (value: number) => decimal(Math.ceil(value * 10 - 1e-9) / 10);
-
-/** "5,75", "7,4" e "8,0": duas casas só quando a segunda importa. */
-const gradeLabel = (value: number) => {
-  const hundredths = Math.round(value * 100);
-  return hundredths % 10 === 0
-    ? decimal(hundredths / 100)
-    : (hundredths / 100).toFixed(2).replace('.', ',');
-};
-
-/** Posição de uma nota de 0 a 10 na régua, em %. */
-const gradePosition = (value: number) => `${Math.min(100, Math.max(0, value * 10))}%` as const;
 
 /** "24,0 %" → 24. Devolve null quando o Moodle não mandou o valor. */
 const parsePercent = (raw?: string | null) => {
   if (!raw) return null;
   const value = parseFloat(raw.replace('%', '').replace(',', '.').trim());
-  return Number.isFinite(value) ? value : null;
-};
-
-/** O Moodle manda "-" ou "" quando ainda não tem nota; aqui isso vira null. */
-const cleanGrade = (raw?: string | null) => {
-  const value = raw?.trim();
-  return value && value !== '-' ? value : null;
-};
-
-/** Há algo de nota pra mostrar: média geral ou ao menos uma avaliação cadastrada. */
-const hasGradeData = (grades?: MoodleSubjectGrades | null): grades is MoodleSubjectGrades =>
-  Boolean(grades && (cleanGrade(grades.overviewGrade) || grades.items.length > 0));
-
-const parseGrade = (raw?: string | null) => {
-  if (!raw) return null;
-  const value = parseFloat(raw.replace(',', '.'));
   return Number.isFinite(value) ? value : null;
 };
 
@@ -219,13 +197,13 @@ export const SubjectDetails = () => {
     const after = useMoodleStore.getState();
     if (after.tokenExpired) {
       toast.show({
-        message: 'O login do Moodle expirou. Conecte de novo nos Ajustes.',
+        message: t('absences.tokenExpired'),
         icon: 'alert-circle-outline',
       });
     } else if (after.lastSyncedAt === before) {
       // O sync engole erro de rede; se o horário não andou, nada chegou do Moodle.
       toast.show({
-        message: 'Não deu pra falar com o Moodle agora. Tenta de novo daqui a pouco.',
+        message: t('moodle.unreachable'),
         icon: 'cloud-offline-outline',
       });
     }
@@ -274,7 +252,7 @@ export const SubjectDetails = () => {
             <View className="flex-row items-center gap-5">
               {moodleConnected ? (
                 <Pressable
-                  accessibilityLabel="Atualizar do Moodle"
+                  accessibilityLabel={t('moodle.refresh')}
                   disabled={refreshing}
                   hitSlop={8}
                   onPress={handleRefresh}
@@ -303,7 +281,7 @@ export const SubjectDetails = () => {
               ? [
                   {
                     type: 'button' as const,
-                    label: 'Atualizar do Moodle',
+                    label: t('moodle.refresh'),
                     icon: { type: 'sfSymbol' as const, name: 'arrow.clockwise' as const },
                     onPress: handleRefresh,
                     disabled: refreshing,
@@ -377,17 +355,27 @@ const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boo
   const router = useRouter();
   const { totalAbsences, maxAbsences, remainingAbsences, totalClasses, hasMoodleAttendance } =
     useSubjectAbsence(subject.id);
-  const isConnected = useMoodleStore((s) => s.isConnected);
-  const courseLink = useMoodleStore((s) => s.coursesBySubjectId[subject.id]);
   const lastSyncedAt = useMoodleStore((s) => s.lastSyncedAt);
-  const storedGrades = useMoodleStore((s) => s.gradesBySubjectId[subject.id]);
   const tokenExpired = useMoodleStore((s) => s.tokenExpired);
-  const grades = isConnected && courseLink && hasGradeData(storedGrades) ? storedGrades : null;
+  const { resolved } = useSubjectGrades(subject.id);
+  // Moodle, notas suas ou ao menos a média geral do Moodle.
+  const grades = resolved.mode !== 'empty' || resolved.partialAverage !== null ? resolved : null;
+  // De onde vêm os números que aparecem: nota do Moodle nas avaliações (ou só a média
+  // geral dele) e/ou notas que a pessoa pôs.
+  const gradesFromMoodle =
+    Boolean(grades) &&
+    (resolved.items.some((i) => i.source === 'moodle') ||
+      (resolved.mode !== 'custom' && resolved.moodleTotal !== null));
+  const mine = Boolean(grades) && resolved.hasManual;
 
   const showAbsences = totalClasses > 0;
   const openAbsences = () => {
     Haptics.selectionAsync();
     router.push({ pathname: '/absences/[id]', params: { id: subject.id } });
+  };
+  const openGrades = () => {
+    Haptics.selectionAsync();
+    router.push({ pathname: '/grades/[id]', params: { id: subject.id } });
   };
   // Sem horário cadastrado não há limite pra mostrar no card, mas as faltas
   // marcadas continuam acessíveis por uma linha simples.
@@ -408,17 +396,23 @@ const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boo
   // Acima de 25% de faltas a aprovação deixa de depender só da nota (e tem
   // professor que aprova mesmo assim), então o card não afirma "Aprovado".
   const overAbsenceLimit = showAbsences && totalAbsences > maxAbsences;
-  const fromMoodle = hasMoodleAttendance || Boolean(grades);
-  const synced = lastSyncedAt ? ` ${timeAgo(t, lastSyncedAt)}` : '';
+  const fromMoodle = hasMoodleAttendance || gradesFromMoodle;
+  const synced = lastSyncedAt ? timeAgo(t, lastSyncedAt) : '';
+  const source =
+    mine && gradesFromMoodle
+      ? t('subjectDetails.sourceMoodleAndMine')
+      : t('subjectDetails.sourceMoodle');
   const footer = !fromMoodle
-    ? t('subjectDetails.limitFooter', { total: totalClasses })
+    ? null
     : refreshing
-      ? 'Atualizando do Moodle…'
+      ? t('subjectDetails.refreshing')
       : tokenExpired
-        ? `O login do Moodle expirou.${synced ? ` Última atualização${synced}.` : ''} Conecte de novo nos Ajustes.`
-        : lastSyncedAt
-          ? `Do Moodle, atualizado${synced}.`
-          : 'Do Moodle.';
+        ? synced
+          ? t('subjectDetails.tokenExpiredSynced', { time: synced })
+          : t('absences.tokenExpired')
+        : synced
+          ? t('subjectDetails.sourceSynced', { source, time: synced })
+          : t('subjectDetails.sourceOnly', { source });
 
   return (
     <Animated.View {...sectionMotion}>
@@ -440,78 +434,22 @@ const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boo
           </Pressable>
         ) : null}
         {showAbsences && grades ? <View className="my-4 w-px bg-border" /> : null}
-        {grades ? <GradeStat grades={grades} overAbsenceLimit={overAbsenceLimit} /> : null}
+        {grades ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t('subjectDetails.openGradesHint')}
+            onPress={openGrades}
+            {...noCapture}
+            className="flex-1 flex-row active:bg-foreground/5">
+            <GradeStat resolved={grades} overAbsenceLimit={overAbsenceLimit} chevron compact />
+          </Pressable>
+        ) : null}
       </View>
-      <Text className="mt-2 px-4 text-[13px] leading-[18px] text-muted-foreground">{footer}</Text>
+      {footer ? (
+        <Text className="mt-2 px-4 text-[13px] leading-[18px] text-muted-foreground">{footer}</Text>
+      ) : null}
       {absencesRow ? <View className="mt-6">{absencesRow}</View> : null}
     </Animated.View>
-  );
-};
-
-const GradeStat = ({
-  grades,
-  overAbsenceLimit,
-}: {
-  grades: MoodleSubjectGrades;
-  overAbsenceLimit: boolean;
-}) => {
-  const brand = useBrand();
-  const sim = simulateMoodleGrades({ items: grades.items, groups: grades.groups ?? [] });
-  const overview = cleanGrade(grades.overviewGrade);
-  const value = parseGrade(grades.rawGrade) ?? parseGrade(overview);
-  const graded = grades.items.filter((i) => i.graderaw !== null).length;
-
-  // Nota boa com faltas acima do limite: fala só da nota, sem dizer se passou.
-  const gradeOnly = overAbsenceLimit && grades.passed === true;
-  const caption = grades.isFinal
-    ? grades.passed === false
-      ? 'Reprovado'
-      : gradeOnly
-        ? 'Nota suficiente'
-        : grades.passed === true
-          ? 'Aprovado'
-          : 'Semestre fechado'
-    : sim.alreadyPassed
-      ? 'Já passou da média'
-      : sim.impossible
-        ? 'Não dá mais pra chegar no 6,0'
-        : sim.neededOnRemaining !== null
-          ? `Precisa de ${neededDecimal(sim.neededOnRemaining)} no resto`
-          : graded === 0
-            ? 'Nada lançado ainda'
-            : `${graded} de ${grades.items.length} avaliações`;
-  const captionClassName = grades.isFinal
-    ? grades.passed === false
-      ? 'text-destructive'
-      : grades.passed === true && !gradeOnly
-        ? 'text-green-600 dark:text-green-500'
-        : undefined
-    : sim.impossible
-      ? 'text-destructive'
-      : undefined;
-
-  return (
-    <Stat
-      label={grades.isFinal ? 'Nota final' : 'Média parcial'}
-      figure={overview ?? (value !== null ? decimal(value) : '—')}
-      meter={
-        <View className="h-1 rounded-full bg-foreground/10">
-          <View
-            className="h-full rounded-full"
-            style={{
-              width: `${Math.min(100, Math.max(0, (value ?? 0) * 10))}%`,
-              backgroundColor: brand.fill,
-            }}
-          />
-          <View
-            className="absolute -top-1 h-3 w-0.5 rounded-full bg-foreground/50"
-            style={{ left: gradePosition(PASSING_GRADE) }}
-          />
-        </View>
-      }
-      caption={caption}
-      captionClassName={captionClassName}
-    />
   );
 };
 
@@ -555,13 +493,15 @@ const SubjectHeader = ({
         onPress={toggle}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
-        accessibilityHint={expanded ? 'Esconde os detalhes' : 'Mostra professores e horários'}
+        accessibilityHint={
+          expanded ? t('subjectDetails.hideDetailsHint') : t('subjectDetails.showDetailsHint')
+        }
         className="px-1 active:opacity-60">
         <Text className="text-[28px] leading-[34px] font-semibold">{subject.name}</Text>
         <View className="mt-1 flex-row items-center gap-1">
           {meta || hasDetails ? (
             <Text className="text-[15px] text-muted-foreground" style={tabular}>
-              {meta || 'Detalhes'}
+              {meta || t('absences.details')}
             </Text>
           ) : null}
           {hasDetails ? (
@@ -584,7 +524,7 @@ const SubjectHeader = ({
               <Row
                 key="professors"
                 title={subject.professors.join(', ')}
-                subtitle={subject.professors.length > 1 ? 'Professores' : 'Professor'}
+                subtitle={t('subjectDetails.professors', { count: subject.professors.length })}
               />
             ) : null}
             {blocks.map((block) => (
@@ -607,7 +547,7 @@ const SubjectHeader = ({
             {announcements.length > 0 ? (
               <Row
                 key="announcements"
-                title="Todos os avisos"
+                title={t('subjectDetails.allAnnouncements')}
                 value={String(announcements.length)}
                 chevron
                 onPress={onOpenAnnouncements}
@@ -616,7 +556,7 @@ const SubjectHeader = ({
             {courseLink ? (
               <Row
                 key="moodle"
-                title="Abrir no Moodle"
+                title={t('subjectDetails.openInMoodle')}
                 tint
                 chevron
                 onPress={() => {
@@ -671,7 +611,7 @@ const AnnouncementsSection = ({
   const markOne = (item: MoodleAnnouncement) => {
     markRead(subject.id, [item.id]);
     toast.undoable({
-      message: 'Aviso marcado como lido',
+      message: t('subjectDetails.announcementsMarkedRead', { count: 1 }),
       icon: 'checkmark-circle-outline',
       undo: () => markUnread(subject.id, item.id),
     });
@@ -681,7 +621,7 @@ const AnnouncementsSection = ({
     const ids = unread.map((item) => item.id);
     markRead(subject.id, ids);
     toast.undoable({
-      message: ids.length === 1 ? 'Aviso marcado como lido' : 'Avisos marcados como lidos',
+      message: t('subjectDetails.announcementsMarkedRead', { count: ids.length }),
       icon: 'checkmark-circle-outline',
       undo: () => ids.forEach((id) => markUnread(subject.id, id)),
     });
@@ -691,9 +631,9 @@ const AnnouncementsSection = ({
     <Animated.View {...sectionMotion}>
       <SectionHeader
         className="px-1"
-        title="Avisos"
-        detail={unread.length === 1 ? '1 novo' : `${unread.length} novos`}
-        action={unread.length > 1 ? 'Marcar como lidos' : 'Marcar como lido'}
+        title={t('subjectDetails.announcements')}
+        detail={t('subjectDetails.newCount', { count: unread.length })}
+        action={t('subjectDetails.markRead', { count: unread.length })}
         onAction={markAll}
       />
       <Group>
@@ -703,14 +643,14 @@ const AnnouncementsSection = ({
             hintKey={index === 0 ? 'announcement-row-swipe' : undefined}
             trailing={[
               {
-                label: 'Lido',
+                label: t('subjectDetails.read'),
                 icon: 'checkmark',
                 color: brand.fill,
                 onPress: () => markOne(item),
               },
             ]}>
             <Row
-              title={item.title || 'Aviso sem título'}
+              title={item.title || t('subjectDetails.untitledAnnouncement')}
               subtitle={[item.author, timeAgo(t, item.postedAt)].filter(Boolean).join(' · ')}
               chevron
               onPress={() => {
@@ -722,7 +662,11 @@ const AnnouncementsSection = ({
         ))}
         {collapsible ? (
           <Row
-            title={showAll ? 'Mostrar menos' : `Mostrar todos os ${unread.length}`}
+            title={
+              showAll
+                ? t('subjectDetails.showLess')
+                : t('subjectDetails.showAllAnnouncements', { count: unread.length })
+            }
             tint
             accessory={
               <Ionicons
@@ -816,12 +760,12 @@ const AnnouncementsSheet = ({
                 className="mb-3 flex-row items-center gap-1 self-start active:opacity-60">
                 <Ionicons name="chevron-back" size={16} color={brand.ink} />
                 <Text className="text-[15px]" style={{ color: brand.ink }}>
-                  Todos os avisos
+                  {t('subjectDetails.allAnnouncements')}
                 </Text>
               </Pressable>
             ) : null}
             <Text className="text-[20px] leading-6 font-semibold">
-              {content.item.title || 'Aviso sem título'}
+              {content.item.title || t('subjectDetails.untitledAnnouncement')}
             </Text>
             <Text className="mt-1 text-[13px] text-muted-foreground">
               {[
@@ -836,7 +780,7 @@ const AnnouncementsSheet = ({
                 .join(' · ')}
             </Text>
             <Text selectable className="mt-4 text-[15px] leading-6 text-foreground">
-              {content.item.body || 'Sem conteúdo adicional.'}
+              {content.item.body || t('subjectDetails.noAnnouncementBody')}
             </Text>
             <Pressable
               onPress={() => toggleRead(content.item, content.fromList)}
@@ -848,13 +792,17 @@ const AnnouncementsSheet = ({
                 color={brand.ink}
               />
               <Text className="text-[15px] font-medium" style={{ color: brand.ink }}>
-                {readSet.has(content.item.id) ? 'Marcar como não lido' : 'Marcar como lido'}
+                {readSet.has(content.item.id)
+                  ? t('subjectDetails.markUnread')
+                  : t('subjectDetails.markRead', { count: 1 })}
               </Text>
             </Pressable>
           </View>
         ) : content?.mode === 'list' ? (
           <View>
-            <Text className="mb-3 px-5 text-[20px] leading-6 font-semibold">Avisos</Text>
+            <Text className="mb-3 px-5 text-[20px] leading-6 font-semibold">
+              {t('subjectDetails.announcements')}
+            </Text>
             {sorted.map((item, index) => {
               const isUnread = !readSet.has(item.id);
               return (
@@ -877,7 +825,7 @@ const AnnouncementsSheet = ({
                     <Text
                       className={cn('text-[17px] leading-[22px]', isUnread && 'font-medium')}
                       numberOfLines={2}>
-                      {item.title || 'Aviso sem título'}
+                      {item.title || t('subjectDetails.untitledAnnouncement')}
                     </Text>
                     <Text className="mt-0.5 text-[15px] leading-5 text-muted-foreground">
                       {[item.author, timeAgo(t, item.postedAt)].filter(Boolean).join(' · ')}
@@ -968,7 +916,7 @@ const ActivitiesSection = ({
               return (
                 <Row
                   key={activity.externalId}
-                  title={activity.title || 'Atividade sem título'}
+                  title={activity.title || t('subjectDetails.untitledActivity')}
                   value={shortDate(activity.dueDate)}
                   onPress={url ? () => openMoodleActivity(url) : undefined}>
                   <MoodleStatus status={activity.status} />
@@ -1005,7 +953,11 @@ const ActivitiesSection = ({
           })}
           {collapsible ? (
             <Row
-              title={showAll ? 'Mostrar menos' : `Mostrar todas as ${entries.length}`}
+              title={
+                showAll
+                  ? t('subjectDetails.showLess')
+                  : t('subjectDetails.showAllActivities', { count: entries.length })
+              }
               tint
               accessory={
                 <Ionicons
@@ -1076,13 +1028,14 @@ const SectionSkeleton = ({
 
 /** "Moodle · Entregue": a origem em cinza e só o que pede ação ganha cor. */
 const MoodleStatus = ({ status }: { status?: MoodleActivity['status'] }) => {
+  const { t } = useTranslation();
   const label =
     status === 'submitted'
-      ? 'Entregue'
+      ? t('subjectDetails.activityStatus.submitted')
       : status === 'overdue'
-        ? 'Atrasada'
+        ? t('subjectDetails.activityStatus.overdue')
         : status
-          ? 'Pendente'
+          ? t('subjectDetails.activityStatus.pending')
           : null;
   return (
     <Text className="mt-0.5 text-[15px] leading-5 text-muted-foreground" numberOfLines={1}>
@@ -1147,8 +1100,11 @@ const toGradeParts = (grades: MoodleSubjectGrades): GradePart[] => {
   if (hasGroups) {
     return groups.map((group) => ({
       key: group.categoryId,
-      name: group.name,
-      weight: compactWeight(group.weightFormatted),
+      name: moodleGroupName(group.name, group.categoryId),
+      // Avaliações soltas (fora de categoria) não têm peso de grupo: com uma só, vale o dela.
+      weight: compactWeight(
+        group.weightFormatted ?? (group.items.length === 1 ? group.items[0].weightformatted : null)
+      ),
       // Categoria sem total no Moodle mas com uma avaliação só: a nota dela é a do grupo.
       grade:
         group.gradeFormatted ??
@@ -1161,7 +1117,7 @@ const toGradeParts = (grades: MoodleSubjectGrades): GradePart[] => {
   }
   return (grades.items ?? []).map((item) => ({
     key: String(item.id),
-    name: item.itemname ?? 'Avaliação',
+    name: item.itemname ?? i18n.t('grades.itemFallback'),
     weight: compactWeight(item.weightformatted),
     grade: item.gradeformatted && item.gradeformatted !== '-' ? item.gradeformatted : null,
     points: itemPoints(item),
@@ -1170,169 +1126,136 @@ const toGradeParts = (grades: MoodleSubjectGrades): GradePart[] => {
 };
 
 const GradesSection = ({ subject }: { subject: Subject }) => {
-  const isConnected = useMoodleStore((s) => s.isConnected);
-  const courseLink = useMoodleStore((s) => s.coursesBySubjectId[subject.id]);
-  const grades = useMoodleStore((s) => s.gradesBySubjectId[subject.id]);
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { moodle, resolved } = useSubjectGrades(subject.id);
   const { colors } = useColorScheme();
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
-  if (!isConnected || !courseLink || !hasGradeData(grades)) return null;
+  const openGrades = () => {
+    Haptics.selectionAsync();
+    router.push({ pathname: '/grades/[id]', params: { id: subject.id } });
+  };
 
-  const parts = toGradeParts(grades);
-  const isFinal = Boolean(grades.isFinal);
-  const sim = simulateMoodleGrades({ items: grades.items ?? [], groups: grades.groups ?? [] });
+  // Nada de nota ainda: só o caminho pra montar as avaliações.
+  if (resolved.mode === 'empty' && resolved.partialAverage === null) {
+    return (
+      <Animated.View {...sectionMotion}>
+        <SectionHeader className="px-1" title={t('grades.title')} />
+        <Group>
+          <Row title={t('subjectDetails.grades.setUp')} tint chevron onPress={openGrades} />
+        </Group>
+      </Animated.View>
+    );
+  }
+
+  const { isFinal } = resolved;
+  // Só o Moodle, sem nada seu: mostra as categorias dele, que abrem nas avaliações.
+  const moodleOnly = resolved.mode === 'moodle' && !resolved.hasManual && moodle ? moodle : null;
+  const parts = moodleOnly ? toGradeParts(moodleOnly) : [];
 
   const footer =
-    parts.length === 0
-      ? undefined
-      : isFinal
-        ? 'Notas do semestre fechadas no Moodle.'
-        : sim.alreadyPassed
-          ? 'Com o que já foi lançado, a média já fecha 6,0.'
-          : sim.neededOnRemaining !== null && !sim.impossible
-            ? `Precisa de ${neededDecimal(sim.neededOnRemaining)} nas avaliações que faltam pra fechar 6,0.`
-            : undefined;
+    !isFinal && resolved.mode === 'empty' ? t('subjectDetails.grades.onlyAverage') : undefined;
 
   const toggle = (key: string) => {
     Haptics.selectionAsync();
     setOpen((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const rows = parts.flatMap((part) => {
-    const expandable = part.items.length > 0;
-    const isOpen = Boolean(open[part.key]);
-    const subtitle = [
-      part.weight ? `Peso ${part.weight}` : null,
-      part.points !== null ? `somou ${decimal(part.points)}` : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
-    return [
-      <Row
-        key={part.key}
-        title={part.name}
-        subtitle={subtitle || null}
-        value={part.grade ?? '—'}
-        onPress={expandable ? () => toggle(part.key) : undefined}
-        accessory={
-          expandable ? (
-            <Ionicons
-              name={isOpen ? 'chevron-up' : 'chevron-down'}
-              size={16}
-              color={colors.grey3}
-            />
-          ) : undefined
-        }
-      />,
-      ...(isOpen ? part.items.map((item) => <GradeItemRow key={item.id} item={item} />) : []),
-    ];
-  });
+  const rows = moodleOnly
+    ? parts.flatMap((part) => {
+        const expandable = part.items.length > 0;
+        const isOpen = Boolean(open[part.key]);
+        const subtitle = [
+          part.weight ? t('grades.weight', { weight: part.weight }) : null,
+          part.points !== null
+            ? t('subjectDetails.grades.points', { points: decimal(part.points) })
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        return [
+          <Row
+            key={part.key}
+            title={part.name}
+            subtitle={subtitle || null}
+            value={part.grade ?? '—'}
+            onPress={expandable ? () => toggle(part.key) : undefined}
+            accessory={
+              expandable ? (
+                <Ionicons
+                  name={isOpen ? 'chevron-up' : 'chevron-down'}
+                  size={16}
+                  color={colors.grey3}
+                />
+              ) : undefined
+            }
+          />,
+          ...(isOpen ? part.items.map((item) => <GradeItemRow key={item.id} item={item} />) : []),
+        ];
+      })
+    : resolved.items.map((item) => (
+        <Row
+          key={item.key}
+          title={item.name}
+          subtitle={
+            [
+              item.weightPct > 0
+                ? t('grades.weight', { weight: weightLabel(item.weightPct) })
+                : null,
+              item.source === 'manual' ? t('grades.yourGrade') : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || null
+          }
+          value={itemValueLabel(item)}
+        />
+      ));
 
   return (
-    <Animated.View {...sectionMotion}>
-      <SectionHeader className="px-1" title="Notas" detail={isFinal ? 'fechadas' : undefined} />
+    <Animated.View {...sectionMotion} {...noCapture}>
+      <SectionHeader
+        className="px-1"
+        title={t('grades.title')}
+        detail={isFinal ? t('grades.itemsClosed') : undefined}
+      />
       <Group footer={footer}>
-        {parts.some((p) => p.points !== null) ? (
-          <GradeComposition
-            parts={parts}
-            current={
-              parseGrade(grades.rawGrade) ??
-              parseGrade(cleanGrade(grades.overviewGrade)) ??
-              sim.currentAverage
-            }
-            isFinal={isFinal}
-          />
-        ) : null}
+        {resolved.earnedPoints !== null ? <GradeComposition resolved={resolved} /> : null}
         {rows.length > 0 ? (
           rows
         ) : (
           // Só a média geral, sem as avaliações separadas.
           <Row
-            title={isFinal ? 'Nota final' : 'Média parcial'}
-            value={cleanGrade(grades.overviewGrade)}
+            title={isFinal ? t('grades.finalGrade') : t('grades.partialAverage')}
+            value={resolved.partialAverage !== null ? decimal(resolved.partialAverage) : null}
           />
         )}
+        <Row
+          title={
+            resolved.mode === 'empty'
+              ? t('subjectDetails.grades.setUp')
+              : t('subjectDetails.grades.viewAndEdit')
+          }
+          tint
+          chevron
+          onPress={openGrades}
+        />
       </Group>
     </Animated.View>
   );
 };
 
-/**
- * O momento da tela: uma régua de 0 a 10 com quanto cada parte somou na média,
- * na ordem da lista logo abaixo, a nota atual em cima e o corte de 5,75 embaixo
- * (a UFSC arredonda pra 6,0). Mostra de onde veio a nota sem conta.
- */
-const GradeComposition = ({
-  parts,
-  current,
-  isFinal,
-}: {
-  parts: GradePart[];
-  current: number | null;
-  isFinal: boolean;
-}) => {
-  const brand = useBrand();
-  const segments = parts.filter((p) => (p.points ?? 0) > 0);
-  const passing = current !== null && current >= PASSING_GRADE;
-
-  return (
-    <View className="px-4 pt-3 pb-3">
-      {current !== null ? (
-        <View className="mb-1 h-4">
-          <View
-            className="absolute w-16 items-center"
-            // Centrado na ponta da barra, sem sair da régua nas pontas.
-            style={{ left: gradePosition(Math.min(9.5, Math.max(0.5, current))), marginLeft: -32 }}>
-            <Text
-              className={cn(
-                'text-[13px] leading-4 font-semibold',
-                isFinal && !passing ? 'text-destructive' : 'text-foreground'
-              )}
-              style={tabular}
-              numberOfLines={1}>
-              {gradeLabel(current)}
-            </Text>
-          </View>
-        </View>
-      ) : null}
-      <View className="h-6 justify-center">
-        <View className="h-2.5 flex-row overflow-hidden rounded-full bg-foreground/10">
-          {segments.map((part, index) => (
-            <View
-              key={part.key}
-              className={cn('h-full', index > 0 && 'ml-0.5')}
-              style={{
-                width: `${Math.min(100, (part.points ?? 0) * 10)}%`,
-                backgroundColor: brand.fill,
-                opacity: 1 - (index % 2) * 0.28,
-              }}
-            />
-          ))}
-        </View>
-        <View
-          className="absolute top-0 h-6 w-0.5 rounded-full bg-foreground/60"
-          style={{ left: gradePosition(PASSING_GRADE) }}
-        />
-      </View>
-      <View className="mt-1 h-4">
-        <Text
-          className="absolute -ml-6 w-12 text-center text-[12px] leading-4 text-muted-foreground"
-          style={[tabular, { left: gradePosition(PASSING_GRADE) }]}>
-          {gradeLabel(PASSING_GRADE)}
-        </Text>
-      </View>
-    </View>
-  );
-};
-
 const GradeItemRow = ({ item }: { item: MoodleGradeItem }) => {
+  const { t } = useTranslation();
   const feedback = stripFeedbackHtml(item.feedback);
   const points = itemPoints(item);
   const meta = [
     item.weightformatted && item.weightformatted !== '-'
-      ? `Peso ${compactWeight(item.weightformatted)}`
+      ? t('grades.weight', { weight: compactWeight(item.weightformatted) })
       : null,
-    points !== null && points > 0 ? `somou ${decimal(points)}` : null,
+    points !== null && points > 0
+      ? t('subjectDetails.grades.points', { points: decimal(points) })
+      : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -1347,7 +1270,7 @@ const GradeItemRow = ({ item }: { item: MoodleGradeItem }) => {
     <View className="flex-row items-start gap-3 py-2.5 pr-4 pl-8">
       <View className="flex-1">
         <Text className="text-[15px] leading-5" numberOfLines={2}>
-          {item.itemname ?? 'Avaliação'}
+          {item.itemname ?? t('grades.itemFallback')}
         </Text>
         {meta ? (
           <Text className="mt-0.5 text-[13px] leading-[18px] text-muted-foreground">{meta}</Text>
@@ -1366,12 +1289,13 @@ const GradeItemRow = ({ item }: { item: MoodleGradeItem }) => {
 };
 
 const MaterialsSection = ({ subject }: { subject: Subject }) => {
+  const { t } = useTranslation();
   const router = useRouter();
   const topics = useMoodleStore((s) => s.materialsBySubjectId[subject.id]);
 
   if (!topics || topics.length === 0) return null;
 
-  const allItems = topics.flatMap((t) => t.items);
+  const allItems = topics.flatMap((topic) => topic.items);
   if (allItems.length === 0) return null;
 
   const openAll = () =>
@@ -1379,13 +1303,13 @@ const MaterialsSection = ({ subject }: { subject: Subject }) => {
 
   return (
     <Animated.View {...sectionMotion}>
-      <SectionHeader className="px-1" title="Materiais" />
+      <SectionHeader className="px-1" title={t('moodle.materials.title')} />
       <Group>
         {allItems.slice(0, MATERIALS_PREVIEW).map((item) => (
           <Row
             key={item.id}
             title={item.name}
-            subtitle={item.kind === 'file' ? 'Arquivo' : item.kind === 'url' ? 'Link' : 'Página'}
+            subtitle={t(MATERIAL_KIND_KEY[item.kind])}
             chevron
             onPress={() => {
               Haptics.selectionAsync();
@@ -1394,7 +1318,12 @@ const MaterialsSection = ({ subject }: { subject: Subject }) => {
           />
         ))}
         {allItems.length > MATERIALS_PREVIEW ? (
-          <Row title={`Ver todos os ${allItems.length}`} tint chevron onPress={openAll} />
+          <Row
+            title={t('subjectDetails.showAllMaterials', { count: allItems.length })}
+            tint
+            chevron
+            onPress={openAll}
+          />
         ) : null}
       </Group>
     </Animated.View>
@@ -1476,9 +1405,11 @@ const CommunitySection = ({
             </Group>
           </View>
         ) : null}
-        <Group footer={noRoom && latest.length > 0 ? NO_ROOM_HINT : undefined}>
+        <Group footer={noRoom && latest.length > 0 ? t('subjectDetails.noRoomHint') : undefined}>
           {latest.length === 0 ? (
-            <Row subtitle={noRoom ? NO_ROOM_HINT : t('subjectRoom.emptySubtitle')} />
+            <Row
+              subtitle={noRoom ? t('subjectDetails.noRoomHint') : t('subjectRoom.emptySubtitle')}
+            />
           ) : null}
           {latest.map((post) => (
             <Row

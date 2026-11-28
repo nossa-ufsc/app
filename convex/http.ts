@@ -178,7 +178,7 @@ http.route({
  * Body:
  *   { action: 'hidden' }                      → conteúdo oculto por denúncias
  *   { action: 'user-reports' }                → denúncias de perfis
- *   { action: 'restore' | 'remove', targetType: 'post' | 'comment' | 'deadline', ids: string[] }
+ *   { action: 'restore' | 'remove', targetType: 'post' | 'comment' | 'deadline' | 'gradeScheme', ids: string[] }
  *   { action: 'suspend' | 'unsuspend', userId: string }
  */
 http.route({
@@ -206,9 +206,14 @@ http.route({
       case 'restore':
       case 'remove': {
         const targetType = body.targetType;
-        if (targetType !== 'post' && targetType !== 'comment' && targetType !== 'deadline') {
+        if (
+          targetType !== 'post' &&
+          targetType !== 'comment' &&
+          targetType !== 'deadline' &&
+          targetType !== 'gradeScheme'
+        ) {
           return jsonResponse(
-            { error: "targetType deve ser 'post' | 'comment' | 'deadline'" },
+            { error: "targetType deve ser 'post' | 'comment' | 'deadline' | 'gradeScheme'" },
             400
           );
         }

@@ -139,6 +139,30 @@ async function deleteDeadline(ctx: MutationCtx, budget: Budget, deadlineId: Id<'
   return true;
 }
 
+/** Sugestão de pesos: denúncias, quem usa e o documento. `true` quando saiu. */
+async function deleteGradeScheme(ctx: MutationCtx, budget: Budget, schemeId: Id<'gradeSchemes'>) {
+  const reports = await ctx.db
+    .query('reports')
+    .withIndex('by_target', (q) => q.eq('targetType', 'gradeScheme').eq('targetId', schemeId))
+    .take(budget.left + 1);
+  const reportBatch = reports.slice(0, budget.left);
+  await Promise.all(reportBatch.map((row) => ctx.db.delete(row._id)));
+  budget.left -= reportBatch.length;
+  if (reports.length > reportBatch.length || budget.spent) return false;
+
+  const adoptions = await ctx.db
+    .query('gradeSchemeAdoptions')
+    .withIndex('by_scheme_user', (q) => q.eq('schemeId', schemeId))
+    .take(budget.left + 1);
+  const batch = adoptions.slice(0, budget.left);
+  await Promise.all(batch.map((row) => ctx.db.delete(row._id)));
+  budget.left -= batch.length;
+  if (adoptions.length > batch.length || budget.spent) return false;
+  await ctx.db.delete(schemeId);
+  budget.left -= 1;
+  return true;
+}
+
 /**
  * Apaga um lote do semestre mais antigo que já pode sair e se reagenda enquanto
  * houver o que apagar. Roda pelo cron diário.
@@ -174,6 +198,18 @@ export const purgeEndedSemesters = internalMutation({
         .take(50);
       for (const deadline of deadlines) {
         if (!(await deleteDeadline(ctx, budget, deadline._id))) break;
+      }
+    }
+
+    const oldestScheme = await ctx.db.query('gradeSchemes').withIndex('by_semester').first();
+    if (!budget.spent && oldestScheme && now > (await purgeAfter(ctx, oldestScheme.semester))) {
+      const semester = oldestScheme.semester;
+      const schemes = await ctx.db
+        .query('gradeSchemes')
+        .withIndex('by_semester', (q) => q.eq('semester', semester))
+        .take(50);
+      for (const scheme of schemes) {
+        if (!(await deleteGradeScheme(ctx, budget, scheme._id))) break;
       }
     }
 

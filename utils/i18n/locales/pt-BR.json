@@ -6,9 +6,7 @@
     "add": "Adicionar",
     "delete": "Excluir",
     "remove": "Remover",
-    "start": "Início",
     "error": "Erro",
-    "success": "Sucesso",
     "classGroup": "Turma {{group}}",
     "classCount_one": "{{count}} aula",
     "classCount_other": "{{count}} aulas",
@@ -46,13 +44,14 @@
     "undo": "Desfazer",
     "errorTitle": "Algo deu errado",
     "errorSubtitle": "Não conseguimos carregar agora. Confira sua conexão e tente de novo.",
-    "screenErrorSubtitle": "Esta tela travou ao abrir. Tente de novo; se continuar, volte e abra outra vez.",
+    "screenErrorSubtitle": "Esta tela travou ao abrir.",
     "retry": "Tentar de novo",
     "discardTitle": "Descartar alterações?",
     "discardMessage": "O que você escreveu aqui vai ser perdido.",
     "discard": "Descartar",
-    "keepEditing": "Continuar editando",
-    "actionFailed": "Não deu certo. Tente de novo."
+    "actionFailed": "Não deu certo. Tente de novo.",
+    "ok": "Ok",
+    "settings": "Ajustes"
   },
   "tabs": {
     "home": "Início",
@@ -171,7 +170,6 @@
       "notPublished": "Publicação não enviada",
       "addImages": "Adicionar imagens",
       "addFiles": "Anexar arquivos",
-      "filesHint": "PDF, Word, PowerPoint, Excel ou OpenDocument, até 10 MB cada. Arquivo maior? Cole o link do Drive no texto.",
       "filesRefused": "Não anexamos: {{names}}. Confira o tipo, o tamanho (até 10 MB cada, 20 MB no post) e o limite de 3 arquivos. Arquivos maiores podem ir como link do Drive.",
       "uploading": "Enviando anexos ({{done}} de {{count}})…",
       "imageRemoved": "Uma imagem foi removida."
@@ -181,7 +179,6 @@
       "save": "Salvar",
       "saved": "Salvo",
       "delete": "Apagar post",
-      "deleteTitle": "Apagar este post?",
       "openFile": "Abre o arquivo",
       "fileOpenError": "Não conseguimos abrir o arquivo. Confira se há um app que abra esse tipo de arquivo.",
       "filesCount_one": "{{count}} arquivo",
@@ -215,7 +212,6 @@
         "other": "Outro motivo"
       },
       "thanksTitle": "Denúncia enviada",
-      "thanks": "Conteúdos com várias denúncias saem do ar automaticamente.",
       "already": "Você já tinha denunciado este conteúdo."
     },
     "time": {
@@ -260,7 +256,7 @@
     },
     "guidelines": {
       "title": "Antes de publicar",
-      "message": "O Nossa UFSC é feito por estudantes e não tem equipe de moderação. Quem modera é um sistema automático, e ele barra:",
+      "message": "Quem modera é um sistema automático, e ele barra:",
       "offense": "Ofensas e ataques a alguém",
       "sexual": "Conteúdo sexual",
       "political": "Opinião político-partidária",
@@ -272,8 +268,7 @@
       "open": "Mostra as versões anteriores",
       "current": "Atual · desde {{date}}",
       "edited": "Editado em {{date}}",
-      "original": "Original · {{date}}",
-      "explainer": "Quando alguém edita um post, a versão anterior fica aqui para todo mundo ver."
+      "original": "Original · {{date}}"
     },
     "editPost": {
       "title": "Editar post",
@@ -281,7 +276,6 @@
       "saved": "Post editado",
       "notSaved": "Edição não salva",
       "historyNote": "A versão anterior fica no histórico do post e ele aparece como editado.",
-      "graceNote": "Correções nos primeiros 5 minutos não aparecem como edição.",
       "attachmentsKept_one": "O anexo continua no post",
       "attachmentsKept_other": "Os {{count}} anexos continuam no post"
     }
@@ -305,7 +299,6 @@
     "editSubjects": "Editar disciplinas",
     "manageSchedule": "Gerenciar Grade",
     "logout": "Sair da conta",
-    "contribute": "Contribuir com o Código",
     "contact": "Entrar em contato",
     "language": "Idioma",
     "languageOptions": {
@@ -315,15 +308,12 @@
       "es": "Español"
     },
     "semesterDurationTitle": "Duração do Semestre",
-    "semesterDurationMessage": "Escolha a duração do semestre",
     "weeks_one": "{{count}} semana",
     "weeks_other": "{{count}} semanas",
     "campusTitle": "Campus",
-    "campusMessage": "Escolha o seu campus",
-    "campusViewMessage": "Veja o RU, o mapa, os ônibus, os eventos e o fórum de outro campus. Suas postagens continuam indo pra {{campus}}.",
+    "campusViewMessage": "Suas postagens continuam indo pra {{campus}}.",
     "campusHomeOption": "{{campus}} (seu campus)",
     "notificationDelayTitle": "Antecedência das Notificações",
-    "notificationDelayMessage": "Escolha com quanto tempo de antecedência você quer ser notificado das aulas",
     "minutes_one": "{{count}} minuto",
     "minutes_other": "{{count}} minutos",
     "manageScheduleTitle": "Gerenciar Grade",
@@ -352,7 +342,6 @@
     },
     "communityNotifications": "Comunidade",
     "communityPushHints": {
-      "replies": "Comentários nos seus posts e respostas a você",
       "votes": "Quando seu post ou comentário bate 5, 10, 25… votos",
       "classroom": "Avisos, provas e datas nas salas das suas matérias"
     }
@@ -362,20 +351,57 @@
     "noSubjectsSubtitle": "Cadastre suas disciplinas para ver seu horário",
     "noClassesOnDay": "Nenhuma aula neste dia",
     "noClassesTitle": "Nenhuma aula hoje",
-    "noClassesSubtitle": "Aproveite seu tempo livre para estudar ou descansar",
     "addSubjectsCta": "Adicionar disciplinas"
   },
   "subjectDetails": {
     "edit": "Editar",
     "noActivities": "Nenhuma atividade encontrada",
-    "remainingCount_one": "Resta {{count}} falta",
-    "remainingCount_other": "Restam {{count}} faltas",
-    "absences": "Faltas",
     "addAbsence": "Adicionar",
-    "absencesOf_one": "{{count}} de {{max}} faltas",
-    "absencesOf_other": "{{count}} de {{max}} faltas",
-    "limitFooter": "O limite é 25% das {{total}} aulas do semestre.",
-    "openMap": "Ver no mapa"
+    "openMap": "Ver no mapa",
+    "noRoomHint": "A sala da turma só existe pras matérias em que você tá matriculado neste semestre.",
+    "sourceMoodle": "Do Moodle",
+    "sourceMoodleAndMine": "Do Moodle e das notas que você pôs",
+    "sourceSynced": "{{source}}, atualizado {{time}}.",
+    "sourceOnly": "{{source}}.",
+    "refreshing": "Atualizando do Moodle…",
+    "tokenExpiredSynced": "O login do Moodle expirou. Última atualização {{time}}. Conecte de novo nos Ajustes.",
+    "openGradesHint": "Abre o detalhe das notas",
+    "hideDetailsHint": "Esconde os detalhes",
+    "showDetailsHint": "Mostra professores e horários",
+    "professors_one": "Professor",
+    "professors_other": "Professores",
+    "allAnnouncements": "Todos os avisos",
+    "openInMoodle": "Abrir no Moodle",
+    "announcements": "Avisos",
+    "announcementsMarkedRead_one": "Aviso marcado como lido",
+    "announcementsMarkedRead_other": "Avisos marcados como lidos",
+    "newCount_one": "{{count}} novo",
+    "newCount_other": "{{count}} novos",
+    "markRead_one": "Marcar como lido",
+    "markRead_other": "Marcar como lidos",
+    "markUnread": "Marcar como não lido",
+    "read": "Lido",
+    "untitledAnnouncement": "Aviso sem título",
+    "noAnnouncementBody": "Sem conteúdo adicional.",
+    "showLess": "Mostrar menos",
+    "showAllAnnouncements_one": "Mostrar todos os {{count}}",
+    "showAllAnnouncements_other": "Mostrar todos os {{count}}",
+    "showAllActivities_one": "Mostrar todas as {{count}}",
+    "showAllActivities_other": "Mostrar todas as {{count}}",
+    "showAllMaterials_one": "Ver todos os {{count}}",
+    "showAllMaterials_other": "Ver todos os {{count}}",
+    "untitledActivity": "Atividade sem título",
+    "activityStatus": {
+      "submitted": "Entregue",
+      "overdue": "Atrasada",
+      "pending": "Pendente"
+    },
+    "grades": {
+      "setUp": "Montar avaliações e pesos",
+      "viewAndEdit": "Ver e editar notas",
+      "onlyAverage": "O Moodle só mostra a média geral dessa matéria.",
+      "points": "somou {{points}}"
+    }
   },
   "absences": {
     "title": "Faltas",
@@ -432,8 +458,6 @@
       "task": "Lembrete",
       "assignment": "Trabalho"
     },
-    "deleteTitle": "Excluir Item",
-    "deleteMessage": "Tem certeza que deseja excluir este item?",
     "titlePlaceholder": "Digite o título",
     "descriptionPlaceholder": "Digite uma observação (opcional)",
     "date": "Data",
@@ -443,8 +467,8 @@
     "color": "Cor",
     "class": {
       "share": "Compartilhar com a turma",
-      "shareHint_one": "{{count}} colega vê e pode confirmar. Passa pela moderação automática.",
-      "shareHint_other": "{{count}} colegas veem e podem confirmar. Passa pela moderação automática.",
+      "shareHint_one": "{{count}} colega vê e pode confirmar.",
+      "shareHint_other": "{{count}} colegas veem e podem confirmar.",
       "shareHintAlone": "A data fica na sala da matéria para quem entrar depois.",
       "match": "A turma já tem “{{title}}” nesse dia.",
       "useMatch": "Usar essa",
@@ -490,8 +514,7 @@
     "location": "Local",
     "registeredAbsences": "Faltas Registradas",
     "registerAbsence": "Registrar Falta",
-    "color": "Cor das aulas",
-    "colorHint": "Vale para todas as aulas."
+    "color": "Cor das aulas"
   },
   "events": {
     "back": "Voltar",
@@ -509,7 +532,7 @@
     "endDateInPast": "O fim do evento já passou. Confira a data e o horário de término.",
     "devPublishBlocked": "Não é possível publicar eventos no ambiente de desenvolvimento",
     "createEventFailed": "Não foi possível criar o evento. Tente novamente.",
-    "previewDisclaimer": "Confira se as informações estão corretas antes de enviar. Seu nome será exibido como criador do evento.",
+    "previewDisclaimer": "Seu nome será exibido como criador do evento.",
     "publishDisclaimer": "Seu evento será revisado pela equipe antes de aparecer no app. Ao enviar, você concorda em ser responsável pelo conteúdo.\n\nSeu nome ({{name}}) e matrícula ({{enrollment}}) serão armazenados.",
     "publishDisclaimerNoEnrollment": "Seu evento será revisado pela equipe antes de aparecer no app. Ao enviar, você concorda em ser responsável pelo conteúdo.\n\nSeu nome ({{name}}) e sua conta idUFSC serão armazenados.",
     "emptyTitle": "Nenhum evento por enquanto",
@@ -517,7 +540,6 @@
     "emptyAction": "Divulgar um evento",
     "sentBy": "Enviado por {{name}}",
     "ticketLinkPlaceholder": "Link para ingressos (opcional)",
-    "ticketLinkHint": "Cole o link da página de venda (Cheers, Sympla, etc.)",
     "invalidUrl": "Informe um link válido, começando com http:// ou https://",
     "openLinkFailed": "Não foi possível abrir o link.",
     "notFound": "Evento não encontrado",
@@ -525,7 +547,7 @@
     "tickets": "Ingressos",
     "submit": "Enviar",
     "submittedTitle": "Evento enviado!",
-    "submittedMessage": "Recebemos sua sugestão. Ela aparece no app assim que for aprovada — normalmente em alguns dias.",
+    "submittedMessage": "Ele aparece no app assim que for aprovado — normalmente em alguns dias.",
     "registration": "Inscrições",
     "allDay": "Dia inteiro",
     "ongoing": "Em andamento",
@@ -538,7 +560,6 @@
     "free": "Gratuito",
     "paid": "Pago",
     "viewOnUfscSite": "Ver no site da UFSC",
-    "updatedAt": "Atualizado em {{date}}",
     "filterAll": "Todos",
     "categories": {
       "festa": "Festa",
@@ -569,7 +590,6 @@
     "lot": "Lote",
     "lotNumber": "{{number}}º lote",
     "lotUntil": "Vendas até {{date}}",
-    "pricesFromCheers": "Os preços vêm direto da Cheers e podem mudar.",
     "ageRating": {
       "16": "16+",
       "18": "18+",
@@ -609,7 +629,6 @@
     "signInSubtitle": "A lista de presença aparece pra quem entrou com a conta da UFSC.",
     "otherCourses": "Outros cursos",
     "everyone": "Todo mundo",
-    "listHint": "A lista é apagada 3 dias depois do evento.",
     "listRemoved": "A lista já foi apagada.",
     "listRemovedTitle": "Lista apagada",
     "listRemovedSubtitle": "A lista de quem foi some 3 dias depois do evento.",
@@ -641,15 +660,13 @@
     "codePlaceholder": "Código",
     "classGroupPlaceholder": "Turma",
     "deleteSubjectTitle": "Excluir disciplina",
-    "deleteSubjectMessage": "Tem certeza que quer excluir \"{{name}}\"? As faltas, tarefas e provas dessa disciplina também vão ser removidas.",
     "emptyTitle": "Nenhuma disciplina por aqui",
     "emptySubtitle": "Adicione suas disciplinas para montar sua grade de horários.",
     "overlapError": "Alguns horários estão em conflito no mesmo dia. Ajuste antes de salvar.",
     "classCountLabel": "Aulas nesse horário",
-    "classCountHint": "Somadas para calcular seu limite de faltas",
     "newSubject": "Nova disciplina",
     "showInAgenda": "Mostrar na agenda",
-    "showInAgendaFooter": "Desligada, a disciplina sai da agenda, das notificações e dos widgets. Dá para ligar de novo quando quiser.",
+    "showInAgendaFooter": "Desligada, a disciplina sai da agenda, das notificações e dos widgets.",
     "slotTitle": "Horário {{index}}",
     "weekday": "Dia",
     "remove": "Remover",
@@ -663,13 +680,6 @@
     "notPublished": "O RU ainda não publicou o cardápio desta semana.",
     "outdatedWarning": "Este cardápio pode estar desatualizado",
     "categories": {
-      "carne": "Prato principal",
-      "vegetariano": "Opção vegetariana",
-      "guarnicao": "Guarnição",
-      "base": "Complementos",
-      "salada": "Saladas",
-      "molho": "Molhos",
-      "sobremesa": "Sobremesa",
       "outro": "Outros"
     },
     "restaurant": "Restaurante",
@@ -686,11 +696,8 @@
       "animalOrigin": "Origem animal",
       "noAnimalOrigin": "Sem origem animal"
     },
-    "ingredients": "Ingredientes",
     "ingredientsHint": "Toque para ver detalhes do prato",
-    "allergensTitle": "Alergênicos e dieta",
     "openSource": "Ver cardápio original",
-    "updatedAt": "Atualizado em {{date}}",
     "noMenuForMeal": "Nada específico para esta refeição",
     "and": "e",
     "withSide": "e {{side}}",
@@ -703,9 +710,8 @@
     },
     "closedDay": "Sem atendimento neste dia.",
     "imageMenu": "Cardápio da semana",
-    "imageHint": "Este RU publica o cardápio como imagem. Toque para ampliar.",
     "closedTitle": "RU temporariamente fechado",
-    "closedMessage": "O {{name}} está sem atendimento por enquanto. O cardápio volta a aparecer aqui quando ele reabrir.",
+    "closedMessage": "O {{name}} está sem atendimento por enquanto.",
     "closedNotice": "Ver comunicado"
   },
   "onboarding": {
@@ -774,8 +780,6 @@
       "reviewerSubtitle": "Digite o código fornecido para revisão da loja.",
       "reviewerPlaceholder": "Código de revisão",
       "invalidReviewCode": "Código de revisão inválido.",
-      "notStudent": "Não é aluno?",
-      "enterAsGuest": "Entrar como visitante",
       "point1": "Importamos sua grade e curso do CAGR",
       "point2": "Liberamos as salas das suas matérias",
       "point3": "Não vemos nem guardamos sua senha"
@@ -785,8 +789,7 @@
       "weekDays": "Seg,Ter,Qua,Qui,Sex",
       "roomMembers": "34 colegas nesta turma",
       "replies_one": "{{count}} resposta",
-      "replies_other": "{{count}} respostas",
-      "loadMoreReplies": "Ver mais respostas"
+      "replies_other": "{{count}} respostas"
     },
     "scenes": {
       "intro": {
@@ -879,17 +882,16 @@
         "talkPlace": "Auditório da Reitoria",
         "course": "Computação",
         "confirm": "Confirmar"
-      }
+      },
+      "ufscCrest": "Brasão da UFSC"
     }
   },
   "profile": {
     "title": "Perfil",
     "myProfile": "Meu perfil",
     "viewProfile": "Ver e editar perfil",
-    "editProfile": "Editar perfil",
     "notFound": "Perfil não encontrado",
     "notFoundSubtitle": "O link pode estar errado, ou a conta foi removida.",
-    "emptyBioHint": "Adicione uma bio, seu curso e redes sociais para se apresentar à comunidade.",
     "reportTitle": "Denunciar usuário",
     "reportMessage": "Deseja denunciar este perfil por violar as regras da comunidade?",
     "reportAction": "Denunciar perfil",
@@ -912,7 +914,6 @@
     "setup": {
       "title": "Seu Perfil",
       "headline": "Monte seu perfil na UFSC",
-      "subtitle": "Tudo aqui é opcional e pode ser editado depois. Escolha como quer aparecer no fórum e nas suas matérias.",
       "skip": "Pular",
       "continue": "Salvar e continuar"
     },
@@ -929,12 +930,8 @@
       "socialsSection": "Redes sociais (opcionais)",
       "privacySection": "Privacidade",
       "showSocials": "Mostrar redes sociais",
-      "showSocialsHint": "Exibe seus links para outros alunos no seu perfil.",
       "showInClassmates": "Aparecer em Colegas de Turma",
-      "showInClassmatesHint": "Permite que alunos das mesmas disciplinas vejam você na lista da turma.",
-      "enrollmentPrivateNotice": "Sua matrícula UFSC é mantida privada no servidor e nunca aparece no seu perfil público.",
       "nameTooShort": "Digite pelo menos 2 caracteres no nome de exibição.",
-      "saveError": "Não foi possível salvar seu perfil. Tente novamente.",
       "courseMissing": "Curso não encontrado na matrícula",
       "courseFromEnrollment": "Vem da sua matrícula no CAGR e não pode ser alterado",
       "invalidSocial": "Confira suas redes sociais: use só o @ ou o link do próprio perfil.",
@@ -949,8 +946,7 @@
     },
     "openSource": {
       "github": "Código no GitHub",
-      "suggest": "Sugerir ideia ou relatar bug",
-      "footer": "O Nossa UFSC é feito por estudantes e tem código aberto. Contribuições são bem-vindas."
+      "suggest": "Sugerir ideia ou relatar bug"
     },
     "edit": "Editar",
     "addBio": "Adicionar uma bio",
@@ -985,11 +981,6 @@
     "eventReminderAllDay": "Hoje · {{location}}",
     "eventReminderAllDayNoPlace": "É hoje!"
   },
-  "widget": {
-    "noClasses": "Nenhuma aula hoje.",
-    "classTime": "{{start}} - {{end}} em {{classroom}}",
-    "classTimeNoRoom": "{{start}} - {{end}}"
-  },
   "notFound": {
     "title": "Opa!",
     "message": "Esta tela não existe.",
@@ -1013,25 +1004,18 @@
     "classSize_other": "{{count}} colegas usam o app",
     "noClassmates": "Nenhum deles aparece na lista ainda.",
     "classmatesHint": "Só aparece aqui quem ativou essa opção no perfil.",
-    "showAll": "Ver todos",
-    "showLess": "Ver menos",
-    "postsTitle": "Posts",
-    "audienceAll": "Todas as turmas",
     "audienceClass": "Só minha turma",
     "notEnrolled": "Entre com a sua matrícula para ver e participar da sala.",
     "unavailableTitle": "Sala indisponível",
     "unavailableSubtitle": "Esta matéria não está na sua grade deste semestre. A sala some quando o semestre termina.",
     "emptyTitle": "Nada por aqui ainda",
     "emptySubtitle": "Dúvidas, materiais e avisos da matéria aparecem aqui.",
-    "loadMore": "Carregar mais",
     "firstInClass": "Você é a primeira pessoa da turma no app.",
     "title": "Comunidade",
     "write": "Escrever",
     "seeAll": "Ver todos os posts",
     "comments_one": "{{count}} comentário",
     "comments_other": "{{count}} comentários",
-    "semesterHint": "A sala vale para este semestre. Quando ele termina, os posts e as datas compartilhadas são apagados.",
-    "seeAllClassmates": "Ver todos os {{count}} colegas",
     "seeAllClassmatesLabel": "Ver todos os colegas",
     "searchClassmates": "Buscar por nome ou curso",
     "noClassmatesFound": "Ninguém encontrado.",
@@ -1042,7 +1026,6 @@
     "add": "Adicionar",
     "fromClass": "Da turma",
     "share": "Compartilhar",
-    "noShared": "Ninguém compartilhou datas ainda.",
     "confirmed_one": "{{count}} confirmou",
     "confirmed_other": "{{count}} confirmaram",
     "save": "Salvar na agenda",
@@ -1051,10 +1034,8 @@
     "confirm": "Confirmar data",
     "unconfirm": "Remover minha confirmação",
     "remove": "Apagar data",
-    "removeTitle": "Apagar esta data da turma?",
     "noUpcoming": "Nenhuma data pela frente.",
     "seeAll": "Ver todas as datas",
-    "seeAllCount": "Ver todas as {{count}} datas",
     "listTitle": "Datas da turma",
     "upcoming": "Próximas",
     "past": "Passadas",
@@ -1092,8 +1073,7 @@
     "titlePlaceholder": "Ex.: Prova 1 — listas e recursão",
     "date": "Data",
     "descriptionPlaceholder": "Detalhes (opcional)",
-    "notShared": "Data não compartilhada",
-    "hint": "A data aparece para a sua turma, que pode confirmar e salvar na agenda."
+    "notShared": "Data não compartilhada"
   },
   "widgets": {
     "schedule": {
@@ -1194,7 +1174,6 @@
       "now": "agora",
       "noneSoon": "Nenhum ônibus pela tabela nas próximas 3 horas",
       "linesHere": "Linhas que param aqui",
-      "tapLine": "Toque numa linha para ver só o trajeto dela",
       "noLines": "Nenhuma linha cadastrada para este ponto",
       "source": "Previsto pela tabela oficial · atualizada em {{date}}",
       "accessible": "Com elevador",
@@ -1203,23 +1182,20 @@
     },
     "unavailable": {
       "title": "Mapa do campus chegando",
-      "body": "O mapa 3D de {{campus}} ainda está sendo preparado. Enquanto isso, ele já funciona para Florianópolis."
+      "body": "O mapa 3D de {{campus}} ainda está sendo preparado."
     },
     "error": "Não deu para abrir o mapa 3D neste aparelho.",
-    "errorHint": "Tente de novo; se continuar, feche e abra o app. O resto do app funciona normalmente.",
+    "errorHint": "Se continuar, feche e abra o app.",
     "timeoutTitle": "O mapa está demorando para abrir",
-    "timeoutHint": "Tente de novo. O resto do app funciona normalmente.",
     "loading": "Montando o campus…",
     "units": "Unidade"
   },
   "semesterTransition": {
     "eyebrow": "Semestre {{semester}}",
     "title": "Sua grade nova já saiu",
-    "body": "O resultado das matrículas foi publicado. Entre com o idUFSC para trazer suas matérias — horários, salas e lembretes se ajustam sozinhos.",
+    "body": "Entre com o idUFSC para trazer suas matérias.",
     "enrollmentResult": "Resultado das matrículas",
     "classesStart": "Início das aulas",
-    "loginHint": "Você vai passar pela tela de login da UFSC.",
-    "syncingHint": "Buscando sua grade no CAGR…",
     "update": "Atualizar grade",
     "later": "Agora não",
     "retry": "Tentar de novo",
@@ -1241,5 +1217,187 @@
     "open": "Abrir imagem",
     "share": "Compartilhar ou salvar imagem",
     "saveError": "Não foi possível baixar a imagem. Tente de novo."
+  },
+  "moodle": {
+    "connectingTitle": "Conectando sua conta...",
+    "connectingSubtitle": "Sincronizando CAGR e Moodle automaticamente.",
+    "unreachable": "Não deu pra falar com o Moodle agora. Tenta de novo daqui a pouco.",
+    "refresh": "Atualizar do Moodle",
+    "gradeGroupFallback": "Grupo",
+    "gradeAlert": {
+      "title": "Nota nova no Moodle",
+      "bodyWithAverage": "Nova nota lançada em {{subject}} (média atual: {{average}}).",
+      "body": "Nova avaliação corrigida em {{subject}}."
+    },
+    "materials": {
+      "title": "Materiais",
+      "titleWithCode": "Materiais · {{code}}",
+      "searchPlaceholder": "Buscar em {{count}} materiais...",
+      "noResults": "Nenhum material encontrado para essa busca.",
+      "empty": "Nenhum material disponível no Moodle.",
+      "file": "Arquivo",
+      "link": "Link",
+      "page": "Página",
+      "generalSection": "Geral"
+    }
+  },
+  "grades": {
+    "suggestions": {
+      "errors": {
+        "items": "A sugestão precisa ter de 1 a 20 avaliações.",
+        "name": "Os nomes das avaliações precisam ter até 40 letras, sem links.",
+        "weight": "Os pesos precisam ficar entre 0 e 1000.",
+        "underReview": "Sua sugestão anterior foi ocultada por denúncias e está em revisão. Dá pra sugerir de novo quando ela for revisada.",
+        "notEnrolled": "Só dá pra sugerir pesos pra uma turma em que você está matriculado."
+      },
+      "nobodyUses": "Ninguém usa ainda",
+      "peopleUse_one": "Uma pessoa usa",
+      "peopleUse_other": "{{count}} pessoas usam",
+      "sheetTitle": "Pesos sugeridos pela turma",
+      "use": "Usar esses pesos",
+      "title": "Sugestões da turma",
+      "youUse": "Você está usando",
+      "shareFailed": "Não deu pra sugerir",
+      "alreadyYours": "Essa já é a sua sugestão pra turma.",
+      "alreadySuggested": "Alguém da turma já tinha sugerido esses pesos. Agora você conta como quem usa.",
+      "shared": "Pesos sugeridos pra turma.",
+      "removeTitle": "Tirar a sugestão?",
+      "removeMessage": "Seus colegas param de ver os seus pesos. Quem já usou continua com eles.",
+      "removeConfirm": "Tirar sugestão",
+      "underReviewTitle": "Sugestão em revisão",
+      "underReviewSubtitle": "Ocultada por denúncias até a moderação ver",
+      "sharedTitle": "Sugerido pra turma",
+      "nobodyUsed": "Ninguém usou ainda",
+      "peopleUsed_one": "Uma pessoa usou",
+      "peopleUsed_other": "{{count}} pessoas usaram",
+      "remove": "Tirar",
+      "privacyFooter": "Seus colegas veem só os nomes e pesos, sem o seu nome e sem as suas notas.",
+      "sending": "Enviando…",
+      "update": "Atualizar sugestão pra turma",
+      "share": "Sugerir esses pesos pra turma"
+    },
+    "title": "Notas",
+    "titleWithCode": "Notas · {{code}}",
+    "finalGrade": "Nota final",
+    "partialAverage": "Média parcial",
+    "simulation": "Simulação",
+    "simulate": "Simular",
+    "simulateGrades": "Simular notas",
+    "exitSimulation": "Sair da simulação",
+    "clear": "Limpar",
+    "clearSimulatedA11y": "Limpar notas simuladas",
+    "fillWith": "Preencher com {{grade}}",
+    "items": "Avaliações",
+    "itemsClosed": "fechadas",
+    "itemsSimulating": "simulando",
+    "itemFallback": "Avaliação",
+    "itemFallbackLower": "avaliação",
+    "buildItems": "Montar avaliações",
+    "editItemsAndWeights": "Editar avaliações e pesos",
+    "useMoodleWeights": "Usar os pesos do Moodle",
+    "useMoodleItems": "Usar as avaliações do Moodle",
+    "weight": "Peso {{weight}}",
+    "yourGrade": "sua nota",
+    "simulatedTag": "simulada",
+    "forRecovery": "Pra recuperação",
+    "justPublished": "O professor acabou de lançar essa nota no Moodle.",
+    "moodleAverage": "Média no Moodle: {{grade}}.",
+    "moodleAverageWithoutYours": "Média no Moodle: {{grade}}, sem as suas notas.",
+    "notice": "Saiu a nota de {{name}} no Moodle: {{moodle}}. Você tinha posto {{manual}}.",
+    "dismissNotice": "Dispensar aviso",
+    "simulationHint": "Toque numa avaliação sem nota pra ver como fica.",
+    "recoveryNote": "A recuperação vale pra quem tem frequência suficiente, se a matéria tiver. A nota final vira a média entre as duas.",
+    "tapToAdd": "Toque numa avaliação sem nota pra pôr a sua.",
+    "empty": {
+      "notConnected": "Monte as avaliações com os pesos que o professor passou. Se conectar o Moodle nos Ajustes, as notas que saírem lá entram sozinhas.",
+      "tokenExpired": "O login do Moodle expirou. Conecte de novo nos Ajustes, ou monte as avaliações com os pesos que o professor passou.",
+      "notFound": "Essa matéria não foi encontrada no Moodle. Monte as avaliações com os pesos que o professor passou.",
+      "noItems": "O Moodle não tem as avaliações dessa matéria. Monte as suas com os pesos que o professor passou."
+    },
+    "hints": {
+      "recoverySecured": "já garante a recuperação",
+      "needsForRecovery": "precisa de {{grade}} pra recuperação",
+      "anyGradePasses": "qualquer nota passa",
+      "needs": "precisa de {{grade}}"
+    },
+    "revert": {
+      "weightsTitle": "Usar os pesos do Moodle?",
+      "itemsTitle": "Usar as avaliações do Moodle?",
+      "message": "As avaliações que você montou saem, e as do Moodle voltam.",
+      "messageLost_one": "As avaliações que você montou saem. Uma nota sua que não está no Moodle vai junto.",
+      "messageLost_other": "As avaliações que você montou saem. {{count}} notas suas que não estão no Moodle vão junto.",
+      "confirm": "Usar os do Moodle"
+    },
+    "adopt": {
+      "title": "Trocar pelas avaliações da sugestão?",
+      "message_one": "As suas avaliações saem, com a nota que você pôs.",
+      "message_other": "As suas avaliações saem, com as {{count}} notas que você pôs.",
+      "confirm": "Trocar"
+    },
+    "caption": {
+      "inHistory": "{{grade}} no histórico",
+      "onlyMoodleAverage": "Só a média do Moodle",
+      "noMoodleItems": "Sem as avaliações no Moodle",
+      "nothingYet": "Nada lançado ainda",
+      "gradeEnough": "Nota suficiente",
+      "belowAverage": "Abaixo da média",
+      "approved": "Aprovado",
+      "passes": "Passa",
+      "goesToRecovery": "Vai pra recuperação",
+      "recoveryNeeds": "Recuperação: precisa de {{grade}}",
+      "failed": "Reprovado",
+      "fails": "Reprova",
+      "failsNoRecovery": "Reprova, sem recuperação",
+      "alreadyPassed": "Já passou da média",
+      "onlyRecovery": "Só na recuperação",
+      "cantPass": "Não dá mais pra passar",
+      "needsOnRest": "Precisa de {{grade}} no resto",
+      "gradedOf_one": "{{graded}} de {{count}} avaliação",
+      "gradedOf_other": "{{graded}} de {{count}} avaliações"
+    },
+    "composition": {
+      "a11y": "{{points}} pontos de 10. Corte em {{cutoff}}.",
+      "a11ySimulated": "{{points}} pontos de 10 na simulação. Corte em {{cutoff}}.",
+      "a11yCutoff": "Corte em {{cutoff}}.",
+      "pointsSimulated": "pontos com a simulação",
+      "pointsSecured": "pontos já garantidos"
+    },
+    "edit": {
+      "minimum": "Mínimo",
+      "localHint": "Fica só no seu celular. Quando o professor lançar no Moodle, vale a do Moodle.",
+      "neededA11y": "{{label}}: simular {{grade}}",
+      "simulateGrade": "Simular {{grade}}",
+      "otherGrade": "Outra nota",
+      "inputA11y": "Nota de {{name}}, de 0 a {{max}}",
+      "ofMax": "de {{max}}",
+      "range": "A nota vai de 0 a {{max}}.",
+      "worth": "Vale {{weight}} da nota final.",
+      "save": "Salvar nota",
+      "removeSimulation": "Tirar da simulação",
+      "deleteMine": "Apagar minha nota"
+    },
+    "editItems": {
+      "title": "Avaliações e pesos",
+      "errors": {
+        "subjectGone": "Essa matéria não está mais na sua grade.",
+        "empty": "Adicione pelo menos uma avaliação.",
+        "tooMany_one": "Dá pra ter até {{count}} avaliação. Junte ou tire algumas.",
+        "tooMany_other": "Dá pra ter até {{count}} avaliações. Junte ou tire algumas.",
+        "name": "Toda avaliação precisa de um nome.",
+        "weight": "Todo peso precisa ser um número de 0 a {{max}}.",
+        "noWeight": "Pelo menos uma avaliação precisa ter peso."
+      },
+      "itemN": "Avaliação {{n}}",
+      "itemNLower": "avaliação {{n}}",
+      "nameA11y": "Nome da avaliação {{n}}",
+      "weightA11y": "Peso da avaliação {{n}}",
+      "moveUpA11y": "Subir {{name}}",
+      "removeA11y": "Tirar {{name}}",
+      "hasGrade": "Tem nota sua, que sai junto se tirar",
+      "add": "Adicionar avaliação",
+      "equalWeights": "Pesos iguais",
+      "total100": "Os pesos somam 100%.",
+      "totalOther": "Os pesos somam {{total}}%. A conta divide proporcionalmente, como se somassem 100%."
+    }
   }
 }

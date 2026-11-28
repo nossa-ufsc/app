@@ -17,6 +17,7 @@ import { IMAGE_TYPES } from './lib/attachmentRules';
 import { generateUploadUrl } from './uploads';
 import { revokeAllSessions } from './authInternal';
 import { removeAttendee } from './lib/attendance';
+import { dropAdoption } from './gradeSchemes';
 import { loadStoredImage, moderateImage, moderateText, type ModerationResult } from './moderation';
 import { socialLinksValidator, userPrivacyValidator } from './validators';
 
@@ -397,6 +398,7 @@ const purgeStage = v.union(
   v.literal('posts'),
   v.literal('comments'),
   v.literal('deadlines'),
+  v.literal('gradeSchemes'),
   v.literal('events'),
   v.literal('finish')
 );
@@ -473,7 +475,13 @@ export const purgeUserData = internalMutation({
         .withIndex('by_owner', (q) => q.eq('ownerId', userId))
         .take(PURGE_BATCH);
       for (const upload of uploads) await releaseUpload(ctx, upload.storageId);
-      const left = rows.length + votes.length + confirmations.length;
+      // Sugestões de pesos que a pessoa usava: desconta do contador de cada uma.
+      const adoptions = await ctx.db
+        .query('gradeSchemeAdoptions')
+        .withIndex('by_user_class', (q) => q.eq('userId', userId))
+        .take(PURGE_BATCH);
+      for (const adoption of adoptions) await dropAdoption(ctx, adoption);
+      const left = rows.length + votes.length + confirmations.length + adoptions.length;
       await next(left + attendance.length + uploads.length > 0 ? 'private' : 'posts');
       return;
     }
@@ -525,7 +533,26 @@ export const purgeUserData = internalMutation({
       for (const deadline of result.page) {
         await ctx.db.patch(deadline._id, { status: 'deleted', description: undefined });
       }
-      await (result.isDone ? next('events') : next('deadlines', result.continueCursor));
+      await (result.isDone ? next('gradeSchemes') : next('deadlines', result.continueCursor));
+      return;
+    }
+
+    // Sugestões de pesos: saem e perdem o texto (os nomes das avaliações são da pessoa).
+    if (stage === 'gradeSchemes') {
+      const result = await ctx.db
+        .query('gradeSchemes')
+        .withIndex('by_creator_class', (q) => q.eq('createdBy', userId))
+        .paginate(page);
+      for (const scheme of result.page) {
+        if (scheme.status === 'deleted' && scheme.items.length === 0) continue;
+        await ctx.db.patch(scheme._id, {
+          status: 'deleted',
+          items: [],
+          fingerprint: '',
+          updatedAt: Date.now(),
+        });
+      }
+      await (result.isDone ? next('events') : next('gradeSchemes', result.continueCursor));
       return;
     }
 
