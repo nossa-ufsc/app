@@ -104,9 +104,9 @@
     "emptySubtitle": "Be the first to write here.",
     "otherCampusNotice": "You're viewing the {{campus}} forum. You can read it, but you can only post and comment in {{home}}.",
     "sessionExpired": {
-      "title": "You're signed out of the community",
-      "message": "Your session ended. Sign in again with idUFSC to see and write posts.",
-      "action": "Sign in again"
+      "title": "Reconnect your account",
+      "message": "Your idUFSC session expired. Sign in again to keep using the community and your profile.",
+      "action": "Reconnect with idUFSC"
     },
     "upvote": "Upvote",
     "moderation": {

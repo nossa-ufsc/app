@@ -104,9 +104,9 @@
     "emptySubtitle": "Sé la primera persona en escribir aquí.",
     "otherCampusNotice": "Estás viendo el foro de {{campus}}. Puedes leerlo, pero solo publicas y comentas en el de {{home}}.",
     "sessionExpired": {
-      "title": "Saliste de la comunidad",
-      "message": "Tu sesión terminó. Entra de nuevo con idUFSC para ver y escribir posts.",
-      "action": "Entrar de nuevo"
+      "title": "Reconecta tu cuenta",
+      "message": "Tu sesión de idUFSC expiró. Inicia sesión de nuevo para seguir usando la comunidad y tu perfil.",
+      "action": "Reconectar con idUFSC"
     },
     "upvote": "Apoyar",
     "moderation": {

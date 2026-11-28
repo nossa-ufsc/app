@@ -15,9 +15,6 @@ import {
   type RateLimitName,
 } from './lib/rateLimit';
 
-/** Sessão expira mesmo sendo renovada: depois disso, login de novo no CAS. */
-const SESSION_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 180; // 180 dias
-
 /** Máximo de disciplinas aceitas de uma grade (a maior grade real fica bem abaixo). */
 const MAX_SUBJECTS = 40;
 
@@ -243,12 +240,9 @@ export const rotateSessionByHash = internalMutation({
       }
     }
 
-    if (
-      !session ||
-      session.revokedAt ||
-      session.expiresAt < now ||
-      session.createdAt + SESSION_MAX_AGE_MS < now
-    ) {
+    // Sem teto absoluto: enquanto a pessoa abrir o app dentro da janela de `expiresAt`
+    // (180 dias de inatividade), o refresh token gira e a sessão continua viva.
+    if (!session || session.revokedAt || session.expiresAt < now) {
       return null;
     }
 
