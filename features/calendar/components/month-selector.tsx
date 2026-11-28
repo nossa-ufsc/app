@@ -1,26 +1,52 @@
-import { useCallback, useMemo, useEffect, useRef } from 'react';
-import { View, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { Text } from '@/ui/text';
-import { useColorScheme } from '@/utils/use-color-scheme';
 import { cn } from '@/utils/cn';
 import Animated, {
+  cancelAnimation,
+  Easing,
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
-  interpolate,
-  runOnJS,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
-import { useCalendarState } from '@/features/calendar/hooks/use-calendar-state';
+import { getMonthAnchor, useCalendarState } from '@/features/calendar/hooks/use-calendar-state';
 import { DayDots, useDayDotColors } from '@/features/calendar/components/day-dots';
 
-const COLLAPSED_HEIGHT = 92;
-/** Rótulos dos dias + folga embaixo. */
-const MONTH_HEADER_HEIGHT = 60;
-/** `h-14` de cada linha da grade. */
-const MONTH_ROW_HEIGHT = 56;
+/** Altura de cada semana da grade (o círculo do dia tem 40). */
+const ROW_HEIGHT = 50;
+const EXPAND_TIMING = { duration: 280, easing: Easing.out(Easing.cubic) };
+const SNAP_BACK = { damping: 22, stiffness: 260 };
+/** Distância ou velocidade que conta como "passar de página" no swipe horizontal. */
+const SWIPE_DISTANCE = 56;
+const SWIPE_VELOCITY = 600;
+/** Velocidade vertical que decide abrir/fechar mesmo sem chegar na metade. */
+const FLING_VELOCITY = 450;
+
+type Direction = 'next' | 'prev';
+
+/** Semanas (segunda a domingo) que cobrem o mês, já com os dias dos meses vizinhos. */
+const buildMonthWeeks = (year: number, month: number): Date[][] => {
+  const first = new Date(year, month, 1);
+  const offset = (first.getDay() + 6) % 7;
+  const totalDays = new Date(year, month + 1, 0).getDate();
+  const rows = Math.ceil((offset + totalDays) / 7);
+  return Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: 7 }, (_, col) => new Date(year, month, 1 - offset + row * 7 + col))
+  );
+};
+
+/** Data tocada com a hora de agora, como o resto da agenda espera. */
+const withCurrentTime = (date: Date) => {
+  const now = new Date();
+  const d = new Date(date);
+  d.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+  return d;
+};
 
 interface MonthSelectorProps {
   selectedDay: Date;
@@ -29,13 +55,17 @@ interface MonthSelectorProps {
   className?: string;
 }
 
+/**
+ * Semana que vira mês: a grade do mês inteiro fica montada e, fechada, mostra só a linha
+ * da semana atual. Puxar para baixo abre acompanhando o dedo; para os lados troca a
+ * semana (fechado) ou o mês (aberto).
+ */
 export const MonthSelector = ({
   selectedDay,
   onSelectDay,
   testID,
   className,
 }: MonthSelectorProps) => {
-  const { colors } = useColorScheme();
   const { t } = useTranslation();
   const weekdayLetters = useMemo(
     () => t('common.weekdayLetters', { returnObjects: true }) as string[],
@@ -44,342 +74,283 @@ export const MonthSelector = ({
   const isExpanded = useCalendarState((state) => state.isExpanded);
   const setIsExpanded = useCalendarState((state) => state.setIsExpanded);
   const currentDate = useCalendarState((state) => state.currentDate);
+  const setCurrentDate = useCalendarState((state) => state.setCurrentDate);
   const setDayAndCurrent = useCalendarState((state) => state.setDayAndCurrent);
 
-  const { width: SCREEN_WIDTH } = useWindowDimensions();
-  const SLIDE_WIDTH = SCREEN_WIDTH;
+  const { width } = useWindowDimensions();
 
-  const expandProgress = useSharedValue(isExpanded ? 1 : 0);
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const currentKey = currentDate.toDateString();
+  const weeks = useMemo(() => buildMonthWeeks(year, month), [year, month]);
+  const weekRow = useMemo(
+    () =>
+      Math.max(
+        0,
+        weeks.findIndex((week) => week.some((d) => d.toDateString() === currentKey))
+      ),
+    [weeks, currentKey]
+  );
+
+  // 0 = só a semana, 1 = mês inteiro. `target` evita reanimar o que o gesto já levou.
+  const progress = useSharedValue(isExpanded ? 1 : 0);
+  const target = useSharedValue(isExpanded ? 1 : 0);
+  const extraRows = useSharedValue(weeks.length - 1);
+  const startProgress = useSharedValue(0);
+  const axis = useSharedValue<0 | 1 | 2>(0);
   const translateX = useSharedValue(0);
+  const pageOpacity = useSharedValue(1);
+  const pendingEnter = useRef<Direction | null>(null);
   const isFirstExpandEffect = useRef(true);
 
   useEffect(() => {
-    expandProgress.value = withTiming(isExpanded ? 1 : 0, { duration: 250 });
+    const next = isExpanded ? 1 : 0;
+    if (target.value !== next) {
+      target.value = next;
+      progress.value = withTiming(next, EXPAND_TIMING);
+    }
     if (isFirstExpandEffect.current) {
       isFirstExpandEffect.current = false;
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, [isExpanded, expandProgress]);
+  }, [isExpanded, progress, target]);
 
-  const expand = useCallback(() => {
-    setIsExpanded(true);
-  }, [setIsExpanded]);
-  const collapse = useCallback(() => {
-    setIsExpanded(false);
-  }, [setIsExpanded]);
+  useEffect(() => {
+    extraRows.value = withTiming(weeks.length - 1, { duration: 200 });
+  }, [weeks.length, extraRows]);
 
-  const bumpWeek = useCallback(
-    (direction: 'next' | 'prev') => {
-      const newDate = new Date(currentDate);
-      newDate.setDate(direction === 'next' ? newDate.getDate() + 7 : newDate.getDate() - 7);
-      setDayAndCurrent(newDate);
+  // A página nova só entra depois de renderizada, para não piscar a antiga do outro lado.
+  useEffect(() => {
+    const dir = pendingEnter.current;
+    if (!dir) return;
+    pendingEnter.current = null;
+    translateX.value = (dir === 'next' ? 1 : -1) * width * 0.25;
+    translateX.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+    pageOpacity.value = withTiming(1, { duration: 180 });
+  }, [currentKey, width, translateX, pageOpacity]);
+
+  const turnPage = useCallback(
+    (dir: Direction, expanded: boolean) => {
+      const step = dir === 'next' ? 1 : -1;
+      pendingEnter.current = dir;
+      if (expanded) {
+        const first = new Date(year, month + step, 1);
+        setDayAndCurrent(getMonthAnchor(first.getFullYear(), first.getMonth()));
+      } else {
+        const next = new Date(selectedDay);
+        next.setDate(next.getDate() + step * 7);
+        setDayAndCurrent(next);
+      }
       Haptics.selectionAsync();
     },
-    [currentDate, setDayAndCurrent]
+    [year, month, selectedDay, setDayAndCurrent]
   );
 
-  const bumpMonth = useCallback(
-    (direction: 'next' | 'prev') => {
-      // `setMonth` direto estoura (31/jan → 3/mar): limita o dia ao tamanho do mês.
-      const year = currentDate.getFullYear();
-      const month = currentDate.getMonth() + (direction === 'next' ? 1 : -1);
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const newDate = new Date(currentDate);
-      newDate.setFullYear(year, month, Math.min(currentDate.getDate(), daysInMonth));
-      setDayAndCurrent(newDate);
-      Haptics.selectionAsync();
-    },
-    [currentDate, setDayAndCurrent]
-  );
-
-  const animateSlide = useCallback(
-    (direction: 'next' | 'prev', bumpFn: (dir: 'next' | 'prev') => void) => {
-      const exitFactor = direction === 'next' ? -1 : +1;
-      const entryStart = -exitFactor;
-
-      translateX.value = withTiming(exitFactor * SLIDE_WIDTH, { duration: 50 }, (finished) => {
-        if (finished) {
-          runOnJS(bumpFn)(direction);
-
-          translateX.value = entryStart * SLIDE_WIDTH;
-
-          translateX.value = withTiming(0, { duration: 50 });
-        }
-      });
-    },
-    [SLIDE_WIDTH, translateX]
-  );
-
-  const handleNextWeek = useCallback(() => {
-    animateSlide('next', bumpWeek);
-  }, [animateSlide, bumpWeek]);
-
-  const handlePrevWeek = useCallback(() => {
-    animateSlide('prev', bumpWeek);
-  }, [animateSlide, bumpWeek]);
-
-  const handleNextMonth = useCallback(() => {
-    animateSlide('next', bumpMonth);
-  }, [animateSlide, bumpMonth]);
-
-  const handlePrevMonth = useCallback(() => {
-    animateSlide('prev', bumpMonth);
-  }, [animateSlide, bumpMonth]);
-
-  // Pan gesture: vertical for expand/collapse, horizontal for week/month navigation
   const gesture = Gesture.Pan()
-    .activeOffsetX([-15, 15])
-    .activeOffsetY([-15, 15])
-    .minDistance(15)
+    .activeOffsetX([-12, 12])
+    .activeOffsetY([-12, 12])
+    .onStart(() => {
+      axis.value = 0;
+      cancelAnimation(progress);
+      startProgress.value = progress.value;
+    })
     .onUpdate((event) => {
-      // Vertical swipe to expand/collapse
-      if (
-        Math.abs(event.translationY) > Math.abs(event.translationX) &&
-        Math.abs(event.translationY) > 30
-      ) {
-        if (!isExpanded && event.translationY < -50) {
-          runOnJS(expand)();
-        } else if (isExpanded && event.translationY > 50) {
-          runOnJS(collapse)();
-        }
+      if (axis.value === 0) {
+        axis.value = Math.abs(event.translationX) > Math.abs(event.translationY) ? 1 : 2;
+      }
+      if (axis.value === 2) {
+        const range = Math.max(extraRows.value, 1) * ROW_HEIGHT;
+        const next = startProgress.value + event.translationY / range;
+        progress.value = Math.min(1, Math.max(0, next));
+      } else {
+        translateX.value = event.translationX;
       }
     })
     .onEnd((event) => {
-      // Horizontal swipe to navigate
-      if (
-        Math.abs(event.translationX) > Math.abs(event.translationY) &&
-        Math.abs(event.translationX) > 60
-      ) {
-        if (!isExpanded) {
-          if (event.translationX > 60) {
-            runOnJS(handlePrevWeek)();
-          } else if (event.translationX < -60) {
-            runOnJS(handleNextWeek)();
-          }
-        } else {
-          if (event.translationX > 60) {
-            runOnJS(handlePrevMonth)();
-          } else if (event.translationX < -60) {
-            runOnJS(handleNextMonth)();
-          }
-        }
+      if (axis.value === 2) {
+        const next =
+          event.velocityY > FLING_VELOCITY
+            ? 1
+            : event.velocityY < -FLING_VELOCITY
+              ? 0
+              : progress.value > 0.5
+                ? 1
+                : 0;
+        target.value = next;
+        progress.value = withTiming(next, EXPAND_TIMING);
+        if ((next === 1) !== isExpanded) runOnJS(setIsExpanded)(next === 1);
+        return;
       }
-    });
 
-  // Linhas da grade do mês (4 a 6; semana começa na segunda).
-  const monthRows = useMemo(() => {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-    const offset = (new Date(year, month, 1).getDay() + 6) % 7;
-    const totalDays = new Date(year, month + 1, 0).getDate();
-    return Math.ceil((offset + totalDays) / 7);
-  }, [currentDate]);
-  const expandedHeight = useSharedValue(MONTH_HEADER_HEIGHT + monthRows * MONTH_ROW_HEIGHT);
-
-  useEffect(() => {
-    expandedHeight.value = withTiming(MONTH_HEADER_HEIGHT + monthRows * MONTH_ROW_HEIGHT, {
-      duration: 200,
-    });
-  }, [monthRows, expandedHeight]);
-
-  const containerStyle = useAnimatedStyle(() => {
-    const height = interpolate(
-      expandProgress.value,
-      [0, 1],
-      [COLLAPSED_HEIGHT, expandedHeight.value]
-    );
-    return { height };
-  });
-
-  const slideStyle = useAnimatedStyle(() => {
-    return { transform: [{ translateX: translateX.value }] };
-  });
-
-  const days = useMemo(() => {
-    const today = new Date();
-    const baseDate = currentDate || today;
-    const currentDay = baseDate.getDate();
-    const currentWeekDay = baseDate.getDay();
-    const daysToSubtract = currentWeekDay === 0 ? 6 : currentWeekDay - 1;
-    const weekStart = new Date(baseDate);
-    weekStart.setDate(currentDay - daysToSubtract);
-
-    return Array.from({ length: 7 }, (_, index) => {
-      const d = new Date(weekStart);
-      d.setDate(weekStart.getDate() + index);
-      return {
-        date: new Date(d),
-        number: d.getDate(),
-        name: weekdayLetters[index],
-        isToday: d.toDateString() === today.toDateString(),
-        isSelected: d.toDateString() === selectedDay.toDateString(),
-      };
-    });
-  }, [currentDate, selectedDay, weekdayLetters]);
-
-  const monthDays = useMemo(() => {
-    if (!isExpanded) return [];
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
-
-    let firstDayOfWeek = firstDay.getDay();
-    firstDayOfWeek = firstDayOfWeek === 0 ? 6 : firstDayOfWeek - 1;
-    const totalDays = lastDay.getDate();
-
-    const arr: (null | {
-      date: Date;
-      number: number;
-      isToday: boolean;
-      isSelected: boolean;
-    })[] = [];
-    for (let i = 0; i < firstDayOfWeek; i++) {
-      arr.push(null);
-    }
-    for (let i = 1; i <= totalDays; i++) {
-      const d = new Date(year, month, i);
-      arr.push({
-        date: new Date(d),
-        number: i,
-        isToday: d.toDateString() === new Date().toDateString(),
-        isSelected: d.toDateString() === selectedDay.toDateString(),
+      const dir: Direction | null =
+        event.translationX < -SWIPE_DISTANCE || event.velocityX < -SWIPE_VELOCITY
+          ? 'next'
+          : event.translationX > SWIPE_DISTANCE || event.velocityX > SWIPE_VELOCITY
+            ? 'prev'
+            : null;
+      if (!dir) {
+        translateX.value = withSpring(0, SNAP_BACK);
+        return;
+      }
+      const exit = (dir === 'next' ? -1 : 1) * width * 0.6;
+      pageOpacity.value = withTiming(0, { duration: 120 });
+      translateX.value = withTiming(exit, { duration: 120 }, (finished) => {
+        if (finished) runOnJS(turnPage)(dir, isExpanded);
       });
-    }
-    return arr;
-  }, [currentDate, selectedDay, isExpanded]);
+    });
 
-  const visibleDates = useMemo(
-    () => [
-      ...days.map((day) => day.date),
-      ...monthDays.filter((day) => day !== null).map((day) => day.date),
-    ],
-    [days, monthDays]
+  const viewportStyle = useAnimatedStyle(() => ({
+    height: ROW_HEIGHT * (1 + progress.value * extraRows.value),
+  }));
+
+  // Fechado, sobe a grade até a semana atual ficar na janela.
+  const gridStyle = useAnimatedStyle(
+    () => ({
+      transform: [
+        { translateX: translateX.value },
+        { translateY: -(1 - progress.value) * weekRow * ROW_HEIGHT },
+      ],
+      opacity: pageOpacity.value,
+    }),
+    [weekRow]
   );
-  const dotColorsFor = useDayDotColors(visibleDates);
+
+  // Dias de outros meses só esmaecem com o mês aberto; na semana, valem como qualquer dia.
+  const outsideStyle = useAnimatedStyle(() => ({
+    opacity: 1 - 0.7 * progress.value,
+  }));
+
+  const handleStyle = useAnimatedStyle(() => ({
+    width: 32 + 8 * progress.value,
+  }));
+
+  const allDates = useMemo(() => weeks.flat(), [weeks]);
+  const dotColorsFor = useDayDotColors(allDates);
+  const todayKey = new Date().toDateString();
+  const selectedKey = selectedDay.toDateString();
+  const selectedWeekday = (selectedDay.getDay() + 6) % 7;
+
+  const handleDayPress = useCallback(
+    (date: Date, isOutside: boolean) => {
+      const day = withCurrentTime(date);
+      onSelectDay(day);
+      // Aberto, tocar num dia do mês vizinho leva para aquele mês.
+      if (isExpanded && isOutside) setCurrentDate(day);
+    },
+    [onSelectDay, isExpanded, setCurrentDate]
+  );
 
   return (
-    <GestureDetector gesture={gesture}>
-      <Animated.View
-        className={cn(
-          'w-full overflow-hidden border-b border-gray-300 dark:border-gray-800',
-          className
-        )}
-        style={[containerStyle]}
-        testID={testID}>
-        <View>
-          {!isExpanded ? (
-            // ─── WEEK VIEW ───────────────────────────────────────────────────
-            <Animated.View
-              className="w-full flex-row justify-between gap-0.5 pt-4"
-              style={slideStyle} // slideStyle handles both exit/enter
-            >
-              {days.map((day) => (
-                <TouchableOpacity
-                  key={day.date.toISOString()}
-                  onPress={() => {
-                    const now = new Date();
-                    const newDate = new Date(day.date);
-                    newDate.setHours(now.getHours());
-                    onSelectDay(newDate);
-                  }}
-                  className={cn('h-16 flex-1 items-center justify-center')}
-                  testID={`${testID}-day-${day.number}`}>
-                  <Text
-                    className={cn(
-                      'mb-1 text-xs uppercase',
-                      day.isSelected ? 'text-primary' : colors.foreground
-                    )}>
-                    {day.name}
-                  </Text>
-                  <View
-                    className={cn(
-                      'h-10 w-10 items-center justify-center overflow-hidden rounded-full',
-                      day.isSelected ? 'bg-primary' : 'bg-transparent'
-                    )}>
-                    <Text
-                      variant="title3"
-                      className={cn(
-                        'text-xl font-semibold',
-                        day.isSelected
-                          ? 'text-white'
-                          : day.isToday
-                            ? 'text-primary'
-                            : colors.foreground
-                      )}>
-                      {day.number}
-                    </Text>
-                    <DayDots colors={dotColorsFor(day.date)} isSelected={day.isSelected} />
-                  </View>
-                </TouchableOpacity>
+    <View
+      className={cn('w-full border-b border-gray-300 dark:border-gray-800', className)}
+      testID={testID}>
+      <GestureDetector gesture={gesture}>
+        <View collapsable={false}>
+          <View className="w-full flex-row pt-2 pb-1">
+            {weekdayLetters.map((letter, index) => (
+              <View key={index} className="flex-1 items-center">
+                <Text
+                  className={cn(
+                    'text-xs',
+                    !isExpanded && index === selectedWeekday
+                      ? 'font-semibold text-primary'
+                      : 'text-muted-foreground'
+                  )}>
+                  {letter}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          <Animated.View className="w-full overflow-hidden" style={viewportStyle}>
+            <Animated.View style={gridStyle}>
+              {weeks.map((week) => (
+                <View
+                  key={week[0].toDateString()}
+                  className="flex-row"
+                  style={{ height: ROW_HEIGHT }}>
+                  {week.map((date) => {
+                    const key = date.toDateString();
+                    return (
+                      <DayCell
+                        key={key}
+                        date={date}
+                        isOutside={date.getMonth() !== month}
+                        isToday={key === todayKey}
+                        isSelected={key === selectedKey}
+                        dotColors={dotColorsFor(date)}
+                        outsideStyle={outsideStyle}
+                        onPress={handleDayPress}
+                        testID={testID ? `${testID}-day-${date.getDate()}` : undefined}
+                      />
+                    );
+                  })}
+                </View>
               ))}
             </Animated.View>
-          ) : (
-            // ─── MONTH VIEW (EXPANDED) ────────────────────────────────────────
-            <>
-              {/* Static weekday labels on top */}
-              <View className="my-2 w-full flex-row gap-0.5 pt-[10px]">
-                {weekdayLetters.map((name, index) => (
-                  <View key={index} className="flex-1 items-center">
-                    <Text className="text-xs uppercase">{name}</Text>
-                  </View>
-                ))}
-              </View>
+          </Animated.View>
 
-              {/* Month grid itself, wrapped in Animated.View so slideStyle applies */}
-              <Animated.View style={slideStyle}>
-                <View className="w-full">
-                  <View className="flex-row flex-wrap">
-                    {monthDays.map((day, index) => (
-                      <View key={index} className="h-14 w-[14.28%] items-center justify-center">
-                        {day && (
-                          <TouchableOpacity
-                            onPress={() => {
-                              const now = new Date();
-                              const newDate = new Date(day.date);
-                              newDate.setHours(
-                                now.getHours(),
-                                now.getMinutes(),
-                                now.getSeconds(),
-                                now.getMilliseconds()
-                              );
-                              onSelectDay(newDate);
-                            }}
-                            className="h-10 w-10 items-center justify-center"
-                            testID={`${testID}-day-${day.number}`}>
-                            <View
-                              className={cn(
-                                'h-10 w-10 items-center justify-center overflow-hidden rounded-full',
-                                day.isSelected ? 'bg-primary' : 'bg-transparent'
-                              )}>
-                              <Text
-                                className={cn(
-                                  'text-xl font-semibold',
-                                  day.isSelected
-                                    ? 'text-white'
-                                    : day.isToday
-                                      ? 'text-primary'
-                                      : colors.foreground
-                                )}>
-                                {day.number}
-                              </Text>
-                              <DayDots
-                                colors={dotColorsFor(day.date)}
-                                isSelected={day.isSelected}
-                              />
-                            </View>
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              </Animated.View>
-            </>
-          )}
+          <Pressable
+            onPress={() => setIsExpanded(!isExpanded)}
+            accessibilityRole="button"
+            accessibilityLabel={t('calendar.toggleMonth')}
+            accessibilityState={{ expanded: isExpanded }}
+            hitSlop={{ top: 4, bottom: 8, left: 40, right: 40 }}
+            className="h-5 items-center justify-center">
+            <Animated.View
+              className="h-[5px] rounded-full bg-gray-300 dark:bg-gray-700"
+              style={handleStyle}
+            />
+          </Pressable>
         </View>
-      </Animated.View>
-    </GestureDetector>
+      </GestureDetector>
+    </View>
   );
 };
+
+interface DayCellProps {
+  date: Date;
+  isOutside: boolean;
+  isToday: boolean;
+  isSelected: boolean;
+  dotColors: string[];
+  outsideStyle: ReturnType<typeof useAnimatedStyle>;
+  onPress: (date: Date, isOutside: boolean) => void;
+  testID?: string;
+}
+
+const DayCell = memo(
+  ({
+    date,
+    isOutside,
+    isToday,
+    isSelected,
+    dotColors,
+    outsideStyle,
+    onPress,
+    testID,
+  }: DayCellProps) => (
+    <Pressable
+      onPress={() => onPress(date, isOutside)}
+      className="flex-1 items-center justify-center"
+      testID={testID}>
+      <Animated.View
+        style={isOutside && !isSelected ? outsideStyle : undefined}
+        className={cn(
+          'h-10 w-10 items-center justify-center overflow-hidden rounded-full',
+          isSelected && 'bg-primary'
+        )}>
+        <Text
+          className={cn(
+            'text-xl font-semibold',
+            isSelected ? 'text-white' : isToday ? 'text-primary' : 'text-foreground'
+          )}>
+          {date.getDate()}
+        </Text>
+        <DayDots colors={dotColors} isSelected={isSelected} />
+      </Animated.View>
+    </Pressable>
+  )
+);
+DayCell.displayName = 'DayCell';

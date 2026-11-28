@@ -7,6 +7,8 @@ import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { Sheet } from '@/ui/bottom-sheet';
 import { CalendarDayView } from '../components/calendar-day-view';
 import { MonthSelector } from '../components/month-selector';
+import { MonthPickerSheet } from '../components/month-picker-sheet';
+import { TodayButton } from '../components/today-button';
 import { useCalendarStore } from '../hooks/calendar-store';
 import { CalendarClassItem, CalendarItem } from '@/types';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -131,6 +133,7 @@ export const CalendarHome = () => {
     return (
       <Container>
         <NoSubjectsCta />
+        <MonthPickerSheet />
       </Container>
     );
   }
@@ -148,6 +151,8 @@ export const CalendarHome = () => {
           day={selectedDay}
         />
       </GestureDetector>
+
+      {hasSubjects ? <TodayButton /> : null}
 
       {hasSubjects ? (
         <Fab onPress={handleAddPress} label={t('calendarItemSheet.addLabel')} />
@@ -174,6 +179,7 @@ export const CalendarHome = () => {
           />
         )}
       </Sheet>
+      <MonthPickerSheet />
     </Container>
   );
 };

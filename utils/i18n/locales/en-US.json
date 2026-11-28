@@ -912,7 +912,13 @@
     "allDay": "All day",
     "dayOf": "Day {{n}} of {{total}}",
     "continues": "continues",
-    "continuesFromPrev": "(cont.)"
+    "continuesFromPrev": "(cont.)",
+    "today": "Today",
+    "goToToday": "Go to today",
+    "prevYear": "Previous year",
+    "nextYear": "Next year",
+    "chooseMonth": "Choose month",
+    "toggleMonth": "Show the whole month"
   },
   "subjectRoom": {
     "classTitle": "Class {{group}}",

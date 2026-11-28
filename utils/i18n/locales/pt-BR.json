@@ -919,7 +919,13 @@
     "allDay": "Dia inteiro",
     "dayOf": "Dia {{n}} de {{total}}",
     "continues": "continua",
-    "continuesFromPrev": "(cont.)"
+    "continuesFromPrev": "(cont.)",
+    "today": "Hoje",
+    "goToToday": "Ir para hoje",
+    "prevYear": "Ano anterior",
+    "nextYear": "Próximo ano",
+    "chooseMonth": "Escolher mês",
+    "toggleMonth": "Mostrar o mês inteiro"
   },
   "subjectRoom": {
     "classTitle": "Turma {{group}}",

@@ -911,7 +911,13 @@
     "allDay": "Todo el día",
     "dayOf": "Día {{n}} de {{total}}",
     "continues": "continúa",
-    "continuesFromPrev": "(cont.)"
+    "continuesFromPrev": "(cont.)",
+    "today": "Hoy",
+    "goToToday": "Ir a hoy",
+    "prevYear": "Año anterior",
+    "nextYear": "Año siguiente",
+    "chooseMonth": "Elegir mes",
+    "toggleMonth": "Mostrar el mes completo"
   },
   "subjectRoom": {
     "classTitle": "Grupo {{group}}",

@@ -17,10 +17,13 @@ export default function CalendarLayout() {
   const animation = useStackAnimation('default');
   const { t } = useTranslation();
   const months = useMemo(() => t('common.months', { returnObjects: true }) as string[], [t]);
-  // Assina só o índice do mês (não o objeto Date), para trocar de dia não reconstruir o header.
+  // Assina só mês e ano (não o objeto Date), para trocar de dia não reconstruir o header.
   const monthIndex = useCalendarState((state) => state.currentDate.getMonth());
-  const isExpanded = useCalendarState((state) => state.isExpanded);
-  const setIsExpanded = useCalendarState((state) => state.setIsExpanded);
+  const year = useCalendarState((state) => state.currentDate.getFullYear());
+  const setMonthPickerOpen = useCalendarState((state) => state.setMonthPickerOpen);
+  // O ano só aparece fora do ano atual.
+  const monthLabel =
+    year === new Date().getFullYear() ? months[monthIndex] : `${months[monthIndex]} ${year}`;
   const mode = useAgendaModeStore((state) => state.mode);
   const toggleMode = useAgendaModeStore((state) => state.toggle);
   const isCalendar = mode === 'calendar';
@@ -58,8 +61,12 @@ export default function CalendarLayout() {
               ? [
                   {
                     type: 'button' as const,
-                    label: months[monthIndex],
-                    onPress: () => setIsExpanded(!isExpanded),
+                    label: monthLabel,
+                    accessibilityLabel: `${monthLabel}, ${t('calendar.chooseMonth')}`,
+                    onPress: () => {
+                      Haptics.selectionAsync();
+                      setMonthPickerOpen(true);
+                    },
                     sharesBackground: false,
                   },
                 ]
