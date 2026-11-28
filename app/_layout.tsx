@@ -20,10 +20,23 @@ import { convex } from '@/utils/convex';
 import { useConvexCustomAuth } from '@/utils/convex-auth';
 import { ReduceMotionSync } from '@/utils/reduce-motion';
 import { PostHogProvider, usePostHog } from 'posthog-react-native';
+import * as Notifications from 'expo-notifications';
 // Tela de erro traduzida, com "Tentar de novo" (o padrão do expo-router é em inglês).
 export { ErrorBoundary } from '@/ui/error-boundary';
 
 const queryClient = new QueryClient();
+
+// Push e lembretes com o app aberto aparecem como banner. Fica aqui, na carga do app: o toque
+// é tratado em `NotificationNavigator` (layout autenticado).
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
 
 // Em desenvolvimento o PostHog já roda com `disabled: true`, mas o provider lança
 // se `apiKey` for undefined. O placeholder permite iniciar o app sem .env.

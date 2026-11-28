@@ -5,7 +5,7 @@ import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { useSyncAcademicCalendar } from '@/features/calendar/hooks/use-sync-academic-calendar';
 import { useWidgetSync } from '@/features/widgets/use-widget-sync';
 import { usePushRegistration } from '@/features/notifications/use-push-registration';
-import { useNotificationNavigation } from '@/features/notifications/use-notification-navigation';
+import { NotificationNavigator } from '@/features/notifications/use-notification-navigation';
 import { useStackAnimation } from '@/utils/reduce-motion';
 import { useLocalRemindersTopUp } from '@/utils/local-reminders';
 import { useHomeCampusSync } from '@/utils/use-home-campus-sync';
@@ -20,7 +20,6 @@ export default function AppLayout() {
   useSyncAcademicCalendar();
   useWidgetSync();
   usePushRegistration();
-  useNotificationNavigation(isAuthenticated);
   useLocalRemindersTopUp();
   useMoodleSync();
   const pushAnimation = useStackAnimation('ios_from_right'); // for android
@@ -32,6 +31,7 @@ export default function AppLayout() {
 
   return (
     <>
+      <NotificationNavigator />
       <Stack screenOptions={{ animation: pushAnimation }}>
         {/* O título não aparece (sem header), mas vira o rótulo do botão voltar
           das telas empilhadas: sem ele o VoiceOver lê "(tabs)". */}

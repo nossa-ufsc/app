@@ -26,7 +26,8 @@ const CLASS_MAX = IS_IOS ? 40 : 300;
 
 const migrationStorage = new MMKV({ id: 'local-reminders' });
 const MIGRATION_KEY = 'version';
-const MIGRATION_VERSION = 2;
+// 3: lembretes passaram a levar `data.url` (tocar abre a tela certa); reagenda os antigos.
+const MIGRATION_VERSION = 3;
 
 // Rebuilds da grade, recargas e top-ups mexem no mesmo conjunto de notificações.
 // Serializa para não duplicar aulas nem cancelar o que outro acabou de agendar.
@@ -84,6 +85,7 @@ const makeRoomForPriorityReminder = async () => {
 };
 
 export const scheduleCalendarItemReminder = async (
+  itemId: string,
   title: string,
   description: string,
   date: Date,
@@ -95,12 +97,17 @@ export const scheduleCalendarItemReminder = async (
   if (!skipMakeRoom) await makeRoomForPriorityReminder();
 
   return scheduleAt(
-    { title: i18n.t('notifications.reminderTitle', { title }), body: description },
+    {
+      title: i18n.t('notifications.reminderTitle', { title }),
+      body: description,
+      data: { url: `/calendar-item?itemId=${encodeURIComponent(itemId)}` },
+    },
     notificationDate
   );
 };
 
 export const scheduleSavedEventReminder = async (
+  eventId: string,
   snapshot: SavedEvent['snapshot'],
   date: Date,
   { skipMakeRoom = false }: { skipMakeRoom?: boolean } = {}
@@ -123,7 +130,10 @@ export const scheduleSavedEventReminder = async (
       : i18n.t('notifications.eventReminderBodyNoPlace', { time });
   }
 
-  return scheduleAt({ title: snapshot.name, body }, notificationDate);
+  return scheduleAt(
+    { title: snapshot.name, body, data: { url: `/event/${encodeURIComponent(eventId)}` } },
+    notificationDate
+  );
 };
 
 /** Id determinístico por ocorrência: `class-<disparo em ms>-<matéria>`. */
@@ -143,7 +153,11 @@ const scheduleClassReminder = (item: CalendarClassItem, trigger: Date, delayMinu
     : i18n.t('notifications.classBodyNoPlace', { className, time });
 
   return scheduleAt(
-    { title: i18n.t('notifications.classTitle', { minutes: delayMinutes }), body },
+    {
+      title: i18n.t('notifications.classTitle', { minutes: delayMinutes }),
+      body,
+      data: { url: `/subject/${encodeURIComponent(item.subject.id)}` },
+    },
     trigger,
     classIdentifier(item, trigger)
   );
@@ -223,6 +237,7 @@ export const rescheduleAllLocalRemindersUnlocked = async () => {
     if (item.notificationEnabled && item.notificationDate) {
       try {
         notificationId = await scheduleCalendarItemReminder(
+          item.id,
           item.title,
           item.description || '',
           new Date(item.notificationDate),
@@ -245,6 +260,7 @@ export const rescheduleAllLocalRemindersUnlocked = async () => {
     if (saved.notificationEnabled && saved.notificationDate) {
       try {
         notificationId = await scheduleSavedEventReminder(
+          saved.eventId,
           saved.snapshot,
           new Date(saved.notificationDate),
           { skipMakeRoom: true }

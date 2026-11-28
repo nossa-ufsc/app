@@ -5,16 +5,6 @@ import { SavedEvent } from '@/types';
 import { ensureNotificationChannels } from '@/features/notifications/channels';
 import { scheduleCalendarItemReminder, scheduleSavedEventReminder } from './local-reminders';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
-
 export const useNotifications = () => {
   const [notification, setNotification] = useState<Notifications.Notification>();
   const notificationListener = useRef<Notifications.EventSubscription>(null);
@@ -29,7 +19,7 @@ export const useNotifications = () => {
       setNotification(notification);
     });
 
-    // Toque na notificação: tratado só em `useNotificationNavigation` (layout autenticado).
+    // Toque na notificação: tratado só em `NotificationNavigator` (layout autenticado).
 
     return () => {
       if (notificationListener.current) {
@@ -38,11 +28,18 @@ export const useNotifications = () => {
     };
   }, [notificationsEnabled]);
 
-  const scheduleCalendarItemNotification = (title: string, description: string, date: Date) =>
-    scheduleCalendarItemReminder(title, description, date);
+  const scheduleCalendarItemNotification = (
+    itemId: string,
+    title: string,
+    description: string,
+    date: Date
+  ) => scheduleCalendarItemReminder(itemId, title, description, date);
 
-  const scheduleSavedEventNotification = (snapshot: SavedEvent['snapshot'], date: Date) =>
-    scheduleSavedEventReminder(snapshot, date);
+  const scheduleSavedEventNotification = (
+    eventId: string,
+    snapshot: SavedEvent['snapshot'],
+    date: Date
+  ) => scheduleSavedEventReminder(eventId, snapshot, date);
 
   const cancelNotification = async (notificationId: string) => {
     console.info('Calendar Item Notification cancelled', {

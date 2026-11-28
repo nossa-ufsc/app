@@ -9,6 +9,7 @@ export const useCalendarNotifications = () => {
     if (!item.notificationEnabled) return;
 
     const notificationId = await scheduleCalendarItemNotification(
+      item.id,
       item.title,
       item.description || '',
       item.notificationDate || new Date(item.date)
@@ -21,7 +22,11 @@ export const useCalendarNotifications = () => {
   const scheduleEventNotification = async (saved: SavedEvent) => {
     if (!saved.notificationEnabled || !saved.notificationDate) return;
 
-    return await scheduleSavedEventNotification(saved.snapshot, new Date(saved.notificationDate));
+    return await scheduleSavedEventNotification(
+      saved.eventId,
+      saved.snapshot,
+      new Date(saved.notificationDate)
+    );
   };
 
   const cancelItemNotification = async (notificationId: string) => {
