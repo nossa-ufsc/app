@@ -4,11 +4,17 @@ import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-route
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
+  LinearTransition,
+} from 'react-native-reanimated';
 import { useActionSheet } from '@/ui/action-sheet';
 import { useToast } from '@/ui/toast';
 import { SwipeableRow } from '@/ui/swipeable-row';
-import { useConvexAuth, useQuery } from 'convex/react';
+import { useConvexAuth } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '@/convex/_generated/api';
@@ -21,6 +27,7 @@ import { useColorScheme } from '@/utils/use-color-scheme';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { areClassesConsecutive, timeToMinutes } from '@/utils/time-mapping';
 import { cn } from '@/utils/cn';
+import { useCachedQuery } from '@/utils/use-cached-query';
 import { useCalendar } from '@/features/calendar/hooks/use-calendar';
 import { timeAgo } from '@/features/community/utils/community';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
@@ -30,6 +37,7 @@ import { Group, Row } from '@/ui/grouped-list';
 import {
   ClassDeadlines,
   shortDate,
+  useUpcomingDeadlines,
   type ClassroomSummary,
 } from '@/features/community/components/class-deadlines';
 import { useSubjectAbsence } from '../hooks/use-subject-absence';
@@ -128,6 +136,24 @@ const byUpcoming = (a: number, b: number, now: number) => {
 
 type Place = { center?: string; room?: string };
 
+type SubjectPosts = FunctionReturnType<typeof api.posts.listSubjectPreview>;
+
+/**
+ * O que vem da Convex (sala, datas da turma e posts) chega junto: até as três
+ * respostas estarem aqui, as seções da turma mostram um esqueleto no formato
+ * esperado, e depois aparecem de uma vez, em vez de cada pedaço empurrar a tela.
+ */
+type CommunityState =
+  | { status: 'signedOut' }
+  | { status: 'loading'; expectRoom: boolean }
+  | { status: 'ready'; classroom: ClassroomSummary | null; posts: SubjectPosts };
+
+/** Seções que entram depois de a tela abrir aparecem com fade, e as de baixo deslizam. */
+const sectionMotion = {
+  entering: FadeIn.duration(200),
+  layout: LinearTransition.duration(220),
+} as const;
+
 export const SubjectDetails = () => {
   const { t } = useTranslation();
   const params = useLocalSearchParams<{ id: string }>();
@@ -140,10 +166,17 @@ export const SubjectDetails = () => {
   const [refreshing, setRefreshing] = useState(false);
   const toast = useToast();
 
-  const { isAuthenticated } = useConvexAuth();
-  const classroom = useQuery(
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  // As três em paralelo (as datas não esperam a sala) e com a última resposta
+  // guardada, então quem já abriu a matéria vê o formato certo na hora.
+  const classroom = useCachedQuery(
     api.classrooms.getClassroomSummary,
-    subject && isAuthenticated ? { subjectCode: subject.code, previewLimit: 0 } : 'skip'
+    subject ? { subjectCode: subject.code, previewLimit: 0 } : 'skip'
+  );
+  const upcoming = useUpcomingDeadlines(subject?.code);
+  const posts = useCachedQuery(
+    api.posts.listSubjectPreview,
+    subject ? { subjectCode: subject.code, limit: POSTS_PREVIEW } : 'skip'
   );
 
   const isFocused = useIsFocused();
@@ -162,6 +195,14 @@ export const SubjectDetails = () => {
   }, [isFocused, subject, moodleConnected]);
 
   if (!subjects || !subject) return null;
+
+  const community: CommunityState =
+    !isAuthenticated && !authLoading
+      ? { status: 'signedOut' }
+      : classroom === undefined || posts === undefined || (classroom && upcoming === undefined)
+        ? // Sem resposta guardada, aposta pela origem: matérias do CAGR têm sala, as manuais não.
+          { status: 'loading', expectRoom: !subject.manual }
+        : { status: 'ready', classroom, posts };
 
   // Puxa tudo do Moodle de novo, ignorando o intervalo de 30 min do sync automático.
   const handleRefresh = async () => {
@@ -303,19 +344,22 @@ export const SubjectDetails = () => {
           onOpenAnnouncements={() => announcementsSheetRef.current?.open({ mode: 'list' })}
         />
 
-        <Animated.View layout={LinearTransition.duration(220)} className="mt-6 gap-8">
-          <StatusCard subject={subject} refreshing={refreshing} />
-          <AnnouncementsSection
-            subject={subject}
-            onOpen={(item) =>
-              announcementsSheetRef.current?.open({ mode: 'item', item, fromList: false })
-            }
-          />
-          <ActivitiesSection subject={subject} classroom={isAuthenticated ? classroom : null} />
-          <GradesSection subject={subject} />
-          <CommunitySection subject={subject} classroom={isAuthenticated ? classroom : null} />
-          <MaterialsSection subject={subject} />
-        </Animated.View>
+        {/* O que já está pronto ao abrir não anima; só o que chega depois. */}
+        <LayoutAnimationConfig skipEntering>
+          <Animated.View layout={LinearTransition.duration(220)} className="mt-6 gap-8">
+            <StatusCard subject={subject} refreshing={refreshing} />
+            <AnnouncementsSection
+              subject={subject}
+              onOpen={(item) =>
+                announcementsSheetRef.current?.open({ mode: 'item', item, fromList: false })
+              }
+            />
+            <ActivitiesSection subject={subject} community={community} />
+            <GradesSection subject={subject} />
+            <CommunitySection subject={subject} community={community} />
+            <MaterialsSection subject={subject} />
+          </Animated.View>
+        </LayoutAnimationConfig>
       </ScrollView>
 
       <AnnouncementsSheet ref={announcementsSheetRef} subject={subject} />
@@ -357,7 +401,9 @@ const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boo
       />
     </Group>
   );
-  if (!showAbsences && !grades) return absencesRow;
+  if (!showAbsences && !grades) {
+    return absencesRow ? <Animated.View {...sectionMotion}>{absencesRow}</Animated.View> : null;
+  }
 
   // Acima de 25% de faltas a aprovação deixa de depender só da nota (e tem
   // professor que aprova mesmo assim), então o card não afirma "Aprovado".
@@ -375,7 +421,7 @@ const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boo
           : 'Do Moodle.';
 
   return (
-    <View>
+    <Animated.View {...sectionMotion}>
       <View
         className="flex-row overflow-hidden rounded-xl bg-card"
         style={{ borderCurve: 'continuous' }}>
@@ -398,7 +444,7 @@ const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boo
       </View>
       <Text className="mt-2 px-4 text-[13px] leading-[18px] text-muted-foreground">{footer}</Text>
       {absencesRow ? <View className="mt-6">{absencesRow}</View> : null}
-    </View>
+    </Animated.View>
   );
 };
 
@@ -642,7 +688,7 @@ const AnnouncementsSection = ({
   };
 
   return (
-    <View>
+    <Animated.View {...sectionMotion}>
       <SectionHeader
         className="px-1"
         title="Avisos"
@@ -692,7 +738,7 @@ const AnnouncementsSection = ({
           />
         ) : null}
       </Group>
-    </View>
+    </Animated.View>
   );
 };
 
@@ -849,10 +895,10 @@ const AnnouncementsSheet = ({
 
 const ActivitiesSection = ({
   subject,
-  classroom,
+  community,
 }: {
   subject: Subject;
-  classroom: ClassroomSummary | null | undefined;
+  community: CommunityState;
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -903,7 +949,7 @@ const ActivitiesSection = ({
   };
 
   return (
-    <View className="gap-8">
+    <Animated.View layout={sectionMotion.layout} className="gap-8">
       <View>
         <SectionHeader
           className="px-1"
@@ -977,10 +1023,56 @@ const ActivitiesSection = ({
         </Group>
       </View>
 
-      {classroom ? <ClassDeadlines subject={subject} /> : null}
-    </View>
+      {community.status === 'ready' && community.classroom ? (
+        <Animated.View {...sectionMotion}>
+          <ClassDeadlines subject={subject} />
+        </Animated.View>
+      ) : community.status === 'loading' && community.expectRoom ? (
+        <Animated.View layout={sectionMotion.layout}>
+          <SectionSkeleton rows={[0.6, 0.45]} footer />
+        </Animated.View>
+      ) : null}
+    </Animated.View>
   );
 };
+
+/**
+ * Esqueleto de uma seção agrupada: título e linhas no mesmo tamanho das reais,
+ * para a troca pelo conteúdo não mudar a altura da tela.
+ */
+const SectionSkeleton = ({
+  rows,
+  header = true,
+  footer = false,
+}: {
+  rows: number[];
+  header?: boolean;
+  footer?: boolean;
+}) => (
+  <SkeletonPulse>
+    {header ? (
+      <View className="mb-3 h-[22px] justify-center px-1">
+        <Bar width={120} height={15} />
+      </View>
+    ) : null}
+    <View className="overflow-hidden rounded-xl bg-card" style={{ borderCurve: 'continuous' }}>
+      {rows.map((w, idx) => (
+        <View key={idx}>
+          {idx > 0 ? <View className="ml-4 h-px bg-border" /> : null}
+          <View className="px-4 py-3">
+            <Bar width={`${w * 100}%`} height={15} />
+            <Bar width={120} height={11} className="mt-2" />
+          </View>
+        </View>
+      ))}
+    </View>
+    {footer ? (
+      <View className="mt-2 h-[18px] justify-center px-4">
+        <Bar width="70%" height={11} />
+      </View>
+    ) : null}
+  </SkeletonPulse>
+);
 
 /** "Moodle · Entregue": a origem em cinza e só o que pede ação ganha cor. */
 const MoodleStatus = ({ status }: { status?: MoodleActivity['status'] }) => {
@@ -1137,7 +1229,7 @@ const GradesSection = ({ subject }: { subject: Subject }) => {
   });
 
   return (
-    <View>
+    <Animated.View {...sectionMotion}>
       <SectionHeader className="px-1" title="Notas" detail={isFinal ? 'fechadas' : undefined} />
       <Group footer={footer}>
         {parts.some((p) => p.points !== null) ? (
@@ -1161,7 +1253,7 @@ const GradesSection = ({ subject }: { subject: Subject }) => {
           />
         )}
       </Group>
-    </View>
+    </Animated.View>
   );
 };
 
@@ -1286,7 +1378,7 @@ const MaterialsSection = ({ subject }: { subject: Subject }) => {
     router.push({ pathname: '/moodle-materials/[id]', params: { id: subject.id } });
 
   return (
-    <View>
+    <Animated.View {...sectionMotion}>
       <SectionHeader className="px-1" title="Materiais" />
       <Group>
         {allItems.slice(0, MATERIALS_PREVIEW).map((item) => (
@@ -1305,111 +1397,122 @@ const MaterialsSection = ({ subject }: { subject: Subject }) => {
           <Row title={`Ver todos os ${allItems.length}`} tint chevron onPress={openAll} />
         ) : null}
       </Group>
-    </View>
+    </Animated.View>
   );
 };
 
 const CommunitySection = ({
   subject,
-  classroom,
+  community,
 }: {
   subject: Subject;
-  classroom: ClassroomSummary | null | undefined;
+  community: CommunityState;
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const { isAuthenticated } = useConvexAuth();
-  const posts = useQuery(
-    api.posts.listSubjectPreview,
-    isAuthenticated ? { subjectCode: subject.code, limit: POSTS_PREVIEW } : 'skip'
+  const classroom = community.status === 'ready' ? community.classroom : null;
+  const header = (
+    <SectionHeader
+      className="px-1"
+      title={t('subjectRoom.title')}
+      action={classroom ? t('subjectRoom.write') : undefined}
+      onAction={() =>
+        router.push({
+          pathname: '/new-post',
+          params: { scope: 'subject', subjectCode: subject.code },
+        })
+      }
+    />
   );
-  const latest = posts ?? [];
+
+  if (community.status === 'signedOut') {
+    return (
+      <Animated.View {...sectionMotion}>
+        {header}
+        <Group>
+          <Row subtitle={t('subjectRoom.notEnrolled')} />
+        </Group>
+      </Animated.View>
+    );
+  }
+
+  if (community.status === 'loading') {
+    return (
+      <Animated.View layout={sectionMotion.layout}>
+        {header}
+        {community.expectRoom ? (
+          <View className="mb-4">
+            <SectionSkeleton header={false} rows={[0.4]} />
+          </View>
+        ) : null}
+        <SectionSkeleton header={false} rows={[0.72, 0.56]} />
+      </Animated.View>
+    );
+  }
+
+  const latest = community.posts;
   const otherCount = Math.max(0, (classroom?.classSize ?? 1) - 1);
   const openRoom = () => router.push({ pathname: '/room/[id]', params: { id: subject.id } });
-  // Logado, mas a matéria não está na grade deste semestre (ou é antiga): sem sala.
-  const noRoom = isAuthenticated && classroom === null;
+  // A matéria não está na grade deste semestre (ou é antiga): sem sala.
+  const noRoom = classroom === null;
 
   return (
-    <View>
-      <SectionHeader
-        className="px-1"
-        title={t('subjectRoom.title')}
-        action={classroom ? t('subjectRoom.write') : undefined}
-        onAction={() =>
-          router.push({
-            pathname: '/new-post',
-            params: { scope: 'subject', subjectCode: subject.code },
-          })
-        }
-      />
-      {classroom ? (
-        <View className="mb-4">
-          <Group>
+    <Animated.View layout={sectionMotion.layout}>
+      {header}
+      <Animated.View entering={sectionMotion.entering}>
+        {classroom ? (
+          <View className="mb-4">
+            <Group>
+              <Row
+                title={t('subjectRoom.classTitle', { group: classroom.classGroup })}
+                subtitle={
+                  otherCount > 0
+                    ? t('subjectRoom.classSize', { count: otherCount })
+                    : t('subjectRoom.firstInClass')
+                }
+                onPress={openRoom}
+                chevron
+              />
+            </Group>
+          </View>
+        ) : null}
+        <Group footer={noRoom && latest.length > 0 ? NO_ROOM_HINT : undefined}>
+          {latest.length === 0 ? (
+            <Row subtitle={noRoom ? NO_ROOM_HINT : t('subjectRoom.emptySubtitle')} />
+          ) : null}
+          {latest.map((post) => (
             <Row
-              title={t('subjectRoom.classTitle', { group: classroom.classGroup })}
-              subtitle={
-                otherCount > 0
-                  ? t('subjectRoom.classSize', { count: otherCount })
-                  : t('subjectRoom.firstInClass')
-              }
-              onPress={openRoom}
-              chevron
-            />
-          </Group>
-        </View>
-      ) : null}
-      <Group footer={noRoom && latest.length > 0 ? NO_ROOM_HINT : undefined}>
-        {!isAuthenticated ? <Row subtitle={t('subjectRoom.notEnrolled')} /> : null}
-        {noRoom && posts !== undefined && latest.length === 0 ? (
-          <Row subtitle={NO_ROOM_HINT} />
-        ) : null}
-        {posts === undefined && isAuthenticated ? (
-          <SkeletonPulse>
-            {[0.72, 0.56].map((w, idx) => (
-              <View key={idx} className={idx > 0 ? 'border-t border-border' : undefined}>
-                <View className="px-4 py-3">
-                  <Bar width={`${w * 100}%`} height={15} />
-                  <Bar width={120} height={11} className="mt-2" />
-                </View>
+              key={post._id}
+              title={post.title}
+              onPress={() => router.push({ pathname: '/post/[id]', params: { id: post._id } })}>
+              <View className="mt-1 flex-row items-center gap-1.5">
+                {post.author ? (
+                  <UserAvatar
+                    name={post.author.displayName}
+                    avatarUrl={post.author.avatarUrl}
+                    size={18}
+                  />
+                ) : null}
+                <Text
+                  className="shrink text-[15px] leading-5 text-muted-foreground"
+                  numberOfLines={1}>
+                  {[
+                    post.author?.displayName,
+                    t(`community.flairs.${post.flair}`),
+                    timeAgo(t, post.createdAt),
+                    t('subjectRoom.comments', { count: post.commentsCount }),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
               </View>
-            ))}
-          </SkeletonPulse>
-        ) : null}
-        {!noRoom && latest.length === 0 && posts !== undefined ? (
-          <Row subtitle={t('subjectRoom.emptySubtitle')} />
-        ) : null}
-        {latest.map((post) => (
-          <Row
-            key={post._id}
-            title={post.title}
-            onPress={() => router.push({ pathname: '/post/[id]', params: { id: post._id } })}>
-            <View className="mt-1 flex-row items-center gap-1.5">
-              {post.author ? (
-                <UserAvatar
-                  name={post.author.displayName}
-                  avatarUrl={post.author.avatarUrl}
-                  size={18}
-                />
-              ) : null}
-              <Text
-                className="shrink text-[15px] leading-5 text-muted-foreground"
-                numberOfLines={1}>
-                {[
-                  post.author?.displayName,
-                  t(`community.flairs.${post.flair}`),
-                  timeAgo(t, post.createdAt),
-                  t('subjectRoom.comments', { count: post.commentsCount }),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Text>
-            </View>
-          </Row>
-        ))}
-        {classroom && latest.length > 0 ? (
-          <Row title={t('subjectRoom.seeAll')} tint onPress={openRoom} chevron />
-        ) : null}
-      </Group>
-    </View>
+            </Row>
+          ))}
+          {classroom && latest.length > 0 ? (
+            <Row title={t('subjectRoom.seeAll')} tint onPress={openRoom} chevron />
+          ) : null}
+        </Group>
+      </Animated.View>
+    </Animated.View>
   );
 };

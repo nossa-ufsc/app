@@ -13,6 +13,7 @@ import {
 } from './convex';
 import { useEnvironmentStore } from './use-environment-store';
 import { withTimeout } from './with-timeout';
+import { clearCachedQueries } from './use-cached-query';
 import { api } from '@/convex/_generated/api';
 import { getInstallationId } from '@/features/notifications/installation-id';
 
@@ -167,6 +168,7 @@ export async function clearConvexSession() {
 
   useConvexAuthStore.getState().setSession(null);
   await persistSession(null);
+  clearCachedQueries();
 
   if (current?.refreshToken && isConvexConfigured) {
     try {

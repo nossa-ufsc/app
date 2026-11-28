@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useTranslation } from 'react-i18next';
 import { usePostHog } from 'posthog-react-native';
@@ -19,6 +19,7 @@ import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { useCalendar } from '@/features/calendar/hooks/use-calendar';
 import { MoodleBadge } from '@/features/moodle/components/moodle-badge';
 import type { Subject } from '@/types';
+import { useCachedQuery } from '@/utils/use-cached-query';
 import { communityErrorMessage } from '../utils/community';
 
 const REPORT_REASONS = ['harassment', 'sexual', 'political', 'spam', 'other'] as const;
@@ -376,18 +377,23 @@ export const DeadlineRow = memo(function DeadlineRow({
 });
 
 /**
+ * As próximas datas da turma (a prévia). Exportado para a tela da matéria pedir
+ * junto com a sala, em vez de só depois dela: com os mesmos argumentos, a Convex
+ * reaproveita a mesma assinatura e o `ClassDeadlines` já monta com os dados.
+ */
+export const useUpcomingDeadlines = (subjectCode: string | undefined) =>
+  useCachedQuery(
+    api.classrooms.listUpcomingDeadlines,
+    subjectCode ? { subjectCode, from: startOfToday().toISOString(), limit: PREVIEW_COUNT } : 'skip'
+  );
+
+/**
  * Prévia das datas compartilhadas pela turma: busca só as 3 mais próximas via query
  * dedicada (`listUpcomingDeadlines`), totalmente independente da lista de colegas.
  */
 export const ClassDeadlines = ({ subject }: { subject: Subject }) => {
   const { t } = useTranslation();
-  const { isAuthenticated } = useConvexAuth();
-  // Fixo enquanto a tela está aberta, mantendo cache estável.
-  const [from] = useState(() => startOfToday().toISOString());
-  const upcoming = useQuery(
-    api.classrooms.listUpcomingDeadlines,
-    isAuthenticated ? { subjectCode: subject.code, from, limit: PREVIEW_COUNT } : 'skip'
-  );
+  const upcoming = useUpcomingDeadlines(subject.code);
   const { isSaved, isVisible, resolveDeadline, openDeadline, swipeActions } =
     useDeadlineActions(subject);
 
