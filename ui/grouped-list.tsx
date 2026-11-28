@@ -34,6 +34,7 @@ export const Row = ({
   onPress,
   chevron,
   tint,
+  leading,
   accessory,
   children,
 }: {
@@ -44,6 +45,8 @@ export const Row = ({
   chevron?: boolean;
   /** Título em azul, para linhas que são uma ação ("Ver todos"). */
   tint?: boolean;
+  /** Ícone ou elemento antes do título. */
+  leading?: React.ReactNode;
   accessory?: React.ReactNode;
   children?: React.ReactNode;
 }) => {
@@ -54,6 +57,7 @@ export const Row = ({
       disabled={!onPress}
       onPress={onPress}
       className="active:bg-foreground/5 min-h-11 flex-row items-center gap-3 px-4 py-3">
+      {leading}
       <View className="flex-1">
         {title ? (
           <Text

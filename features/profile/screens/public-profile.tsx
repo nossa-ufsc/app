@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as DropdownMenu from 'zeego/dropdown-menu';
 import { Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useMutation as useConvexMutation, useQuery as useConvexQuery } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 
@@ -237,6 +238,9 @@ export const PublicProfileScreen = () => {
                       key={item.key}
                       title={item.label}
                       value={item.display}
+                      leading={
+                        <MaterialCommunityIcons name={item.icon} size={20} color={item.color} />
+                      }
                       chevron
                       onPress={() => {
                         Haptics.selectionAsync();
