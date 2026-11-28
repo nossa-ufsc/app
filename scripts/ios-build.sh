@@ -22,6 +22,14 @@ if [[ -f "$ENV_FILE" ]]; then
   fi
 fi
 
+# Credenciais do posthog-cli (upload de source maps/dSYM). O `eas build --local`
+# copia só o que está no git, então o .env.posthog precisa ir pelo ambiente.
+if [[ -f "$ROOT/.env.posthog" ]]; then
+  set -a
+  source "$ROOT/.env.posthog"
+  set +a
+fi
+
 eas build -p ios --profile "$PROFILE" --local
 
 if [[ "$SUBMIT" == "--submit" ]]; then

@@ -20,7 +20,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
   useEffect(() => {
     console.warn('[ErrorBoundary]', error);
-    posthog?.capture('screen_error', { message: String(error?.message ?? error) });
+    posthog?.captureException(error, { source: 'route_error_boundary' });
   }, [error, posthog]);
 
   const canGoBack = router.canGoBack();

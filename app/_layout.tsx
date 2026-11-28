@@ -64,6 +64,17 @@ export default function RootLayout() {
             host: 'https://us.i.posthog.com',
             disabled: __DEV__,
             customStorage: posthogStorage,
+            errorTracking: {
+              autocapture: {
+                uncaughtExceptions: true,
+                unhandledRejections: true,
+                // Sem console: o ErrorBoundary já manda o erro de render, e o
+                // console.error do React o duplicaria.
+                console: [],
+                nativeCrashes: true,
+                androidNdkCrashes: true,
+              },
+            },
           }}>
           <ExpoRouterScreenTracker />
           <GestureHandlerRootView style={{ flex: 1 }}>

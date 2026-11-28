@@ -31,6 +31,7 @@ android
 .env.local
 .env.apple
 .env.android
+.env.posthog
 
 # fastlane
 fastlane/report.xml
