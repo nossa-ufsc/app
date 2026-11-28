@@ -1499,7 +1499,9 @@ const CommunitySection = ({
             </View>
           </Row>
         ))}
-        {classroom ? <Row title={t('subjectRoom.seeAll')} tint onPress={openRoom} chevron /> : null}
+        {classroom && latest.length > 0 ? (
+          <Row title={t('subjectRoom.seeAll')} tint onPress={openRoom} chevron />
+        ) : null}
       </Group>
     </View>
   );

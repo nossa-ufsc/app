@@ -417,12 +417,14 @@ export const ClassDeadlines = ({ subject }: { subject: Subject }) => {
             hint={index === 0}
           />
         ))}
-        <Row
-          title={t('subjectActivities.seeAll')}
-          tint
-          chevron
-          onPress={() => router.push({ pathname: '/deadlines/[id]', params: { id: subject.id } })}
-        />
+        {preview.length > 0 || upcoming.hasMore || upcoming.hasPast ? (
+          <Row
+            title={t('subjectActivities.seeAll')}
+            tint
+            chevron
+            onPress={() => router.push({ pathname: '/deadlines/[id]', params: { id: subject.id } })}
+          />
+        ) : null}
       </Group>
     </View>
   );

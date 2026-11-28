@@ -297,10 +297,10 @@ export const listUpcomingDeadlines = query({
   handler: async (ctx, args) => {
     const viewer = await getCurrentUser(ctx);
     if (!viewer || Number.isNaN(Date.parse(args.from))) {
-      return { items: [], hasMore: false };
+      return { items: [], hasMore: false, hasPast: false };
     }
     const enrollment = await getEnrollment(ctx, viewer._id, args.subjectCode);
-    if (!enrollment) return { items: [], hasMore: false };
+    if (!enrollment) return { items: [], hasMore: false, hasPast: false };
 
     const from = new Date(args.from).toISOString();
     const limit = Math.max(1, Math.min(args.limit ?? 3, 50));
@@ -319,14 +319,27 @@ export const listUpcomingDeadlines = query({
       .order('asc')
       .take(Math.min(limit * 2 + 10, 80));
 
-    const visible = rows.filter(
-      (d) => (!d.classGroup || d.classGroup === enrollment.classGroup) && !blocked.has(d.createdBy)
-    );
+    const isVisible = (d: (typeof rows)[number]) =>
+      (!d.classGroup || d.classGroup === enrollment.classGroup) && !blocked.has(d.createdBy);
+    const visible = rows.filter(isVisible);
     const hasMore = visible.length > limit;
+    // Só para decidir se "Ver todas" leva a algo (a lista completa tem a aba "Passadas").
+    const pastRows = await ctx.db
+      .query('sharedDeadlines')
+      .withIndex('by_subject_semester_status_date', (q) =>
+        q
+          .eq('subjectCode', enrollment.subjectCode)
+          .eq('semester', enrollment.semester)
+          .eq('status', 'active')
+          .lt('date', from)
+      )
+      .order('desc')
+      .take(20);
+    const hasPast = pastRows.some(isVisible);
     const items = await Promise.all(
       visible.slice(0, limit).map((d) => presentDeadline(ctx, d, viewer._id, loadAuthor))
     );
-    return { items, hasMore };
+    return { items, hasMore, hasPast };
   },
 });
 
@@ -658,7 +671,8 @@ export const syncMoodleDeadlines = mutation({
       const parsedTime = Date.parse(raw.date);
       if (Number.isNaN(parsedTime) || parsedTime > now + 400 * DAY_MS) continue;
       const isoDate = new Date(parsedTime).toISOString();
-      const description = raw.description?.trim().slice(0, LIMITS.deadlineDescriptionMax) || undefined;
+      const description =
+        raw.description?.trim().slice(0, LIMITS.deadlineDescriptionMax) || undefined;
       const url = raw.url?.trim() || undefined;
 
       // 1) Dedup determinístico por externalId.
@@ -713,7 +727,10 @@ export const syncMoodleDeadlines = mutation({
           externalId: raw.externalId,
           url,
           date: isoDate,
-          confirmationsCount: Math.max(manualMatch.confirmationsCount, DEADLINE_CONFIRMATIONS_TO_NOTIFY),
+          confirmationsCount: Math.max(
+            manualMatch.confirmationsCount,
+            DEADLINE_CONFIRMATIONS_TO_NOTIFY
+          ),
         });
         linked++;
         continue;
