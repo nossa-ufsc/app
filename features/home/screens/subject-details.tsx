@@ -46,7 +46,7 @@ import {
   syncMoodleOverview,
   syncMoodleSubjectDetails,
 } from '@/features/moodle/hooks/use-moodle-sync';
-import { simulateMoodleGrades } from '@/features/moodle/utils/grade-simulator';
+import { PASSING_GRADE, simulateMoodleGrades } from '@/features/moodle/utils/grade-simulator';
 
 const POSTS_PREVIEW = 3;
 const NO_ROOM_HINT =
@@ -57,11 +57,24 @@ const ANNOUNCEMENTS_PREVIEW = 4;
 const ACTIVITIES_COLLAPSE_AFTER = 6;
 const ACTIVITIES_PREVIEW = 5;
 const MATERIALS_PREVIEW = 4;
-const PASSING_GRADE = 6;
 const tabular = { fontVariant: ['tabular-nums' as const] };
 
 /** Uma casa decimal com vírgula, como o Moodle e o CAGR mostram as notas. */
 const decimal = (value: number) => value.toFixed(1).replace('.', ',');
+
+/** Nota que ainda falta tirar: arredonda pra cima, pra nunca prometer menos que o necessário. */
+const neededDecimal = (value: number) => decimal(Math.ceil(value * 10 - 1e-9) / 10);
+
+/** "5,75", "7,4" e "8,0": duas casas só quando a segunda importa. */
+const gradeLabel = (value: number) => {
+  const hundredths = Math.round(value * 100);
+  return hundredths % 10 === 0
+    ? decimal(hundredths / 100)
+    : (hundredths / 100).toFixed(2).replace('.', ',');
+};
+
+/** Posição de uma nota de 0 a 10 na régua, em %. */
+const gradePosition = (value: number) => `${Math.min(100, Math.max(0, value * 10))}%` as const;
 
 /** "24,0 %" → 24. Devolve null quando o Moodle não mandou o valor. */
 const parsePercent = (raw?: string | null) => {
@@ -484,7 +497,7 @@ const GradeStat = ({
       : sim.impossible
         ? 'Não dá mais pra chegar no 6,0'
         : sim.neededOnRemaining !== null
-          ? `Precisa de ${decimal(sim.neededOnRemaining)} no resto`
+          ? `Precisa de ${neededDecimal(sim.neededOnRemaining)} no resto`
           : graded === 0
             ? 'Nada lançado ainda'
             : `${graded} de ${grades.items.length} avaliações`;
@@ -513,7 +526,7 @@ const GradeStat = ({
           />
           <View
             className="absolute -top-1 h-3 w-0.5 rounded-full bg-foreground/50"
-            style={{ left: `${PASSING_GRADE * 10}%` }}
+            style={{ left: gradePosition(PASSING_GRADE) }}
           />
         </View>
       }
@@ -1150,9 +1163,9 @@ const GradesSection = ({ subject }: { subject: Subject }) => {
       : isFinal
         ? 'Notas do semestre fechadas no Moodle.'
         : sim.alreadyPassed
-          ? 'Com o que já foi lançado, a média passa de 6,0.'
+          ? 'Com o que já foi lançado, a média já fecha 6,0.'
           : sim.neededOnRemaining !== null && !sim.impossible
-            ? `Precisa de ${decimal(sim.neededOnRemaining)} nas avaliações que faltam pra fechar 6,0.`
+            ? `Precisa de ${neededDecimal(sim.neededOnRemaining)} nas avaliações que faltam pra fechar 6,0.`
             : undefined;
 
   const toggle = (key: string) => {
@@ -1194,7 +1207,17 @@ const GradesSection = ({ subject }: { subject: Subject }) => {
     <View>
       <SectionHeader className="px-1" title="Notas" detail={isFinal ? 'fechadas' : undefined} />
       <Group footer={footer}>
-        {parts.some((p) => p.points !== null) ? <GradeComposition parts={parts} /> : null}
+        {parts.some((p) => p.points !== null) ? (
+          <GradeComposition
+            parts={parts}
+            current={
+              parseGrade(grades.rawGrade) ??
+              parseGrade(cleanGrade(grades.overviewGrade)) ??
+              sim.currentAverage
+            }
+            isFinal={isFinal}
+          />
+        ) : null}
         {rows.length > 0 ? (
           rows
         ) : (
@@ -1211,14 +1234,42 @@ const GradesSection = ({ subject }: { subject: Subject }) => {
 
 /**
  * O momento da tela: uma régua de 0 a 10 com quanto cada parte somou na média,
- * na ordem da lista logo abaixo, e o traço do 6,0. Mostra de onde veio a nota sem conta.
+ * na ordem da lista logo abaixo, a nota atual em cima e o corte de 5,75 embaixo
+ * (a UFSC arredonda pra 6,0). Mostra de onde veio a nota sem conta.
  */
-const GradeComposition = ({ parts }: { parts: GradePart[] }) => {
+const GradeComposition = ({
+  parts,
+  current,
+  isFinal,
+}: {
+  parts: GradePart[];
+  current: number | null;
+  isFinal: boolean;
+}) => {
   const brand = useBrand();
   const segments = parts.filter((p) => (p.points ?? 0) > 0);
+  const passing = current !== null && current >= PASSING_GRADE;
 
   return (
-    <View className="px-4 pt-4 pb-3">
+    <View className="px-4 pt-3 pb-3">
+      {current !== null ? (
+        <View className="mb-1 h-4">
+          <View
+            className="absolute w-16 items-center"
+            // Centrado na ponta da barra, sem sair da régua nas pontas.
+            style={{ left: gradePosition(Math.min(9.5, Math.max(0.5, current))), marginLeft: -32 }}>
+            <Text
+              className={cn(
+                'text-[13px] leading-4 font-semibold',
+                isFinal && !passing ? 'text-destructive' : 'text-foreground'
+              )}
+              style={tabular}
+              numberOfLines={1}>
+              {gradeLabel(current)}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       <View className="h-6 justify-center">
         <View className="h-2.5 flex-row overflow-hidden rounded-full bg-foreground/10">
           {segments.map((part, index) => (
@@ -1235,14 +1286,14 @@ const GradeComposition = ({ parts }: { parts: GradePart[] }) => {
         </View>
         <View
           className="absolute top-0 h-6 w-0.5 rounded-full bg-foreground/60"
-          style={{ left: `${PASSING_GRADE * 10}%` }}
+          style={{ left: gradePosition(PASSING_GRADE) }}
         />
       </View>
       <View className="mt-1 h-4">
         <Text
-          className="absolute -ml-5 w-10 text-center text-[12px] leading-4 text-muted-foreground"
-          style={[tabular, { left: `${PASSING_GRADE * 10}%` }]}>
-          6,0
+          className="absolute -ml-6 w-12 text-center text-[12px] leading-4 text-muted-foreground"
+          style={[tabular, { left: gradePosition(PASSING_GRADE) }]}>
+          {gradeLabel(PASSING_GRADE)}
         </Text>
       </View>
     </View>

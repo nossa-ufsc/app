@@ -1,3 +1,5 @@
+import { PASSING_GRADE } from '../utils/grade-simulator';
+
 const MOODLE_BASE_URL = 'https://presencial.moodle.ufsc.br';
 const MOODLE_REST_URL = `${MOODLE_BASE_URL}/webservice/rest/server.php`;
 
@@ -106,7 +108,7 @@ export interface MoodleGradesReport {
   groups: MoodleGradeGroup[];
   /** true quando todas as avaliações/categorias com peso > 0 já possuem nota lançada. */
   isFinal: boolean;
-  /** true se nota >= 6,0, false se < 6,0, null se sem nota. */
+  /** true se nota >= 5,75 (a UFSC arredonda pra 6,0), false abaixo disso, null se sem nota. */
   passed: boolean | null;
 }
 
@@ -475,7 +477,7 @@ export const getMoodleGradesReport = async (
     weightedLeaves.length > 0 &&
     weightedLeaves.every((item) => item.graderaw !== null && item.graderaw !== undefined);
 
-  const passed = rawNum !== null ? rawNum >= 6.0 : null;
+  const passed = rawNum !== null ? rawNum >= PASSING_GRADE : null;
 
   return {
     overviewGrade,

@@ -1,10 +1,16 @@
 import type { MoodleGradeGroup, MoodleGradeItem } from '../api/moodle-client';
 
+/**
+ * A UFSC arredonda a média final para o meio ponto mais próximo, então 5,75 já
+ * vira 6,0 e aprova. É esse o corte real, não o 6,0 que aparece no histórico.
+ */
+export const PASSING_GRADE = 5.75;
+
 export interface GradeSimulationInput {
   items: MoodleGradeItem[];
   /** Grupos/categorias hierárquicas do Moodle (quando disponíveis, respeita os pesos por categoria). */
   groups?: MoodleGradeGroup[];
-  /** Nota alvo (padrão UFSC: 6,0). */
+  /** Nota alvo (padrão UFSC: 5,75, que arredonda para 6,0). */
   targetGrade?: number;
   /** Notas hipotéticas digitadas pelo aluno para itens ainda sem nota (`item.id -> nota 0..10`). */
   overrides?: Record<number, number>;
@@ -43,7 +49,7 @@ const normalizeToTen = (raw: number, max: number): number => {
 export function simulateMoodleGrades({
   items,
   groups,
-  targetGrade = 6.0,
+  targetGrade = PASSING_GRADE,
   overrides = {},
 }: GradeSimulationInput): GradeSimulationResult {
   // Se há grupos hierárquicos com pesos de categoria, calcula o peso efetivo na disciplina
