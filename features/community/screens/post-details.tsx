@@ -42,7 +42,6 @@ import { ImageViewer } from '@/ui/image-viewer';
 import { SectionHeader } from '@/ui/section-header';
 import { useBrand } from '@/theme/brand';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
 import { cn } from '@/utils/cn';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
@@ -53,6 +52,8 @@ import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import type { Campus } from '@/types';
 import { openAttachment } from '../utils/open-attachment';
 import { LinkifiedText, LinkPreviewCard } from '../components/linkified-text';
+import { PostBody } from '../components/post-markdown';
+import { useGuidelinesGate } from '../hooks/use-guidelines-gate';
 import { isReduceMotionEnabled } from '@/utils/reduce-motion';
 
 type RootComment = FunctionReturnType<typeof api.comments.listRootPaginated>['page'][number];
@@ -544,6 +545,19 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
         <Text className="text-[13px] text-muted-foreground">
           {t(`community.flairs.${post.flair}`)} · {timeAgo(t, post.createdAt)}
         </Text>
+        {post.editedAt ? (
+          // "editado" leva ao histórico: quem lê vê o que mudou.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t('community.history.open')}
+            hitSlop={8}
+            onPress={() => router.push({ pathname: '/post-history', params: { id: post._id } })}
+            className="active:opacity-60">
+            <Text className="text-[13px] text-muted-foreground underline">
+              {t('community.post.edited')}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
       <Text className="mt-2 text-[22px] leading-7 font-semibold">{post.title}</Text>
 
@@ -568,9 +582,7 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
         </Pressable>
       ) : null}
 
-      {post.body ? (
-        <LinkifiedText className="mt-4 text-[17px] leading-6">{post.body}</LinkifiedText>
-      ) : null}
+      {post.body ? <PostBody body={post.body} format={post.bodyFormat} /> : null}
       {post.linkPreview ? <LinkPreviewCard preview={post.linkPreview} /> : null}
       <PostImages images={post.images} onOpen={handleOpenImage} />
       {post.images.length > 0 ? (
@@ -634,22 +646,25 @@ const CommentComposer = memo(function CommentComposer({
   const { colors } = useColorScheme();
   const brand = useBrand();
   const { bottom } = useSafeAreaInsets();
-  const { profile } = useMyProfile();
-  const acceptGuidelines = useMutation(api.users.acceptGuidelines);
+  const ensureGuidelines = useGuidelinesGate();
   const createComment = useAction(api.comments.create);
   const posthog = usePostHog();
 
   const [draft, setDraft] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const sending = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const send = async () => {
-    if (!draft.trim() || isSending) return;
-    setIsSending(true);
+    if (!draft.trim() || isSending || sending.current) return;
+    // Trava síncrona: toque duplo durante o sheet das regras não envia duas vezes.
+    sending.current = true;
     setProblem(null);
     const parentId = replyTo ? (replyTo.parentCommentId ?? replyTo._id) : undefined;
     try {
-      if (profile && !profile.acceptedGuidelinesAt) await acceptGuidelines({});
+      // Primeiro comentário neste aparelho: regras antes de enviar.
+      if (!(await ensureGuidelines())) return;
+      setIsSending(true);
       const result = await createComment({
         postId,
         parentCommentId: replyTo?._id,
@@ -667,6 +682,7 @@ const CommentComposer = memo(function CommentComposer({
     } catch (error) {
       setProblem(communityErrorMessage(t, error));
     } finally {
+      sending.current = false;
       setIsSending(false);
     }
   };
@@ -1018,17 +1034,32 @@ export const PostDetailsScreen = () => {
                   </Pressable>
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content>
-                  {post.isMine ? (
-                    <DropdownMenu.Item key="delete" destructive onSelect={deletePost}>
-                      <DropdownMenu.ItemTitle>{t('community.post.delete')}</DropdownMenu.ItemTitle>
-                    </DropdownMenu.Item>
-                  ) : (
-                    moderationMenuItems(
-                      t,
-                      (reason) => sendReport('post', postId, reason),
-                      post.author ? () => confirmBlock(post.author!._id, true) : undefined
-                    )
-                  )}
+                  {post.isMine
+                    ? [
+                        ...(post.canEdit
+                          ? [
+                              <DropdownMenu.Item
+                                key="edit"
+                                onSelect={() =>
+                                  router.push({ pathname: '/edit-post', params: { id: postId } })
+                                }>
+                                <DropdownMenu.ItemTitle>
+                                  {t('community.post.edit')}
+                                </DropdownMenu.ItemTitle>
+                              </DropdownMenu.Item>,
+                            ]
+                          : []),
+                        <DropdownMenu.Item key="delete" destructive onSelect={deletePost}>
+                          <DropdownMenu.ItemTitle>
+                            {t('community.post.delete')}
+                          </DropdownMenu.ItemTitle>
+                        </DropdownMenu.Item>,
+                      ]
+                    : moderationMenuItems(
+                        t,
+                        (reason) => sendReport('post', postId, reason),
+                        post.author ? () => confirmBlock(post.author!._id, true) : undefined
+                      )}
                 </DropdownMenu.Content>
               </DropdownMenu.Root>
             ),

@@ -1,34 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Image } from '@/ui/image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { useAction, useMutation } from 'convex/react';
+import { useAction } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 import { usePostHog } from 'posthog-react-native';
 import { ConvexError } from 'convex/values';
+import type { EnrichedMarkdownTextInputInstance } from 'react-native-enriched-markdown';
 
 import { api } from '@/convex/_generated/api';
-import { extractLinks, LINK_LIMITS } from '@/convex/lib/links';
+import { countBodyChars } from '@/convex/lib/markdown';
 import { convex } from '@/utils/convex';
 import { useConfirmDiscard } from '@/utils/use-confirm-discard';
 import { Text } from '@/ui/text';
-import { HeaderTextButton } from '@/ui/header-text-button';
-import { useBrand } from '@/theme/brand';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { CAMPUS_LABELS } from '@/features/settings/utils/const';
-import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
+import { useGuidelinesGate } from '../hooks/use-guidelines-gate';
 import { cn } from '@/utils/cn';
 import {
   ATTACHMENT_LIMITS,
@@ -46,24 +38,28 @@ import {
   uploadPostThumbnail,
   type PickedFile,
 } from '../utils/community';
+import { ToolbarIconButton } from '../components/markdown-editor';
+import {
+  BODY_MAX,
+  ComposerProblem,
+  composerTextProblem,
+  PostComposer,
+  useComposerHeader,
+} from '../components/post-composer';
 
-const TITLE_MAX = 140;
-const BODY_MAX = 4000;
 /** Abaixo da janela do cron de órfãos, com folga. */
 const UPLOAD_REUSE_MS = 45 * 60 * 1000;
 
 export const NewPostScreen = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
-  const brand = useBrand();
   const params = useLocalSearchParams<{ scope?: string; subjectCode?: string }>();
   const scope = params.scope === 'subject' && params.subjectCode ? 'subject' : 'general';
   // O post vai sempre para o fórum do campus de vínculo (o servidor decide).
   const campus = useEnvironmentStore((state) => state.homeCampus ?? state.campus);
-  const { profile } = useMyProfile();
   const createPost = useAction(api.posts.create);
   const posthog = usePostHog();
-  const acceptGuidelines = useMutation(api.users.acceptGuidelines);
+  const ensureGuidelines = useGuidelinesGate();
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -73,6 +69,14 @@ export const NewPostScreen = () => {
   /** Documentos que ficaram de fora ao escolher (tipo, tamanho ou quantidade). */
   const [refusedFiles, setRefusedFiles] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const editorRef = useRef<EnrichedMarkdownTextInputInstance>(null);
+  // Texto puro do editor: conta como o servidor (sem marcação nem espaços) e sem ler
+  // o markdown a cada tecla.
+  const [bodyPlain, setBodyPlain] = useState('');
+  const bodyLength = countBodyChars(bodyPlain);
+  const bodyTooLong = bodyLength > BODY_MAX;
+  // Trava síncrona: dois toques no mesmo quadro não disparam duas publicações.
+  const submitting = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Anexos já enviados, para a nova tentativa não reenviar. Zera após o `create`: o
   // servidor apaga os anexos de publicação recusada.
@@ -89,8 +93,7 @@ export const NewPostScreen = () => {
     title.trim().length > 0 || body.trim().length > 0 || images.length > 0 || files.length > 0;
   const { cancel, leave } = useConfirmDiscard(hasDraft);
 
-  const needsGuidelines = !!profile && !profile.acceptedGuidelinesAt;
-  const canSubmit = title.trim().length >= 3 && !isSubmitting;
+  const canSubmit = title.trim().length >= 3 && !isSubmitting && !bodyTooLong;
   const destination =
     scope === 'subject'
       ? t('community.newPost.toSubject', { code: params.subjectCode })
@@ -160,10 +163,9 @@ export const NewPostScreen = () => {
   };
 
   // Confere antes de subir anexos; limite de envio e suspensão só o servidor sabe.
-  const precheck = async (): Promise<string | null> => {
-    if (extractLinks(`${title.trim()}\n${body.trim()}`).length > LINK_LIMITS.perPost) {
-      return t('community.errors.TOO_MANY_LINKS');
-    }
+  const precheck = async (markdown: string): Promise<string | null> => {
+    const textProblem = composerTextProblem(t, { title, markdown, bodyPlain });
+    if (textProblem) return textProblem;
     if (scope === 'subject' && params.subjectCode && images.length + files.length > 0) {
       const classroom = await convex.query(api.classrooms.getClassroomSummary, {
         subjectCode: params.subjectCode,
@@ -206,13 +208,27 @@ export const NewPostScreen = () => {
   };
 
   const submit = async () => {
-    if (!canSubmit) return;
+    if (!canSubmit || submitting.current) return;
+    submitting.current = true;
+    // Primeira publicação neste aparelho: regras antes de qualquer envio. Se o aceite
+    // falhar (rede, conta suspensa), mostra o erro e libera o botão.
+    try {
+      if (!(await ensureGuidelines())) {
+        submitting.current = false;
+        return;
+      }
+    } catch (error) {
+      submitting.current = false;
+      setProblem(communityErrorMessage(t, error));
+      return;
+    }
     setIsSubmitting(true);
     setProblem(null);
     let sent = false;
     try {
-      if (needsGuidelines) await acceptGuidelines({});
-      const refused = await precheck();
+      // O editor não é controlado: lê o texto dele agora, não o último evento.
+      const markdown = (await editorRef.current?.getMarkdown()) ?? body;
+      const refused = await precheck(markdown);
       if (refused) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         setProblem(refused);
@@ -224,7 +240,7 @@ export const NewPostScreen = () => {
         scope,
         subjectCode: scope === 'subject' ? params.subjectCode : undefined,
         title,
-        body,
+        body: markdown,
         images: imageIds.length > 0 ? imageIds : undefined,
         thumb: thumbId,
         files: fileRefs.length > 0 ? fileRefs : undefined,
@@ -257,71 +273,66 @@ export const NewPostScreen = () => {
       setProblem(communityErrorMessage(t, error));
     } finally {
       if (sent) uploaded.current.clear();
+      submitting.current = false;
       setIsSubmitting(false);
       setUploadProgress(null);
     }
   };
 
+  const screenOptions = useComposerHeader({
+    title: t('community.newPost.title'),
+    actionLabel: t('community.newPost.publish'),
+    canSubmit,
+    isSubmitting,
+    onSubmit: submit,
+    onCancel: cancel,
+  });
+
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-background"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen
-        options={{
-          title: t('community.newPost.title'),
-          headerLeft: () => (
-            <Pressable
-              hitSlop={10}
-              onPress={cancel}
-              disabled={isSubmitting}
-              className={cn(isSubmitting && 'opacity-40')}>
-              <Text className="text-[17px]">{t('common.cancel')}</Text>
-            </Pressable>
-          ),
-          headerRight: () => (
-            <HeaderTextButton
-              label={t('community.newPost.publish')}
-              onPress={submit}
-              disabled={!canSubmit}
-              isLoading={isSubmitting}
+    <>
+      <Stack.Screen options={screenOptions} />
+      <PostComposer
+        editorRef={editorRef}
+        context={
+          <View className="flex-row items-center gap-1.5 px-4 pt-3">
+            <Ionicons
+              name={scope === 'subject' ? 'school-outline' : 'people-outline'}
+              size={14}
+              color={colors.grey}
             />
-          ),
-        }}
-      />
-
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pt-4 pb-16"
-        keyboardShouldPersistTaps="handled">
-        <Text className="px-4 text-[13px] text-muted-foreground">{destination}</Text>
-
-        <View className="mt-2 overflow-hidden rounded-xl bg-card">
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder={t('community.newPost.titlePlaceholder')}
-            placeholderTextColor={colors.grey}
-            maxLength={TITLE_MAX}
-            className="border-b border-border px-4 py-3 text-[17px] font-semibold text-foreground"
-          />
-          <TextInput
-            value={body}
-            onChangeText={setBody}
-            placeholder={t('community.newPost.bodyPlaceholder')}
-            placeholderTextColor={colors.grey}
-            maxLength={BODY_MAX}
-            multiline
-            textAlignVertical="top"
-            className="min-h-40 px-4 py-3 text-[17px] leading-[22px] text-foreground"
-          />
-        </View>
-
+            <Text className="text-[13px] text-muted-foreground">{destination}</Text>
+          </View>
+        }
+        title={title}
+        onChangeTitle={setTitle}
+        onChangeBody={setBody}
+        onChangeBodyPlain={setBodyPlain}
+        bodyLength={bodyLength}
+        disabled={isSubmitting}
+        toolbarTrailing={
+          <>
+            <ToolbarIconButton
+              icon="image-outline"
+              label={`${t('community.newPost.addImages')} (${images.length}/${ATTACHMENT_LIMITS.imagesPerPost})`}
+              disabled={imagesLeft <= 0 || isSubmitting}
+              onPress={pickImages}
+            />
+            {scope === 'subject' ? (
+              <ToolbarIconButton
+                icon="attach-outline"
+                label={`${t('community.newPost.addFiles')} (${files.length}/${ATTACHMENT_LIMITS.filesPerPost})`}
+                disabled={filesLeft <= 0 || isSubmitting}
+                onPress={pickFiles}
+              />
+            ) : null}
+          </>
+        }>
         {images.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            className="mt-3"
-            contentContainerClassName="gap-2">
+            className="mt-2"
+            contentContainerClassName="gap-2 px-4">
             {images.map((uri, index) => (
               <View key={`${uri}-${index}`}>
                 <Image
@@ -344,7 +355,7 @@ export const NewPostScreen = () => {
         ) : null}
 
         {files.length > 0 ? (
-          <View className="mt-3 overflow-hidden rounded-xl bg-card">
+          <View className="mx-4 mt-3 overflow-hidden rounded-xl bg-card">
             {files.map((file, index) => (
               <View
                 key={`${file.uri}-${index}`}
@@ -375,69 +386,25 @@ export const NewPostScreen = () => {
             ))}
           </View>
         ) : null}
-
-        <View className="mt-6 overflow-hidden rounded-xl bg-card">
-          <Pressable
-            onPress={pickImages}
-            disabled={imagesLeft <= 0 || isSubmitting}
-            className={cn(
-              'h-11 flex-row items-center gap-2 px-4 active:bg-foreground/5',
-              imagesLeft <= 0 && 'opacity-40'
-            )}>
-            <Ionicons name="image-outline" size={18} color={brand.ink} />
-            <Text className="flex-1 text-[17px]" style={{ color: brand.ink }}>
-              {t('community.newPost.addImages')}
-            </Text>
-            <Text className="text-[15px] text-muted-foreground">
-              {images.length}/{ATTACHMENT_LIMITS.imagesPerPost}
-            </Text>
-          </Pressable>
-          {scope === 'subject' ? (
-            <Pressable
-              onPress={pickFiles}
-              disabled={filesLeft <= 0 || isSubmitting}
-              className={cn(
-                'h-11 flex-row items-center gap-2 border-t border-border px-4 active:bg-foreground/5',
-                filesLeft <= 0 && 'opacity-40'
-              )}>
-              <Ionicons name="attach-outline" size={18} color={brand.ink} />
-              <Text className="flex-1 text-[17px]" style={{ color: brand.ink }}>
-                {t('community.newPost.addFiles')}
-              </Text>
-              <Text className="text-[15px] text-muted-foreground">
-                {files.length}/{ATTACHMENT_LIMITS.filesPerPost}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
         {refusedFiles.length > 0 ? (
-          <Text className="mt-1.5 px-4 text-[13px] leading-[18px] text-destructive">
+          <Text className="mt-2 px-4 text-[13px] leading-[18px] text-destructive">
             {t('community.newPost.filesRefused', { names: refusedFiles.join(', ') })}
           </Text>
         ) : null}
-        {scope === 'subject' ? (
+        {scope === 'subject' && files.length > 0 ? (
           <Text className="mt-1.5 px-4 text-[13px] leading-[18px] text-muted-foreground">
             {t('community.newPost.filesHint')}
           </Text>
         ) : null}
 
         {uploadProgress ? (
-          <Text className="mt-4 px-1 text-[15px] text-muted-foreground">{uploadProgress}</Text>
+          <Text className="mt-4 px-4 text-[15px] text-muted-foreground">{uploadProgress}</Text>
         ) : null}
 
         {problem ? (
-          <View className="mt-4 px-1">
-            <Text className="text-[15px] font-semibold text-destructive">
-              {t('community.newPost.notPublished')}
-            </Text>
-            <Text className="mt-0.5 text-[15px] leading-5">{problem}</Text>
-          </View>
+          <ComposerProblem title={t('community.newPost.notPublished')} message={problem} />
         ) : null}
-
-        <Text className="mt-4 px-4 text-[13px] leading-[18px] text-muted-foreground">
-          {needsGuidelines ? t('community.newPost.guidelinesFirst') : t('community.newPost.rules')}
-        </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      </PostComposer>
+    </>
   );
 };

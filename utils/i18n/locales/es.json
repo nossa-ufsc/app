@@ -123,6 +123,7 @@
       "GUIDELINES_REQUIRED": "Acepta las reglas de la comunidad para publicar.",
       "TITLE_LENGTH": "El título debe tener entre 3 y 140 caracteres.",
       "BODY_LENGTH": "El texto es demasiado largo.",
+      "INVALID_BODY": "No pudimos leer el formato de este texto. Intenta quitar parte de él.",
       "RATE_LIMITED": "Demasiadas acciones en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
       "NOT_ENROLLED": "Solo quien está matriculado en la materia puede publicar en la sala.",
       "CAMPUS_REQUIRED": "No pudimos saber tu campus. Sal y vuelve a entrar con idUFSC.",
@@ -147,7 +148,10 @@
       "ATTACHMENTS_TOO_LARGE": "Los adjuntos superan 20 MB en total. Quita alguno o compártelo como enlace de Drive.",
       "TOO_MANY_LINKS": "Demasiados enlaces: hasta 5 por post y 3 por comentario.",
       "EVENT_ENDED": "Este evento ya terminó.",
-      "ATTENDANCE_NOTICE_REQUIRED": "Abre el evento de nuevo y confirma tu asistencia."
+      "ATTENDANCE_NOTICE_REQUIRED": "Abre el evento de nuevo y confirma tu asistencia.",
+      "EDIT_CONFLICT": "Este post cambió mientras lo editabas. Ciérralo y ábrelo de nuevo para editar la versión actual.",
+      "EDIT_LIMIT": "Este post ya se editó demasiadas veces.",
+      "NOT_EDITABLE": "Este post ya no se puede editar."
     },
     "newPost": {
       "title": "Nuevo post",
@@ -157,8 +161,6 @@
       "titlePlaceholder": "Título",
       "bodyPlaceholder": "Escribe los detalles (opcional)",
       "notPublished": "Publicación no enviada",
-      "rules": "Nossa UFSC es un proyecto abierto, hecho por estudiantes y sin equipo de moderación. Para que el foro funcione, la moderación es automática y, para facilitarla, no se permiten: ofensas, contenido sexual, opiniones político-partidarias ni spam.",
-      "guidelinesFirst": "Al publicar aceptas las reglas de la comunidad. Nossa UFSC es un proyecto abierto, hecho por estudiantes y sin equipo de moderación. Por eso la moderación es automática y, para facilitarla, no se permiten: ofensas, contenido sexual, opiniones político-partidarias ni spam.",
       "addImages": "Agregar imágenes",
       "addFiles": "Adjuntar archivos",
       "filesHint": "PDF, Word, PowerPoint, Excel u OpenDocument, hasta 10 MB cada uno. ¿Archivo más grande? Pega un enlace de Drive en el texto.",
@@ -178,7 +180,9 @@
       "filesCount_other": "{{count}} archivos",
       "unavailableTitle": "Publicación no disponible",
       "deleted": "Publicación eliminada",
-      "otherCampusReadOnly": "Este post es del foro de {{campus}}. Solo quien es de allí comenta y vota."
+      "otherCampusReadOnly": "Este post es del foro de {{campus}}. Solo quien es de allí comenta y vota.",
+      "edit": "Editar post",
+      "edited": "editado"
     },
     "comment": {
       "reply": "Responder",
@@ -230,6 +234,48 @@
       "message": "Dejarás de ver sus publicaciones y comentarios en el foro y las salas. Puedes desbloquearla desde su perfil.",
       "confirm": "Bloquear",
       "done": "Persona bloqueada"
+    },
+    "markdown": {
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "strikethrough": "Tachado",
+      "heading": "Título",
+      "bulletList": "Lista",
+      "numberedList": "Lista numerada",
+      "link": "Enlace",
+      "spoiler": "Spoiler",
+      "format": "Formato",
+      "linkPlaceholder": "Pega la dirección (https://…)",
+      "linkInvalid": "Esa dirección no funciona. Usa un enlace http o https.",
+      "addLink": "OK",
+      "copy": "Copiar"
+    },
+    "guidelines": {
+      "title": "Antes de publicar",
+      "message": "Nossa UFSC lo hacen estudiantes y no tiene equipo de moderación. La moderación es automática y bloquea:",
+      "offense": "Insultos y ataques a alguien",
+      "sexual": "Contenido sexual",
+      "political": "Opiniones político-partidarias",
+      "spam": "Spam y publicidad",
+      "confirm": "Entendido"
+    },
+    "history": {
+      "title": "Historial de edición",
+      "open": "Muestra las versiones anteriores",
+      "current": "Actual · desde {{date}}",
+      "edited": "Editado el {{date}}",
+      "original": "Original · {{date}}",
+      "explainer": "Cuando alguien edita un post, la versión anterior queda aquí para que todos la vean."
+    },
+    "editPost": {
+      "title": "Editar post",
+      "save": "Guardar",
+      "saved": "Post editado",
+      "notSaved": "Edición no guardada",
+      "historyNote": "La versión anterior queda en el historial del post y aparece como editado.",
+      "graceNote": "Las correcciones en los primeros 5 minutos no aparecen como edición.",
+      "attachmentsKept_one": "El adjunto sigue en el post",
+      "attachmentsKept_other": "Los {{count}} adjuntos siguen en el post"
     }
   },
   "settings": {
@@ -477,7 +523,7 @@
       "outro": "Otros"
     },
     "addToCalendar": "Agregar al calendario",
-    "removeFromCalendar": "Quitar del calendario",
+    "removeFromCalendar": "Quitar de la agenda",
     "addedToCalendar": "Agregado al calendario",
     "removedFromCalendar": "Quitado del calendario",
     "organizerInstagram": "Instagram del organizador",
@@ -492,7 +538,11 @@
       "free": "Para todas las edades",
       "16_accompanied": "16+ o acompañado",
       "18_accompanied": "18+ o acompañado"
-    }
+    },
+    "delete": "Borrar evento",
+    "deleteTitle": "¿Borrar este evento?",
+    "deleteMessage": "Desaparece de la lista de eventos y se borran las asistencias confirmadas.",
+    "deleted": "Evento borrado"
   },
   "attendance": {
     "title": "Quién va",

@@ -1,4 +1,5 @@
 import { internalMutation, type MutationCtx } from './_generated/server';
+import { deletePostRevisions } from './posts';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { postStorageIds, releaseUpload } from './lib/uploads';
@@ -107,6 +108,8 @@ async function deletePost(ctx: MutationCtx, budget: Budget, post: Doc<'posts'>) 
   budget.left -= batch.length;
   if (saves.length > batch.length || budget.spent) return false;
 
+  // Histórico de edição: no máximo algumas dezenas de linhas por post.
+  budget.left -= await deletePostRevisions(ctx, post._id);
   for (const storageId of postStorageIds(post)) await releaseUpload(ctx, storageId);
   await ctx.db.delete(post._id);
   budget.left -= 1;

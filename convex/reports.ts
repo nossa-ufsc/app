@@ -95,6 +95,10 @@ export const reportContent = mutation({
       targetId: args.targetId,
       reason: args.reason,
       countsTowardHide: reportCounts(user),
+      // Post editado depois da denúncia: a versão denunciada continua no histórico.
+      ...(args.targetType === 'post'
+        ? { targetRevision: (target.doc as Doc<'posts'>).revision ?? 1 }
+        : {}),
       createdAt: Date.now(),
     });
 

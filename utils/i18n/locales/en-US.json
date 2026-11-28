@@ -123,6 +123,7 @@
       "GUIDELINES_REQUIRED": "Accept the community rules to post.",
       "TITLE_LENGTH": "The title must be 3 to 140 characters.",
       "BODY_LENGTH": "The text is too long.",
+      "INVALID_BODY": "We couldn't read the formatting of this text. Try removing some of it.",
       "RATE_LIMITED": "Too many actions in a short time. Wait a few minutes and try again.",
       "NOT_ENROLLED": "Only students enrolled in this subject can post in its room.",
       "CAMPUS_REQUIRED": "We couldn't tell your campus. Log out and sign in again with idUFSC.",
@@ -147,7 +148,10 @@
       "ATTACHMENTS_TOO_LARGE": "Attachments add up to more than 20 MB. Remove one or share it as a Drive link.",
       "TOO_MANY_LINKS": "Too many links: up to 5 per post and 3 per comment.",
       "EVENT_ENDED": "This event has already ended.",
-      "ATTENDANCE_NOTICE_REQUIRED": "Open the event again and confirm."
+      "ATTENDANCE_NOTICE_REQUIRED": "Open the event again and confirm.",
+      "EDIT_CONFLICT": "This post changed while you were editing. Close it and open it again to edit the current version.",
+      "EDIT_LIMIT": "This post has been edited too many times.",
+      "NOT_EDITABLE": "This post can no longer be edited."
     },
     "newPost": {
       "title": "New post",
@@ -157,8 +161,6 @@
       "titlePlaceholder": "Title",
       "bodyPlaceholder": "Add details (optional)",
       "notPublished": "Post not sent",
-      "rules": "Nossa UFSC is an open project made by students, with no moderation team. To keep the forum working, moderation is automatic, and to make that possible the following are not allowed: insults, sexual content, partisan political opinions and spam.",
-      "guidelinesFirst": "By posting you accept the community rules. Nossa UFSC is an open project made by students, with no moderation team. That is why moderation is automatic, and to make that possible the following are not allowed: insults, sexual content, partisan political opinions and spam.",
       "addImages": "Add images",
       "addFiles": "Attach files",
       "filesHint": "PDF, Word, PowerPoint, Excel or OpenDocument, up to 10 MB each. Bigger file? Paste a Drive link in the text.",
@@ -178,7 +180,9 @@
       "filesCount_other": "{{count}} files",
       "unavailableTitle": "Post unavailable",
       "deleted": "Post deleted",
-      "otherCampusReadOnly": "This post is from the {{campus}} forum. Only people from there can comment and vote."
+      "otherCampusReadOnly": "This post is from the {{campus}} forum. Only people from there can comment and vote.",
+      "edit": "Edit post",
+      "edited": "edited"
     },
     "comment": {
       "reply": "Reply",
@@ -230,6 +234,48 @@
       "message": "You will stop seeing their posts and comments in the forum and rooms. You can unblock them from their profile.",
       "confirm": "Block",
       "done": "Person blocked"
+    },
+    "markdown": {
+      "bold": "Bold",
+      "italic": "Italic",
+      "strikethrough": "Strikethrough",
+      "heading": "Heading",
+      "bulletList": "List",
+      "numberedList": "Numbered list",
+      "link": "Link",
+      "spoiler": "Spoiler",
+      "format": "Format",
+      "linkPlaceholder": "Paste the address (https://…)",
+      "linkInvalid": "That address doesn't work. Use an http or https link.",
+      "addLink": "OK",
+      "copy": "Copy"
+    },
+    "guidelines": {
+      "title": "Before you post",
+      "message": "Nossa UFSC is made by students and has no moderation team. Moderation is automatic, and it blocks:",
+      "offense": "Insults and attacks on someone",
+      "sexual": "Sexual content",
+      "political": "Partisan political opinions",
+      "spam": "Spam and ads",
+      "confirm": "Got it"
+    },
+    "history": {
+      "title": "Edit history",
+      "open": "Shows previous versions",
+      "current": "Current · since {{date}}",
+      "edited": "Edited on {{date}}",
+      "original": "Original · {{date}}",
+      "explainer": "When someone edits a post, the previous version stays here for everyone to see."
+    },
+    "editPost": {
+      "title": "Edit post",
+      "save": "Save",
+      "saved": "Post edited",
+      "notSaved": "Edit not saved",
+      "historyNote": "The previous version stays in the post's history and it shows as edited.",
+      "graceNote": "Fixes in the first 5 minutes don't show as an edit.",
+      "attachmentsKept_one": "The attachment stays on the post",
+      "attachmentsKept_other": "The {{count}} attachments stay on the post"
     }
   },
   "settings": {
@@ -492,7 +538,11 @@
       "free": "All ages",
       "16_accompanied": "16+ or accompanied",
       "18_accompanied": "18+ or accompanied"
-    }
+    },
+    "delete": "Delete event",
+    "deleteTitle": "Delete this event?",
+    "deleteMessage": "It disappears from the events list and confirmed attendances are deleted.",
+    "deleted": "Event deleted"
   },
   "attendance": {
     "title": "Who's going",

@@ -20,7 +20,7 @@ import { DEMO_ROOM_SEMESTER } from './authInternal';
 import { DEMO_REVIEWER_SUBJECTS } from './lib/cagr';
 import { computeHotScore } from './lib/community';
 import { campusValidator, linkPreviewValidator } from './validators';
-import { extractLinks } from './lib/links';
+import { escapeForMarkdown, prepareMarkdown } from './lib/markdownParse';
 import { inspectLinks, type LinkPreview } from './lib/linkSafety';
 
 const SEED_PREFIX = 'seed-';
@@ -475,8 +475,18 @@ export const seed = internalAction({
 
     // Prévia dos links dos posts, pelo mesmo caminho da publicação de verdade.
     const previews: { href: string; preview: LinkPreview }[] = [];
+    // Corpos pelo mesmo caminho da publicação (a leitura com md4c só roda em action).
+    const bodies: { markdown: string; previewText: string; firstLink: string | null }[] = [];
     for (const post of [...GENERAL_POSTS, ...SUBJECT_POSTS]) {
-      const href = extractLinks(post.body)[0];
+      const prepared = await prepareMarkdown(post.body);
+      bodies.push({
+        markdown: prepared.markdown,
+        previewText: prepared.previewText,
+        firstLink: prepared.links[0]?.href ?? null,
+      });
+    }
+
+    for (const { firstLink: href } of bodies) {
       if (!href || previews.some((p) => p.href === href)) continue;
       const { preview } = await inspectLinks([href], { withPreview: true });
       if (preview) previews.push({ href, preview });
@@ -491,6 +501,7 @@ export const seed = internalAction({
       thumbs,
       previews,
       pdf,
+      bodies,
     });
   },
 });
@@ -505,6 +516,14 @@ export const insertAll = internalMutation({
     thumbs: v.record(v.string(), v.id('_storage')),
     previews: v.array(v.object({ href: v.string(), preview: linkPreviewValidator })),
     pdf: v.id('_storage'),
+    /** Na ordem de GENERAL_POSTS e depois SUBJECT_POSTS. */
+    bodies: v.array(
+      v.object({
+        markdown: v.string(),
+        previewText: v.string(),
+        firstLink: v.union(v.string(), v.null()),
+      })
+    ),
   },
   handler: async (ctx, args) => {
     assertDev();
@@ -632,7 +651,14 @@ export const insertAll = internalMutation({
       const voters = p.voters ?? [];
       const commentsCount = countComments(p.comments);
       const imageStorageId = p.image ? args.images[p.image] : undefined;
-      const body = extra.name ? p.body.replace('{name}', extra.name) : p.body;
+      const seeded = args.bodies[[...GENERAL_POSTS, ...SUBJECT_POSTS].indexOf(p)];
+      // `{name}` sai escapado no canônico (as chaves são pontuação).
+      const body = extra.name
+        ? seeded.markdown.replace('\\{name\\}', () => escapeForMarkdown(extra.name!))
+        : seeded.markdown;
+      const previewText = extra.name
+        ? seeded.previewText.replace('{name}', extra.name)
+        : seeded.previewText;
 
       // Anexos novos: várias imagens e, nas salas, o PDF de teste.
       const attachments: NonNullable<Doc<'posts'>['attachments']> = [];
@@ -676,9 +702,11 @@ export const insertAll = internalMutation({
         authorId: users[p.by],
         title: p.title,
         body,
+        bodyFormat: 'markdown',
+        bodyText: previewText,
         imageStorageId,
         ...(attachments.length > 0 ? { attachments } : {}),
-        linkPreview: args.previews.find((l) => l.href === extractLinks(body)[0])?.preview,
+        linkPreview: args.previews.find((l) => l.href === seeded.firstLink)?.preview,
         upvotesCount: voters.length,
         commentsCount,
         hotScore: computeHotScore(voters.length, commentsCount, createdAt),

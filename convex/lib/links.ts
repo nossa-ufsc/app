@@ -20,7 +20,9 @@ const BARE_TLDS = 'com|br|org|net|edu|gov|io|dev|app|me';
 
 const LINK_RE = new RegExp(
   String.raw`(?:https?:\/\/|www\.)[^\s<>"'\`]+` +
-    String.raw`|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:${BARE_TLDS})(?![a-z0-9-])(?:[\/?#][^\s<>"'\`]*)?`,
+    // Só começa na borda de uma sequência de rótulos: sem isso, "a.a.a.a...1" é tentado
+    // a partir de cada ponto (quadrático). No meio de palavra já não valia como link.
+    String.raw`|(?<![a-z0-9.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:${BARE_TLDS})(?![a-z0-9-])(?:[\/?#][^\s<>"'\`]*)?`,
   'gi'
 );
 

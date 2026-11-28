@@ -31,6 +31,10 @@ import { EventAttendance } from '../components/event-attendance';
 import { CTA_HEIGHT, EventActionBar } from '../components/event-action-bar';
 import { useEventAttendance } from '../hooks/use-event-attendance';
 import { useActionSheet } from '@/ui/action-sheet';
+import { useMutation } from 'convex/react';
+import { api } from '@/convex/_generated/api';
+import type { Id } from '@/convex/_generated/dataModel';
+import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
 import { useToast } from '@/ui/toast';
 import { communityErrorMessage } from '@/features/community/utils/community';
 import { CAMPUS_LABELS } from '@/features/settings/utils/const';
@@ -165,6 +169,9 @@ export const EventDetails = () => {
     []
   );
   const globalToast = useToast();
+  const { profile } = useMyProfile();
+  const removeUserEvent = useMutation(api.events.removeUserEvent);
+  const deleting = useRef(false);
   const posthog = usePostHog();
 
   const saved = !!event && isEventSaved(event.id);
@@ -308,13 +315,53 @@ export const EventDetails = () => {
       <View className="flex-1 bg-background">
         <Stack.Screen options={screenOptions} />
         <EmptyState title={t('events.notFound')} subtitle={t('events.notFoundSubtitle')}>
-          <Button variant="tonal" className="mt-5" onPress={() => router.back()}>
-            {t('common.close')}
-          </Button>
+          {/* Apagado por quem criou: sem isso, o evento salvo (e o lembrete) ficaria na
+              agenda para sempre, sem jeito de tirar. */}
+          {id && isEventSaved(id) ? (
+            <Button
+              variant="tonal"
+              className="mt-5"
+              onPress={() => {
+                unsaveEvent(id);
+                router.back();
+              }}>
+              {t('events.removeFromCalendar')}
+            </Button>
+          ) : (
+            <Button variant="tonal" className="mt-5" onPress={() => router.back()}>
+              {t('common.close')}
+            </Button>
+          )}
         </EmptyState>
       </View>
     );
   }
+
+  // Quem criou o evento pode apagá-lo (eventos dos pipelines não têm dono).
+  const isMine = !!profile?._id && event.created_by.userId === profile._id;
+  const confirmDelete = async () => {
+    if (deleting.current) return;
+    const confirmed = await actionSheet.confirm({
+      title: t('events.deleteTitle'),
+      message: t('events.deleteMessage'),
+      confirmLabel: t('events.delete'),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    deleting.current = true;
+    try {
+      await removeUserEvent({ eventId: event.id as Id<'events'> });
+      if (saved) unsaveEvent(event.id);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      globalToast.show({ message: t('events.deleted'), icon: 'trash-outline' });
+      router.back();
+    } catch (error) {
+      // O toast global fica por baixo deste modal: alerta aparece por cima.
+      if (mounted.current) Alert.alert(t('common.error'), communityErrorMessage(t, error));
+    } finally {
+      deleting.current = false;
+    }
+  };
 
   const official = isOfficialEvent(event);
   const category = getEventCategory(event);
@@ -385,7 +432,7 @@ export const EventDetails = () => {
           {/* Dica de que a imagem abre em tela cheia. */}
           <View
             pointerEvents="none"
-            className="absolute bottom-3 right-3 h-8 w-8 items-center justify-center rounded-full bg-black/45">
+            className="absolute right-3 bottom-3 h-8 w-8 items-center justify-center rounded-full bg-black/45">
             <Ionicons name="expand-outline" size={16} color="white" />
           </View>
         </Pressable>
@@ -398,7 +445,7 @@ export const EventDetails = () => {
 
         <View className="px-4 pt-5">
           <View className="px-1">
-            <Text className="text-[28px] font-semibold leading-[34px]">{event.name}</Text>
+            <Text className="text-[28px] leading-[34px] font-semibold">{event.name}</Text>
             <Text className="mt-1 text-[15px] leading-5 text-muted-foreground">
               {ongoing ? (
                 <Text className="text-[15px] leading-5 text-amber-600 dark:text-amber-400">
@@ -463,7 +510,7 @@ export const EventDetails = () => {
                   {colorOpen && (
                     <ColorSwatchPicker
                       layout="row"
-                      className="pb-4 pt-1"
+                      className="pt-1 pb-4"
                       value={savedRecord.color}
                       defaultColor={getSavedEventDefaultColor(savedRecord)}
                       onChange={(c) => setSavedEventColor(event.id, c)}
@@ -496,6 +543,17 @@ export const EventDetails = () => {
               <Text className="px-1 text-[15px] leading-5 text-muted-foreground">
                 {tags.map(capitalize).join(' · ')}
               </Text>
+            )}
+
+            {isMine && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={confirmDelete}
+                className="self-center py-3 active:opacity-60">
+                <Text className="text-[17px]" style={{ color: colors.destructive }}>
+                  {t('events.delete')}
+                </Text>
+              </Pressable>
             )}
           </View>
         </View>
@@ -530,7 +588,7 @@ export const EventDetails = () => {
 /** Mesmo desenho do evento: capa 16:10, título, linha de detalhes e o grupo de data e local. */
 const EventDetailsSkeleton = () => (
   <SkeletonPulse>
-    <View className="bg-foreground/10 w-full" style={{ aspectRatio: 16 / 10 }} />
+    <View className="w-full bg-foreground/10" style={{ aspectRatio: 16 / 10 }} />
     <View className="px-4 pt-5">
       <View className="px-1">
         <Bar width="85%" height={28} radius={7} />

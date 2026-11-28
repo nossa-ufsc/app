@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -10,7 +10,7 @@ import {
 import { Stack, useLocalSearchParams } from 'expo-router';
 import type { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
-import { useAction, useMutation } from 'convex/react';
+import { useAction } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 import { usePostHog } from 'posthog-react-native';
 
@@ -21,9 +21,9 @@ import { HeaderTextButton } from '@/ui/header-text-button';
 import { SegmentedControl } from '@/ui/segmented-control';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
-import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
 import { communityErrorMessage, moderationMessage } from '../utils/community';
 import { useConfirmDiscard } from '@/utils/use-confirm-discard';
+import { useGuidelinesGate } from '../hooks/use-guidelines-gate';
 
 type DeadlineType = 'exam' | 'assignment' | 'task';
 
@@ -38,27 +38,29 @@ export const ShareDeadlineScreen = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
   const { subjectCode } = useLocalSearchParams<{ subjectCode: string }>();
-  const { profile } = useMyProfile();
   const shareDeadline = useAction(api.classrooms.shareDeadline);
   const posthog = usePostHog();
-  const acceptGuidelines = useMutation(api.users.acceptGuidelines);
+  const ensureGuidelines = useGuidelinesGate();
 
   const [type, setType] = useState<DeadlineType>('exam');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [date, setDate] = useState(defaultDate);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const canSubmit = title.trim().length >= 3 && !isSubmitting;
   const { cancel, leave } = useConfirmDiscard(!!title.trim() || !!description.trim());
 
   const submit = async () => {
-    if (!canSubmit || !subjectCode) return;
-    setIsSubmitting(true);
+    if (!canSubmit || !subjectCode || submitting.current) return;
+    // Trava síncrona: toque duplo durante o sheet das regras não envia duas vezes.
+    submitting.current = true;
     setProblem(null);
     try {
-      if (profile && !profile.acceptedGuidelinesAt) await acceptGuidelines({});
+      if (!(await ensureGuidelines())) return;
+      setIsSubmitting(true);
       const result = await shareDeadline({
         subjectCode,
         title,
@@ -77,6 +79,7 @@ export const ShareDeadlineScreen = () => {
     } catch (error) {
       setProblem(communityErrorMessage(t, error));
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -106,7 +109,7 @@ export const ShareDeadlineScreen = () => {
 
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pb-16 pt-4"
+        contentContainerClassName="px-4 pt-4 pb-16"
         keyboardShouldPersistTaps="handled">
         <Text className="px-1 text-[13px] text-muted-foreground">
           {t('shareDeadline.destination', { code: subjectCode })}
@@ -132,7 +135,7 @@ export const ShareDeadlineScreen = () => {
             maxLength={80}
             className="border-b border-border px-4 py-3 text-[17px] font-medium text-foreground"
           />
-          <View className="flex-row items-center justify-between border-b border-border py-2 pl-4 pr-2">
+          <View className="flex-row items-center justify-between border-b border-border py-2 pr-2 pl-4">
             <Text className="text-[15px]">{t('shareDeadline.date')}</Text>
             <DatePicker
               locale={getDateLocale()}
@@ -157,7 +160,7 @@ export const ShareDeadlineScreen = () => {
         </View>
 
         {problem ? (
-          <View className="border-destructive/30 bg-destructive/5 mt-4 rounded-2xl border px-4 py-3">
+          <View className="mt-4 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3">
             <Text className="text-[15px] font-medium text-destructive">
               {t('shareDeadline.notShared')}
             </Text>

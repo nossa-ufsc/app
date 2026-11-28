@@ -20,6 +20,8 @@ export const RATE_LIMITS = {
   // Por pessoa
   post: { rate: 5, period: 10 * MINUTE, capacity: 5 },
   comment: { rate: 20, period: 10 * MINUTE, capacity: 10 },
+  /** Edição de post: passa pela moderação de novo (chamada paga), como publicar. */
+  postEdit: { rate: 10, period: HOUR, capacity: 5 },
   deadline: { rate: 5, period: DAY, capacity: 3 },
   /** Toda chamada à IA de moderação, inclusive as reprovadas. */
   moderation: { rate: 40, period: HOUR, capacity: 15 },
@@ -180,7 +182,7 @@ async function takeToken(
 export async function consumeModerationBudget(
   ctx: MutationCtx,
   userId: Id<'users'>,
-  action: 'post' | 'comment' | 'deadline'
+  action: 'post' | 'postEdit' | 'comment' | 'deadline'
 ) {
   await consumeRateLimit(ctx, action, userId);
   await consumeRateLimit(ctx, 'moderation', userId);

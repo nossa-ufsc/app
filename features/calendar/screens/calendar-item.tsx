@@ -9,7 +9,6 @@ import { usePostHog } from 'posthog-react-native';
 import * as Haptics from 'expo-haptics';
 import { useAction, useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
-import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
 import { communityErrorMessage, moderationMessage } from '@/features/community/utils/community';
 import { startOfToday } from '@/features/community/components/class-deadlines';
 import { ClassShareCard, findClassMatch, type ClassIntent } from '../components/class-share-card';
@@ -27,6 +26,7 @@ import { useCalendar } from '../hooks/use-calendar';
 import { useCalendarColorPrefs } from '../hooks/use-calendar-colors';
 import { getKindDefaultColor } from '../utils/calendar-colors';
 import { ColorSwatchPicker, useColorName } from '../components/color-swatch-picker';
+import { useGuidelinesGate } from '@/features/community/hooks/use-guidelines-gate';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -109,9 +109,8 @@ export const CalendarItemScreen = () => {
       ? { subjectCode: subject.code, from: fromToday, limit: 30 }
       : 'skip'
   );
-  const { profile } = useMyProfile();
   const shareDeadline = useAction(api.classrooms.shareDeadline);
-  const acceptGuidelines = useMutation(api.users.acceptGuidelines);
+  const ensureGuidelines = useGuidelinesGate();
   const toggleConfirmation = useMutation(api.classrooms.toggleDeadlineConfirmation);
   const [classIntent, setClassIntent] = useState<ClassIntent>({ kind: 'none' });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -150,7 +149,8 @@ export const CalendarItemScreen = () => {
         return true;
       }
       if (classIntent.kind === 'share') {
-        if (profile && !profile.acceptedGuidelinesAt) await acceptGuidelines({});
+        // Primeira publicação neste aparelho: regras antes de compartilhar com a turma.
+        if (!(await ensureGuidelines())) return false;
         const result = await shareDeadline({
           subjectCode: subject.code,
           title: title.trim(),

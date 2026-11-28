@@ -1,6 +1,13 @@
 import { paginationOptsValidator } from 'convex/server';
 import { v } from 'convex/values';
-import { action, internalMutation, mutation, query, type QueryCtx } from './_generated/server';
+import {
+  action,
+  internalMutation,
+  mutation,
+  query,
+  type MutationCtx,
+  type QueryCtx,
+} from './_generated/server';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { getCurrentUser, requireCurrentUser } from './lib/auth';
@@ -14,6 +21,7 @@ import {
   fail,
   GENERAL_FLAIRS,
   getBlockedIds,
+  isBlockedEitherWay,
   getEnrollment,
   hasVoted,
   LIMITS,
@@ -40,6 +48,8 @@ import { isValidDocument, isValidImage } from './lib/verifyAttachment';
 import { generateUploadUrl } from './uploads';
 import { campusValidator, linkPreviewValidator, postAttachmentValidator } from './validators';
 import { extractLinks, LINK_LIMITS } from './lib/links';
+import { MARKDOWN_LIMITS } from './lib/markdown';
+import { prepareMarkdown, type PreparedMarkdown } from './lib/markdownParse';
 import { inspectLinks } from './lib/linkSafety';
 import { moderateImage, moderateText, type ModerationResult } from './moderation';
 
@@ -145,7 +155,12 @@ async function presentPosts(
         classGroup: post.classGroup ?? null,
         flair: post.flair,
         title: post.title,
-        body: preview ? truncate(post.body, LIMITS.previewMax) : post.body,
+        // Lista: texto puro (sem marcação, spoiler escondido). Detalhe: o markdown.
+        body: preview ? truncate(post.bodyText ?? post.body, LIMITS.previewMax) : post.body,
+        bodyFormat: post.bodyFormat ?? ('plain' as const),
+        /** Última edição marcada (fora da janela de correção); null = nunca editado. */
+        editedAt: post.editedAt ?? null,
+        revision: post.revision ?? 1,
         /** Só a primeira imagem, para versões do app anteriores aos anexos. */
         imageUrl: images[0] ?? null,
         images,
@@ -159,6 +174,8 @@ async function presentPosts(
         createdAt: post.createdAt,
         author,
         isMine: post.authorId === viewerId,
+        /** Autor, e o post no ar (oculto por denúncia não edita). */
+        canEdit: post.authorId === viewerId && post.status === 'active',
         hasVoted: voted,
         isSaved: saved,
         /** false: fórum de outro campus, só leitura (sem comentar nem votar). */
@@ -537,15 +554,20 @@ const createArgs = {
  * volta e os arquivos ficam órfãos (o cron `uploads.purgeOrphans` apaga).
  */
 export const beginCreate = internalMutation({
-  args: createArgs,
+  args: {
+    ...createArgs,
+    /** Já canônico: a action leu e conferiu o markdown antes (ver `create`). */
+    body: v.string(),
+    bodyText: v.string(),
+    bodyLinkCount: v.number(),
+  },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx);
     assertCanPublish(user);
 
     const title = args.title.trim();
-    const body = args.body.trim();
     if (title.length < LIMITS.titleMin || title.length > LIMITS.titleMax) fail('TITLE_LENGTH');
-    if (body.length > LIMITS.bodyMax) fail('BODY_LENGTH');
+    const body = args.body;
 
     const imageIds = [
       ...(args.imageStorageId ? [args.imageStorageId] : []),
@@ -563,7 +585,8 @@ export const beginCreate = internalMutation({
       fail('TOO_MANY_ATTACHMENTS');
     }
     if (files.some((file) => !documentExtension(file.name))) fail('INVALID_FILE');
-    if (extractLinks(`${title}\n${body}`).length > LINK_LIMITS.perPost) fail('TOO_MANY_LINKS');
+    if (extractLinks(title).length + args.bodyLinkCount > LINK_LIMITS.perPost)
+      fail('TOO_MANY_LINKS');
 
     let location;
     if (args.scope === 'general') {
@@ -607,7 +630,15 @@ export const beginCreate = internalMutation({
     // Teto diário de bytes por pessoa: segura quem tenta usar as salas como depósito.
     if (totalBytes > 0) await consumeRateLimit(ctx, 'attachmentBytes', user._id, totalBytes);
 
-    return { authorId: user._id, title, body, ...location, attachments };
+    return {
+      authorId: user._id,
+      title,
+      body,
+      bodyFormat: 'markdown' as const,
+      bodyText: args.bodyText,
+      ...location,
+      attachments,
+    };
   },
 });
 
@@ -622,6 +653,8 @@ export const insert = internalMutation({
     authorId: v.id('users'),
     title: v.string(),
     body: v.string(),
+    bodyFormat: v.literal('markdown'),
+    bodyText: v.string(),
     attachments: v.array(postAttachmentValidator),
     linkPreview: v.optional(linkPreviewValidator),
   },
@@ -699,9 +732,24 @@ export const create = action({
   > => {
     // Sem login, nada de apagar arquivo por id (o storage não guarda quem enviou).
     if (!(await ctx.auth.getUserIdentity())) throw new Error('UNAUTHENTICATED');
+    // O markdown que chegou nunca é gravado: só o canônico conferido (lib/markdownParse).
+    if (args.body.length > MARKDOWN_LIMITS.sourceMax) fail('BODY_LENGTH');
+    let markdown: PreparedMarkdown;
+    try {
+      markdown = await prepareMarkdown(args.body, 'post');
+    } catch {
+      return fail('INVALID_BODY');
+    }
+    if (markdown.charCount > LIMITS.bodyMax) fail('BODY_LENGTH');
+
     let prepared;
     try {
-      prepared = await ctx.runMutation(internal.posts.beginCreate, args);
+      prepared = await ctx.runMutation(internal.posts.beginCreate, {
+        ...args,
+        body: markdown.markdown,
+        bodyText: markdown.previewText,
+        bodyLinkCount: markdown.links.length,
+      });
     } catch (error) {
       // Só anexo recusado apaga na hora; os demais erros ficam para o cron de órfãos.
       if (!isUploadRejection(error)) throw error;
@@ -715,7 +763,7 @@ export const create = action({
       });
       throw error;
     }
-    const { attachments } = prepared;
+    const { attachments, ...fields } = prepared;
     const discard = async () => {
       if (attachments.length === 0) return;
       await ctx.runMutation(internal.posts.discardUploads, {
@@ -754,8 +802,17 @@ export const create = action({
       }
 
       // 2. Links: regras de golpe, Safe Browsing e prévia do primeiro (sem IA).
-      const links = await inspectLinks(extractLinks(`${prepared.title}\n${prepared.body}`), {
-        withPreview: true,
+      // Links com texto entram pelo destino: a checagem vê para onde o toque leva.
+      // Prévia só de link fora de spoiler (ela aparece aberta embaixo do post).
+      const bodyLinks = [
+        ...markdown.links.filter((link) => !link.inSpoiler),
+        ...markdown.links.filter((link) => link.inSpoiler),
+      ];
+      const titleLinks = extractLinks(prepared.title);
+      const urls = [...titleLinks, ...bodyLinks.map((link) => link.href)];
+      const links = await inspectLinks(urls, {
+        // A prévia é do primeiro endereço; se ele está num spoiler, nada de prévia.
+        withPreview: titleLinks.length > 0 || !bodyLinks[0]?.inSpoiler,
       });
       if (links.verdict) {
         await discard();
@@ -767,7 +824,8 @@ export const create = action({
       const fileNames = attachments.flatMap((a) => (a.kind === 'file' ? [a.name] : []));
       const fullText = [
         prepared.title,
-        prepared.body,
+        // Spoiler à mostra e destino de cada link: nada escondido da moderação.
+        markdown.moderationText,
         fileNames.length > 0 ? `Arquivos anexados: ${fileNames.join(', ')}` : '',
         preview
           ? `Página do link (${preview.domain}): ${preview.title}${preview.description ? ` — ${preview.description}` : ''}`
@@ -794,7 +852,8 @@ export const create = action({
       }
 
       const postId = await ctx.runMutation(internal.posts.insert, {
-        ...prepared,
+        ...fields,
+        attachments,
         scope: args.scope,
         flair: args.flair ?? text.flair ?? 'geral',
         linkPreview: preview ?? undefined,
@@ -806,6 +865,231 @@ export const create = action({
     }
   },
 });
+
+// ------------------------------------------------------------------- edição
+
+/** Correção logo depois de publicar não marca "editado" nem guarda versão. */
+const EDIT_GRACE_MS = 5 * 60 * 1000;
+/** Versões guardadas por post (cada edição passa pela moderação, que custa). */
+const MAX_REVISIONS = 20;
+
+const editArgs = {
+  postId: v.id('posts'),
+  title: v.string(),
+  body: v.string(),
+  /** Versão que o app abriu para editar: se mudou no meio, não sobrescreve. */
+  expectedRevision: v.number(),
+};
+
+async function requireEditablePost(
+  ctx: QueryCtx,
+  user: Doc<'users'>,
+  postId: Id<'posts'>,
+  expectedRevision: number
+) {
+  const post = await ctx.db.get(postId);
+  if (!post || post.authorId !== user._id) return fail('FORBIDDEN');
+  // Oculto por denúncia não edita: a edição apagaria o que foi denunciado.
+  if (post.status !== 'active') fail('NOT_EDITABLE');
+  // Saiu da matéria (ou o semestre acabou): não edita mais, mas continua podendo apagar.
+  if (!(await canAccessPost(ctx, user, post))) fail('NOT_EDITABLE');
+  if ((post.revision ?? 1) !== expectedRevision) fail('EDIT_CONFLICT');
+  return post;
+}
+
+/**
+ * Valida a edição e gasta as fichas antes da moderação (chamada paga), como `beginCreate`.
+ * `unchanged`: nada mudou, não gasta nem chama a IA.
+ */
+export const beginEdit = internalMutation({
+  args: { ...editArgs, bodyText: v.string(), bodyLinkCount: v.number() },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx);
+    assertCanPublish(user);
+    const post = await requireEditablePost(ctx, user, args.postId, args.expectedRevision);
+
+    const title = args.title.trim();
+    if (title.length < LIMITS.titleMin || title.length > LIMITS.titleMax) fail('TITLE_LENGTH');
+    if (extractLinks(title).length + args.bodyLinkCount > LINK_LIMITS.perPost)
+      fail('TOO_MANY_LINKS');
+    if (title === post.title && args.body === post.body) return { unchanged: true as const };
+
+    const revisions = await ctx.db
+      .query('postRevisions')
+      .withIndex('by_post_created', (q) => q.eq('postId', post._id))
+      .take(MAX_REVISIONS);
+    if (revisions.length >= MAX_REVISIONS) fail('EDIT_LIMIT');
+
+    await consumeModerationBudget(ctx, user._id, 'postEdit');
+    const fileNames = (post.attachments ?? []).flatMap((a) => (a.kind === 'file' ? [a.name!] : []));
+    return { unchanged: false as const, title, scope: post.scope, fileNames };
+  },
+});
+
+/** Grava a edição já aprovada. Confere de novo a versão: outra edição pode ter passado. */
+export const applyEdit = internalMutation({
+  args: {
+    ...editArgs,
+    bodyText: v.string(),
+    linkPreview: v.optional(linkPreviewValidator),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx);
+    const post = await requireEditablePost(ctx, user, args.postId, args.expectedRevision);
+    const now = Date.now();
+    const revision = (post.revision ?? 1) + 1;
+    // Correção em silêncio só logo depois de publicar e enquanto ninguém reagiu: com
+    // denúncia, comentário ou voto, toda mudança fica no histórico (a versão denunciada
+    // ou respondida não pode sumir).
+    const reported = await ctx.db
+      .query('reports')
+      .withIndex('by_target', (q) => q.eq('targetType', 'post').eq('targetId', post._id))
+      .first();
+    const silent =
+      !post.editedAt &&
+      now - post.createdAt < EDIT_GRACE_MS &&
+      !reported &&
+      post.commentsCount === 0 &&
+      post.upvotesCount === 0;
+    if (!silent) {
+      await ctx.db.insert('postRevisions', {
+        postId: post._id,
+        revision: post.revision ?? 1,
+        title: post.title,
+        body: post.body,
+        ...(post.bodyFormat ? { bodyFormat: post.bodyFormat } : {}),
+        createdAt: post.editedAt ?? post.createdAt,
+        replacedAt: now,
+      });
+    }
+    await ctx.db.patch(post._id, {
+      title: args.title.trim(),
+      body: args.body,
+      bodyFormat: 'markdown',
+      bodyText: args.bodyText,
+      linkPreview: args.linkPreview,
+      revision,
+      ...(silent ? {} : { editedAt: now }),
+      updatedAt: now,
+    });
+    return { revision, silent };
+  },
+});
+
+/**
+ * Edita título e texto de um post próprio (anexos não mudam). Passa pelo mesmo caminho
+ * da publicação: markdown canônico, checagem de links e moderação. Se reprovar, a versão
+ * no ar continua e o app mostra o motivo. A versão anterior vai para o histórico.
+ */
+export const edit = action({
+  args: editArgs,
+  handler: async (
+    ctx,
+    args
+  ): Promise<
+    | { ok: true; revision: number; silent: boolean; unchanged: boolean }
+    | { ok: false; moderation: ModerationResult }
+  > => {
+    if (!(await ctx.auth.getUserIdentity())) throw new Error('UNAUTHENTICATED');
+    if (args.body.length > MARKDOWN_LIMITS.sourceMax) fail('BODY_LENGTH');
+    let markdown: PreparedMarkdown;
+    try {
+      markdown = await prepareMarkdown(args.body, 'post');
+    } catch {
+      return fail('INVALID_BODY');
+    }
+    if (markdown.charCount > LIMITS.bodyMax) fail('BODY_LENGTH');
+
+    const begin = await ctx.runMutation(internal.posts.beginEdit, {
+      ...args,
+      body: markdown.markdown,
+      bodyText: markdown.previewText,
+      bodyLinkCount: markdown.links.length,
+    });
+    if (begin.unchanged) {
+      return { ok: true, revision: args.expectedRevision, silent: true, unchanged: true };
+    }
+
+    const bodyLinks = [
+      ...markdown.links.filter((link) => !link.inSpoiler),
+      ...markdown.links.filter((link) => link.inSpoiler),
+    ];
+    const titleLinks = extractLinks(begin.title);
+    const links = await inspectLinks([...titleLinks, ...bodyLinks.map((link) => link.href)], {
+      withPreview: titleLinks.length > 0 || !bodyLinks[0]?.inSpoiler,
+    });
+    if (links.verdict) return { ok: false, moderation: { allowed: false, rule: links.verdict } };
+    const preview = links.preview;
+
+    const fullText = [
+      begin.title,
+      markdown.moderationText,
+      begin.fileNames.length > 0 ? `Arquivos anexados: ${begin.fileNames.join(', ')}` : '',
+      preview
+        ? `Página do link (${preview.domain}): ${preview.title}${preview.description ? ` — ${preview.description}` : ''}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    // Sem `scope`: a categoria do post não muda na edição (não pergunta à IA à toa).
+    const verdict = await moderateText(fullText);
+    if (!verdict.allowed) return { ok: false, moderation: { allowed: false, rule: verdict.rule } };
+
+    const { revision, silent } = await ctx.runMutation(internal.posts.applyEdit, {
+      ...args,
+      title: begin.title,
+      body: markdown.markdown,
+      bodyText: markdown.previewText,
+      linkPreview: preview ?? undefined,
+    });
+    return { ok: true, revision, silent, unchanged: false };
+  },
+});
+
+/** Histórico de edição: versões anteriores, da mais nova para a mais antiga. */
+export const listRevisions = query({
+  args: { postId: v.string() },
+  handler: async (ctx, args) => {
+    const viewer = await getCurrentUser(ctx);
+    if (!viewer) return null;
+    const postId = ctx.db.normalizeId('posts', args.postId);
+    const post = postId ? await ctx.db.get(postId) : null;
+    if (!post || post.status !== 'active' || !(await canAccessPost(ctx, viewer, post))) return null;
+    // Bloqueio vale para o histórico também (nos dois sentidos, como no resto do fórum).
+    if (await isBlockedEitherWay(ctx, viewer._id, post.authorId)) return null;
+    const revisions = await ctx.db
+      .query('postRevisions')
+      .withIndex('by_post_created', (q) => q.eq('postId', post._id))
+      .order('desc')
+      .take(MAX_REVISIONS);
+    return {
+      current: {
+        title: post.title,
+        body: post.body,
+        bodyFormat: post.bodyFormat ?? ('plain' as const),
+        since: post.editedAt ?? post.createdAt,
+      },
+      previous: revisions.map((revision) => ({
+        _id: revision._id,
+        title: revision.title,
+        body: revision.body,
+        bodyFormat: revision.bodyFormat ?? ('plain' as const),
+        since: revision.createdAt,
+        replacedAt: revision.replacedAt,
+      })),
+    };
+  },
+});
+
+/** Apaga o histórico de edição de um post (são no máximo `MAX_REVISIONS` linhas). */
+export async function deletePostRevisions(ctx: MutationCtx, postId: Id<'posts'>) {
+  const revisions = await ctx.db
+    .query('postRevisions')
+    .withIndex('by_post_created', (q) => q.eq('postId', postId))
+    .take(MAX_REVISIONS + 10);
+  await Promise.all(revisions.map((revision) => ctx.db.delete(revision._id)));
+  return revisions.length;
+}
 
 // ---------------------------------------------------------------- interação
 
@@ -885,12 +1169,14 @@ export const remove = mutation({
     const user = await requireCurrentUser(ctx);
     const post = await ctx.db.get(args.postId);
     if (!post || post.authorId !== user._id) fail('FORBIDDEN');
-    // Quem apaga o post leva os arquivos e o texto junto.
+    // Quem apaga o post leva os arquivos, o texto e o histórico de edição junto.
     await Promise.all(postStorageIds(post!).map((storageId) => releaseUpload(ctx, storageId)));
+    await deletePostRevisions(ctx, args.postId);
     await ctx.db.patch(args.postId, {
       status: 'deleted',
       title: '',
       body: '',
+      bodyText: undefined,
       linkPreview: undefined,
       imageStorageId: undefined,
       attachments: undefined,

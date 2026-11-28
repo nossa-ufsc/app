@@ -131,6 +131,7 @@
       "GUIDELINES_REQUIRED": "Aceite as regras da comunidade para publicar.",
       "TITLE_LENGTH": "O título precisa ter entre 3 e 140 caracteres.",
       "BODY_LENGTH": "O texto está muito longo.",
+      "INVALID_BODY": "Não conseguimos ler a formatação desse texto. Tente tirar parte dela.",
       "RATE_LIMITED": "Muitas ações em pouco tempo. Espere alguns minutos e tente de novo.",
       "NOT_ENROLLED": "Só quem está matriculado na matéria pode publicar na sala.",
       "CAMPUS_REQUIRED": "Não deu pra saber seu campus. Saia e entre de novo pelo idUFSC.",
@@ -155,7 +156,10 @@
       "ATTACHMENTS_TOO_LARGE": "Os anexos passam de 20 MB no total. Tire algum ou mande como link do Drive.",
       "TOO_MANY_LINKS": "Links demais: até 5 por post e 3 por comentário.",
       "EVENT_ENDED": "Esse evento já acabou.",
-      "ATTENDANCE_NOTICE_REQUIRED": "Abra o evento de novo e confirme a presença."
+      "ATTENDANCE_NOTICE_REQUIRED": "Abra o evento de novo e confirme a presença.",
+      "EDIT_CONFLICT": "Esse post mudou enquanto você editava. Feche e abra de novo para editar a versão atual.",
+      "EDIT_LIMIT": "Esse post já foi editado muitas vezes.",
+      "NOT_EDITABLE": "Esse post não pode mais ser editado."
     },
     "newPost": {
       "title": "Novo post",
@@ -165,8 +169,6 @@
       "titlePlaceholder": "Título",
       "bodyPlaceholder": "Escreva os detalhes (opcional)",
       "notPublished": "Publicação não enviada",
-      "rules": "O Nossa UFSC é um projeto aberto, feito por estudantes e sem equipe de moderação. Para o fórum funcionar, a moderação é automática e, para facilitar, não são permitidos: ofensas, conteúdo sexual, opinião político-partidária e spam.",
-      "guidelinesFirst": "Ao publicar, você aceita as regras da comunidade. O Nossa UFSC é um projeto aberto, feito por estudantes e sem equipe de moderação. Por isso a moderação é automática e, para facilitar, não são permitidos: ofensas, conteúdo sexual, opinião político-partidária e spam.",
       "addImages": "Adicionar imagens",
       "addFiles": "Anexar arquivos",
       "filesHint": "PDF, Word, PowerPoint, Excel ou OpenDocument, até 10 MB cada. Arquivo maior? Cole o link do Drive no texto.",
@@ -186,7 +188,9 @@
       "filesCount_other": "{{count}} arquivos",
       "unavailableTitle": "Post indisponível",
       "deleted": "Post apagado",
-      "otherCampusReadOnly": "Esse post é do fórum de {{campus}}. Só quem é de lá comenta e vota."
+      "otherCampusReadOnly": "Esse post é do fórum de {{campus}}. Só quem é de lá comenta e vota.",
+      "edit": "Editar post",
+      "edited": "editado"
     },
     "comment": {
       "reply": "Responder",
@@ -238,6 +242,48 @@
       "message": "Você deixa de ver os posts e comentários dela no fórum e nas salas. Dá para desbloquear no perfil dela.",
       "confirm": "Bloquear",
       "done": "Pessoa bloqueada"
+    },
+    "markdown": {
+      "bold": "Negrito",
+      "italic": "Itálico",
+      "strikethrough": "Tachado",
+      "heading": "Título",
+      "bulletList": "Lista",
+      "numberedList": "Lista numerada",
+      "link": "Link",
+      "spoiler": "Spoiler",
+      "format": "Formatar",
+      "linkPlaceholder": "Cole o endereço (https://…)",
+      "linkInvalid": "Esse endereço não funciona. Use um link http ou https.",
+      "addLink": "OK",
+      "copy": "Copiar"
+    },
+    "guidelines": {
+      "title": "Antes de publicar",
+      "message": "O Nossa UFSC é feito por estudantes e não tem equipe de moderação. Quem modera é um sistema automático, e ele barra:",
+      "offense": "Ofensas e ataques a alguém",
+      "sexual": "Conteúdo sexual",
+      "political": "Opinião político-partidária",
+      "spam": "Spam e propaganda",
+      "confirm": "Entendi"
+    },
+    "history": {
+      "title": "Histórico de edição",
+      "open": "Mostra as versões anteriores",
+      "current": "Atual · desde {{date}}",
+      "edited": "Editado em {{date}}",
+      "original": "Original · {{date}}",
+      "explainer": "Quando alguém edita um post, a versão anterior fica aqui para todo mundo ver."
+    },
+    "editPost": {
+      "title": "Editar post",
+      "save": "Salvar",
+      "saved": "Post editado",
+      "notSaved": "Edição não salva",
+      "historyNote": "A versão anterior fica no histórico do post e ele aparece como editado.",
+      "graceNote": "Correções nos primeiros 5 minutos não aparecem como edição.",
+      "attachmentsKept_one": "O anexo continua no post",
+      "attachmentsKept_other": "Os {{count}} anexos continuam no post"
     }
   },
   "settings": {
@@ -485,7 +531,7 @@
       "outro": "Outros"
     },
     "addToCalendar": "Adicionar ao calendário",
-    "removeFromCalendar": "Remover do calendário",
+    "removeFromCalendar": "Remover da agenda",
     "addedToCalendar": "Adicionado ao calendário",
     "removedFromCalendar": "Removido do calendário",
     "organizerInstagram": "Instagram do organizador",
@@ -500,7 +546,11 @@
       "free": "Livre",
       "16_accompanied": "16+ ou acompanhado",
       "18_accompanied": "18+ ou acompanhado"
-    }
+    },
+    "delete": "Apagar evento",
+    "deleteTitle": "Apagar este evento?",
+    "deleteMessage": "Ele some da lista de eventos e as presenças confirmadas são apagadas.",
+    "deleted": "Evento apagado"
   },
   "attendance": {
     "title": "Quem vai",

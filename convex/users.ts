@@ -1,4 +1,5 @@
 import { action, internalMutation, mutation, query, type MutationCtx } from './_generated/server';
+import { deletePostRevisions } from './posts';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { v } from 'convex/values';
@@ -414,7 +415,8 @@ export const purgeUserData = internalMutation({
         stage: nextStage,
         cursor: nextCursor,
       });
-    const page = { numItems: PURGE_BATCH, cursor };
+    // Posts levam o histórico de edição junto (até 20 versões cada): lote menor.
+    const page = { numItems: stage === 'posts' ? 20 : PURGE_BATCH, cursor };
 
     if (stage === 'private') {
       // Dados só da pessoa: apagados de vez (cada lote encolhe a consulta seguinte).
@@ -487,11 +489,14 @@ export const purgeUserData = internalMutation({
           status: 'deleted',
           title: '',
           body: '',
+          bodyText: undefined,
           linkPreview: undefined,
           imageStorageId: undefined,
           attachments: undefined,
           updatedAt: Date.now(),
         });
+        // As versões anteriores também são texto da pessoa.
+        await deletePostRevisions(ctx, post._id);
       }
       await (result.isDone ? next('comments') : next('posts', result.continueCursor));
       return;

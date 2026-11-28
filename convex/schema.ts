@@ -218,7 +218,12 @@ export default defineSchema({
     flair: v.string(),
     authorId: v.id('users'),
     title: v.string(),
+    /** Markdown canônico (`lib/markdown.ts`) quando `bodyFormat` é 'markdown'; senão texto puro. */
     body: v.string(),
+    /** Ausente nos posts de texto puro, de antes do markdown. */
+    bodyFormat: v.optional(v.literal('markdown')),
+    /** Corpo sem marcação e com spoiler escondido: lista, busca e notificações. */
+    bodyText: v.optional(v.string()),
     /** Posts antigos: uma imagem só. Os novos usam `attachments`. */
     imageStorageId: v.optional(v.id('_storage')),
     /** Imagens e documentos, na ordem em que aparecem. Regras em `lib/attachmentRules`. */
@@ -229,6 +234,13 @@ export default defineSchema({
     hotScore: v.number(),
     /** Maior marco de votos já avisado ao autor (tirar e repor o voto não avisa de novo). */
     lastNotifiedMilestone: v.optional(v.number()),
+    /**
+     * Versão atual (ausente = 1). Sobe a cada edição, inclusive as da janela de correção
+     * logo depois de publicar: é o controle de concorrência entre dois aparelhos.
+     */
+    revision: v.optional(v.number()),
+    /** Última edição que aparece como "editado" (fora da janela de correção). */
+    editedAt: v.optional(v.number()),
     status: contentStatusValidator,
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -304,6 +316,23 @@ export default defineSchema({
       filterFields: ['scope', 'campus', 'subjectCode', 'status'],
     }),
 
+  /**
+   * Histórico de edição: as versões anteriores de um post (a atual fica no próprio post).
+   * Só texto; anexos não mudam na edição. Apagado junto com o post.
+   */
+  postRevisions: defineTable({
+    postId: v.id('posts'),
+    /** Número da versão (`posts.revision` de quando ela estava no ar); bate com `reports.targetRevision`. */
+    revision: v.number(),
+    title: v.string(),
+    body: v.string(),
+    bodyFormat: v.optional(v.literal('markdown')),
+    /** Quando esta versão passou a valer (publicação ou edição anterior). */
+    createdAt: v.number(),
+    /** Quando foi substituída. */
+    replacedAt: v.number(),
+  }).index('by_post_created', ['postId', 'createdAt']),
+
   comments: defineTable({
     postId: v.id('posts'),
     parentCommentId: v.optional(v.id('comments')),
@@ -357,6 +386,11 @@ export default defineSchema({
     countsTowardHide: v.optional(v.boolean()),
     /** Descartada pela moderação ao restaurar o conteúdo: deixa de contar, mas impede re-denúncia. */
     dismissedAt: v.optional(v.number()),
+    /**
+     * Post: versão que estava no ar quando a denúncia foi feita. Editar depois não apaga
+     * o que foi denunciado (as versões anteriores ficam em `postRevisions`).
+     */
+    targetRevision: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index('by_target', ['targetType', 'targetId'])

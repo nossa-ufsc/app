@@ -29,6 +29,8 @@ import type * as lib_campus from "../lib/campus.js";
 import type * as lib_community from "../lib/community.js";
 import type * as lib_linkSafety from "../lib/linkSafety.js";
 import type * as lib_links from "../lib/links.js";
+import type * as lib_markdown from "../lib/markdown.js";
+import type * as lib_markdownParse from "../lib/markdownParse.js";
 import type * as lib_pushDevices from "../lib/pushDevices.js";
 import type * as lib_pushMessages from "../lib/pushMessages.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
@@ -75,6 +77,8 @@ declare const fullApi: ApiFromModules<{
   "lib/community": typeof lib_community;
   "lib/linkSafety": typeof lib_linkSafety;
   "lib/links": typeof lib_links;
+  "lib/markdown": typeof lib_markdown;
+  "lib/markdownParse": typeof lib_markdownParse;
   "lib/pushDevices": typeof lib_pushDevices;
   "lib/pushMessages": typeof lib_pushMessages;
   "lib/rateLimit": typeof lib_rateLimit;

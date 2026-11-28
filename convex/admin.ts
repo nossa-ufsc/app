@@ -27,6 +27,7 @@ async function reportsFor(ctx: QueryCtx, targetType: TargetType | 'user', target
     details: row.details ?? null,
     counts: row.countsTowardHide !== false && !row.dismissedAt,
     reporterId: row.reporterId,
+    targetRevision: row.targetRevision ?? null,
     createdAt: new Date(row.createdAt).toISOString(),
   }));
 }
@@ -58,6 +59,13 @@ export const listHidden = internalQuery({
           authorId: post.authorId,
           title: post.title,
           body: post.body,
+          /** Versão atual; cada denúncia diz em qual versão foi feita (`targetRevision`). */
+          revision: post.revision ?? 1,
+          previousVersions: await ctx.db
+            .query('postRevisions')
+            .withIndex('by_post_created', (q) => q.eq('postId', post._id))
+            .order('desc')
+            .collect(),
           reports: await reportsFor(ctx, 'post', post._id),
         }))
       ),

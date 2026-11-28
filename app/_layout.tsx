@@ -1,6 +1,7 @@
 import '../global.css';
 import 'expo-dev-client';
 import { ActionSheetProvider } from '@/ui/action-sheet';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ToastProvider } from '@/ui/toast';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { Slot, ThemeProvider as NavThemeProvider, useSegments } from 'expo-router';
@@ -66,19 +67,22 @@ export default function RootLayout() {
           }}>
           <ExpoRouterScreenTracker />
           <GestureHandlerRootView style={{ flex: 1 }}>
-            <ConvexProviderWithAuth client={convex} useAuth={useConvexCustomAuth}>
-              <QueryClientProvider client={queryClient}>
-                <BottomSheetModalProvider>
-                  <ToastProvider>
-                    <ActionSheetProvider>
-                      <NavThemeProvider value={NAV_THEME[colorScheme]}>
-                        <Slot />
-                      </NavThemeProvider>
-                    </ActionSheetProvider>
-                  </ToastProvider>
-                </BottomSheetModalProvider>
-              </QueryClientProvider>
-            </ConvexProviderWithAuth>
+            {/* Teclado medido no nativo (Android edge-to-edge, sheets do iOS, iPad). */}
+            <KeyboardProvider>
+              <ConvexProviderWithAuth client={convex} useAuth={useConvexCustomAuth}>
+                <QueryClientProvider client={queryClient}>
+                  <BottomSheetModalProvider>
+                    <ToastProvider>
+                      <ActionSheetProvider>
+                        <NavThemeProvider value={NAV_THEME[colorScheme]}>
+                          <Slot />
+                        </NavThemeProvider>
+                      </ActionSheetProvider>
+                    </ToastProvider>
+                  </BottomSheetModalProvider>
+                </QueryClientProvider>
+              </ConvexProviderWithAuth>
+            </KeyboardProvider>
           </GestureHandlerRootView>
         </PostHogProvider>
       </I18nextProvider>

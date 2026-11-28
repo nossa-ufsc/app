@@ -575,3 +575,41 @@ export const setModerationStatus = internalMutation({
     return { updated, skipped };
   },
 });
+
+/**
+ * Quem criou o evento pode apagá-lo (pendente, aprovado ou recusado). Some das listas na
+ * hora; presenças e contadores saem em lotes logo depois. Eventos dos pipelines não têm
+ * dono e não passam por aqui.
+ */
+export const removeUserEvent = mutation({
+  args: { eventId: v.id('events') },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx);
+    const event = await ctx.db.get(args.eventId);
+    if (!event || event.source !== 'user' || event.createdByUserId !== user._id) fail('FORBIDDEN');
+    if (event!.imageStorageId) await releaseUpload(ctx, event!.imageStorageId);
+    await ctx.db.delete(args.eventId);
+    await ctx.scheduler.runAfter(0, internal.events.purgeRemovedEvent, { eventId: args.eventId });
+  },
+});
+
+const PURGE_BATCH = 200;
+
+/** Presenças e contadores de um evento apagado, em lotes (um evento cheio tem milhares). */
+export const purgeRemovedEvent = internalMutation({
+  args: { eventId: v.id('events') },
+  handler: async (ctx, args) => {
+    const attendees = await ctx.db
+      .query('eventAttendees')
+      .withIndex('by_event_created', (q) => q.eq('eventId', args.eventId))
+      .take(PURGE_BATCH);
+    const counts = await ctx.db
+      .query('eventAttendanceCounts')
+      .withIndex('by_event_course', (q) => q.eq('eventId', args.eventId))
+      .take(PURGE_BATCH);
+    await Promise.all([...attendees, ...counts].map((row) => ctx.db.delete(row._id)));
+    if (attendees.length === PURGE_BATCH || counts.length === PURGE_BATCH) {
+      await ctx.scheduler.runAfter(0, internal.events.purgeRemovedEvent, args);
+    }
+  },
+});

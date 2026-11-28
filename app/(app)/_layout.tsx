@@ -119,6 +119,18 @@ export default function AppLayout() {
           }}
         />
         <Stack.Screen
+          name="edit-post"
+          options={{
+            presentation: 'modal',
+            animation: modalAnimation,
+            gestureEnabled: false,
+          }}
+        />
+        <Stack.Screen
+          name="post-history"
+          options={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false }}
+        />
+        <Stack.Screen
           name="new-post"
           options={{
             presentation: 'modal',

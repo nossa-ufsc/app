@@ -36,6 +36,8 @@ export type ActionSheetOptions = {
   message?: string;
   /** Selo em azul com um dado concreto ("3 colegas confirmaram"). */
   badge?: { label: string; icon?: IconName };
+  /** Itens só de leitura, com ícone (regras, o que vai acontecer). */
+  points?: { label: string; icon: IconName }[];
   /** Ação principal, em botão cheio. */
   primary?: SheetAction;
   /** Demais ações, em lista agrupada. */
@@ -48,6 +50,7 @@ export type ActionSheetOptions = {
 export type ConfirmOptions = {
   title: string;
   message?: string;
+  points?: ActionSheetOptions['points'];
   confirmLabel: string;
   destructive?: boolean;
 };
@@ -93,7 +96,11 @@ export const ActionSheetProvider = ({
       Keyboard.dismiss();
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       pendingRef.current = null;
+      // Outro sheet ainda aberto (toque duplo): o anterior conta como cancelado, senão
+      // quem esperava o `confirm` dele ficaria pendurado para sempre.
+      const previousCancel = cancelRef.current;
       cancelRef.current = next.onCancel;
+      previousCancel?.();
       setOptions(next);
       sheetRef.current?.present();
     },
@@ -101,11 +108,12 @@ export const ActionSheetProvider = ({
   );
 
   const confirm = useCallback(
-    ({ title, message, confirmLabel, destructive }: ConfirmOptions) =>
+    ({ title, message, points, confirmLabel, destructive }: ConfirmOptions) =>
       new Promise<boolean>((resolve) => {
         show({
           title,
           message,
+          points,
           primary: { label: confirmLabel, destructive, onPress: () => resolve(true) },
           cancel: true,
           onCancel: () => resolve(false),
@@ -166,11 +174,11 @@ const SheetBody = ({
   const { bottom } = useSafeAreaInsets();
   const brand = useBrand();
   const { colors } = useColorScheme();
-  const { title, message, badge, primary, actions = [], cancel } = options;
+  const { title, message, badge, points, primary, actions = [], cancel } = options;
 
   return (
     <View style={{ paddingHorizontal: 20, paddingTop: 4, paddingBottom: Math.max(bottom, 16) }}>
-      {title ? <Text className="text-[22px] font-bold leading-7">{title}</Text> : null}
+      {title ? <Text className="text-[22px] leading-7 font-bold">{title}</Text> : null}
       {message ? (
         <Text className="mt-1 text-[15px] leading-5 text-muted-foreground">{message}</Text>
       ) : null}
@@ -182,6 +190,17 @@ const SheetBody = ({
           <Text className="text-[13px]" style={{ color: brand.ink }}>
             {badge.label}
           </Text>
+        </View>
+      ) : null}
+
+      {points && points.length > 0 ? (
+        <View className="mt-4 gap-3">
+          {points.map((point) => (
+            <View key={point.label} className="flex-row items-center gap-3">
+              <Ionicons name={point.icon} size={20} color={colors.grey} />
+              <Text className="flex-1 text-[15px] leading-5">{point.label}</Text>
+            </View>
+          ))}
         </View>
       ) : null}
 
