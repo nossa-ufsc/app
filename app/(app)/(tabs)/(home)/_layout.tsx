@@ -30,6 +30,20 @@ export default function HomeLayout() {
             title: '',
           }}
         />
+        <Stack.Screen
+          name="absences/[id]"
+          options={{
+            headerBackButtonDisplayMode: 'minimal',
+            title: t('absences.title'),
+            ...(Platform.OS === 'ios'
+              ? {
+                  headerTransparent: true,
+                  headerBlurEffect:
+                    Number(Platform.Version) >= 26 ? undefined : 'systemChromeMaterial',
+                }
+              : { headerStyle: { backgroundColor: colors.background } }),
+          }}
+        />
       </Stack>
       <NewsModal />
       <SemesterTransitionSheet />

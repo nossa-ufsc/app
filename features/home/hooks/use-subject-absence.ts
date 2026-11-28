@@ -44,8 +44,11 @@ export const useSubjectAbsence = (subjectId: string) => {
   const totalAbsences = hasMoodleAttendance ? officialAbsences + manualAbsences : manualAbsences;
   const remainingAbsences = Math.max(0, maxAbsences - totalAbsences);
 
+  // As escritas leem o estado atual, não o da renderização: um action sheet chama
+  // a ação só depois de fechar, e outra mudança pode ter entrado nesse meio tempo.
   const addAbsence = async (date: Date, numberOfAbsences = 1, isManual = false) => {
-    if (!subjects || !subject) return;
+    const subjects = useEnvironmentStore.getState().subjects;
+    if (!subjects?.some((s) => s.id === subjectId)) return;
 
     const newEntry: AbsenceEntry = {
       id: generateRandomId(),
@@ -68,6 +71,7 @@ export const useSubjectAbsence = (subjectId: string) => {
   };
 
   const removeAbsence = async (entryId: string) => {
+    const subjects = useEnvironmentStore.getState().subjects;
     if (!subjects) return;
 
     const updatedSubjects = subjects.map((s) => {
@@ -97,6 +101,7 @@ export const useSubjectAbsence = (subjectId: string) => {
   };
 
   const updateAbsence = async (entryId: string, count: number) => {
+    const subjects = useEnvironmentStore.getState().subjects;
     if (!subjects) return;
 
     const updatedSubjects = subjects.map((s) => {

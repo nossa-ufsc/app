@@ -15,7 +15,6 @@ import { api } from '@/convex/_generated/api';
 import { Text } from '@/ui/text';
 import { Sheet } from '@/ui/bottom-sheet';
 import { SectionHeader } from '@/ui/section-header';
-import { ProgressIndicator } from '@/ui/progress-indicator';
 import { useBrand } from '@/theme/brand';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { useColorScheme } from '@/utils/use-color-scheme';
@@ -26,14 +25,14 @@ import { useCalendar } from '@/features/calendar/hooks/use-calendar';
 import { timeAgo } from '@/features/community/utils/community';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
 import type { CalendarItem, Subject } from '@/types';
-import { AbsenceSheet } from '../components/absence-sheet';
+import { AbsenceStat, Stat, tabular } from '../components/absence-stat';
 import { Group, Row } from '@/ui/grouped-list';
 import {
   ClassDeadlines,
   shortDate,
   type ClassroomSummary,
 } from '@/features/community/components/class-deadlines';
-import { getAbsenceRisk, useSubjectAbsence } from '../hooks/use-subject-absence';
+import { useSubjectAbsence } from '../hooks/use-subject-absence';
 import { SkeletonBlock as Bar, SkeletonPulse } from '@/ui/skeleton';
 import {
   MOODLE_URLS,
@@ -57,7 +56,6 @@ const ANNOUNCEMENTS_PREVIEW = 4;
 const ACTIVITIES_COLLAPSE_AFTER = 6;
 const ACTIVITIES_PREVIEW = 5;
 const MATERIALS_PREVIEW = 4;
-const tabular = { fontVariant: ['tabular-nums' as const] };
 
 /** Uma casa decimal com vírgula, como o Moodle e o CAGR mostram as notas. */
 const decimal = (value: number) => value.toFixed(1).replace('.', ',');
@@ -99,18 +97,6 @@ const parseGrade = (raw?: string | null) => {
   return Number.isFinite(value) ? value : null;
 };
 
-const riskText = {
-  high: 'text-destructive',
-  medium: 'text-yellow-600 dark:text-yellow-500',
-  low: 'text-muted-foreground',
-} as const;
-
-const riskFill = {
-  high: 'bg-destructive',
-  medium: 'bg-yellow-500',
-  low: 'bg-primary',
-} as const;
-
 /** O CAGR lista cada aula de 50 min separada; aqui viram blocos contínuos por dia. */
 const mergeSchedule = (schedule: Subject['schedule']) =>
   [...schedule]
@@ -149,8 +135,6 @@ export const SubjectDetails = () => {
   const { colors } = useColorScheme();
   const subjects = useEnvironmentStore((state) => state.subjects);
   const subject = subjects?.find((s) => s.id === params.id);
-  const { addAbsence } = useSubjectAbsence(params.id);
-  const absenceSheetRef = useRef<BottomSheetModal>(null);
   const { show: showActionSheet } = useActionSheet();
   const announcementsSheetRef = useRef<AnnouncementsSheetHandle>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -330,22 +314,11 @@ export const SubjectDetails = () => {
           <ActivitiesSection subject={subject} classroom={isAuthenticated ? classroom : null} />
           <GradesSection subject={subject} />
           <CommunitySection subject={subject} classroom={isAuthenticated ? classroom : null} />
-          <AbsencesSection subject={subject} onAdd={() => absenceSheetRef.current?.present()} />
           <MaterialsSection subject={subject} />
         </Animated.View>
       </ScrollView>
 
       <AnnouncementsSheet ref={announcementsSheetRef} subject={subject} />
-
-      <Sheet
-        onAnimate={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-        ref={absenceSheetRef}
-        enableDynamicSizing>
-        <AbsenceSheet
-          onSubmit={(date, count) => addAbsence(date, count, true)}
-          onClose={() => absenceSheetRef.current?.dismiss()}
-        />
-      </Sheet>
     </>
   );
 };
@@ -353,10 +326,11 @@ export const SubjectDetails = () => {
 /**
  * O resumo da matéria: faltas contra o limite e a nota contra o 6,0. É o que o
  * aluno abre a tela para saber, então vem antes de tudo e mostra um número só
- * por lado. O detalhe de cada um fica nas seções de Faltas e Notas.
+ * por lado. Tocar nas faltas abre a tela de faltas; o detalhe da nota fica na seção de Notas.
  */
 const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boolean }) => {
   const { t } = useTranslation();
+  const router = useRouter();
   const { totalAbsences, maxAbsences, remainingAbsences, totalClasses, hasMoodleAttendance } =
     useSubjectAbsence(subject.id);
   const isConnected = useMoodleStore((s) => s.isConnected);
@@ -367,7 +341,23 @@ const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boo
   const grades = isConnected && courseLink && hasGradeData(storedGrades) ? storedGrades : null;
 
   const showAbsences = totalClasses > 0;
-  if (!showAbsences && !grades) return null;
+  const openAbsences = () => {
+    Haptics.selectionAsync();
+    router.push({ pathname: '/absences/[id]', params: { id: subject.id } });
+  };
+  // Sem horário cadastrado não há limite pra mostrar no card, mas as faltas
+  // marcadas continuam acessíveis por uma linha simples.
+  const absencesRow = showAbsences ? null : (
+    <Group>
+      <Row
+        title={t('absences.title')}
+        value={t('absences.count', { count: totalAbsences })}
+        chevron
+        onPress={openAbsences}
+      />
+    </Group>
+  );
+  if (!showAbsences && !grades) return absencesRow;
 
   // Acima de 25% de faltas a aprovação deixa de depender só da nota (e tem
   // professor que aprova mesmo assim), então o card não afirma "Aprovado".
@@ -390,82 +380,25 @@ const StatusCard = ({ subject, refreshing }: { subject: Subject; refreshing: boo
         className="flex-row overflow-hidden rounded-xl bg-card"
         style={{ borderCurve: 'continuous' }}>
         {showAbsences ? (
-          <AbsenceStat total={totalAbsences} max={maxAbsences} remaining={remainingAbsences} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t('absences.openHint')}
+            onPress={openAbsences}
+            className="flex-1 flex-row active:bg-foreground/5">
+            <AbsenceStat
+              total={totalAbsences}
+              max={maxAbsences}
+              remaining={remainingAbsences}
+              chevron
+            />
+          </Pressable>
         ) : null}
         {showAbsences && grades ? <View className="my-4 w-px bg-border" /> : null}
         {grades ? <GradeStat grades={grades} overAbsenceLimit={overAbsenceLimit} /> : null}
       </View>
       <Text className="mt-2 px-4 text-[13px] leading-[18px] text-muted-foreground">{footer}</Text>
+      {absencesRow ? <View className="mt-6">{absencesRow}</View> : null}
     </View>
-  );
-};
-
-const Stat = ({
-  label,
-  figure,
-  unit,
-  meter,
-  caption,
-  captionClassName,
-}: {
-  label: string;
-  figure: string;
-  unit?: string;
-  meter: React.ReactNode;
-  caption: string;
-  captionClassName?: string;
-}) => (
-  <View className="flex-1 px-4 pt-3.5 pb-4">
-    <Text className="text-[13px] text-muted-foreground">{label}</Text>
-    <Text className="mt-1 text-[30px] leading-9 font-medium" style={tabular}>
-      {figure}
-      {unit ? (
-        <Text className="text-[17px] font-normal text-muted-foreground">{` ${unit}`}</Text>
-      ) : null}
-    </Text>
-    <View className="mt-2.5">{meter}</View>
-    <Text
-      className={cn('mt-2 text-[13px] leading-[18px]', captionClassName ?? 'text-muted-foreground')}
-      numberOfLines={1}>
-      {caption}
-    </Text>
-  </View>
-);
-
-const AbsenceStat = ({
-  total,
-  max,
-  remaining,
-}: {
-  total: number;
-  max: number;
-  remaining: number;
-}) => {
-  const risk = getAbsenceRisk(remaining, max);
-  return (
-    <Stat
-      label="Faltas"
-      figure={String(total)}
-      unit={`de ${max}`}
-      meter={
-        <ProgressIndicator
-          value={total}
-          max={max}
-          className="h-1 bg-foreground/10"
-          indicatorClassName={total === 0 ? 'bg-transparent' : riskFill[risk]}
-        />
-      }
-      caption={
-        total > max
-          ? `Passou ${total - max} do limite`
-          : remaining === 0
-            ? 'Chegou no limite'
-            : remaining === 1
-              ? 'Pode faltar mais 1'
-              : `Pode faltar mais ${remaining}`
-      }
-      captionClassName={riskText[risk]}
-    />
   );
 };
 
@@ -1336,83 +1269,6 @@ const GradeItemRow = ({ item }: { item: MoodleGradeItem }) => {
       <Text className="text-[15px] leading-5 text-muted-foreground" style={tabular}>
         {value}
       </Text>
-    </View>
-  );
-};
-
-const AbsencesSection = ({ subject, onAdd }: { subject: Subject; onAdd: () => void }) => {
-  const { t } = useTranslation();
-  const { colors } = useColorScheme();
-  const {
-    removeAbsence,
-    maxAbsences,
-    absences,
-    totalClasses,
-    hasMoodleAttendance,
-    moodleAttendance,
-    officialAbsences,
-  } = useSubjectAbsence(subject.id);
-
-  const sorted = [...absences].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
-
-  const attendance = hasMoodleAttendance ? moodleAttendance : null;
-  const footer = attendance
-    ? [
-        attendance.percentageCompleted !== null
-          ? `Presença de ${decimal(attendance.percentageCompleted)}% nas aulas que já tiveram chamada.`
-          : null,
-        `O limite é 25% das ${totalClasses} aulas, ou ${maxAbsences} faltas.`,
-      ]
-        .filter(Boolean)
-        .join(' ')
-    : totalClasses > 0
-      ? t('subjectDetails.limitFooter', { total: totalClasses })
-      : 'Cadastre os horários da matéria pra saber o limite de faltas.';
-
-  return (
-    <View>
-      <SectionHeader
-        className="px-1"
-        title={t('subjectDetails.absences')}
-        action={t('subjectDetails.addAbsence')}
-        onAction={onAdd}
-      />
-      <Group footer={footer}>
-        {attendance ? (
-          <Row
-            title="Chamada do Moodle"
-            subtitle={`${attendance.sessionsCompleted} de ${attendance.sessionsTotal} chamadas feitas`}
-            value={officialAbsences === 1 ? '1 falta' : `${officialAbsences} faltas`}
-          />
-        ) : null}
-        {!attendance && sorted.length === 0 ? <Row subtitle="Nenhuma falta registrada" /> : null}
-        {sorted.map((entry) => (
-          <Row
-            key={entry.id}
-            title={new Date(entry.date).toLocaleDateString(getDateLocale(), {
-              weekday: 'short',
-              day: 'numeric',
-              month: 'short',
-            })}
-            subtitle={attendance ? 'Ainda não aparece no Moodle' : undefined}
-            value={t('common.classCount', { count: entry.count })}
-            accessory={
-              <Pressable
-                accessibilityLabel={t('classCard.removeAbsence')}
-                hitSlop={10}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  removeAbsence(entry.id);
-                }}
-                className="active:opacity-50">
-                <Ionicons name="close" size={18} color={colors.grey} />
-              </Pressable>
-            }
-          />
-        ))}
-      </Group>
     </View>
   );
 };
