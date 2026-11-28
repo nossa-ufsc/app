@@ -16,6 +16,10 @@ if [[ -f "$ROOT/.env.posthog" ]]; then
   set +a
 fi
 
+# O cache do Metro fica no TMPDIR e sobrevive entre builds; ele guarda o caminho da pasta do
+# build anterior (já apagada) para os componentes DOM, e o bundle seguinte não acha o arquivo.
+rm -rf "${TMPDIR:-/tmp}"/metro-cache "${TMPDIR:-/tmp}"/metro-file-map-*
+
 eas build -p android --profile "$PROFILE" --local
 
 if [[ "$SUBMIT" == "--submit" ]]; then
