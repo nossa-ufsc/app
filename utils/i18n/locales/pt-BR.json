@@ -320,7 +320,7 @@
     "weeks_other": "{{count}} semanas",
     "campusTitle": "Campus",
     "campusMessage": "Escolha o seu campus",
-    "campusViewMessage": "Muda o RU, o mapa, os ônibus, os eventos e o fórum que aparecem pra você. Pelo CAGR seu campus é {{campus}}, e é nele que você posta.",
+    "campusViewMessage": "Veja o RU, o mapa, os ônibus, os eventos e o fórum de outro campus. Suas postagens continuam indo pra {{campus}}.",
     "campusHomeOption": "{{campus}} (seu campus)",
     "notificationDelayTitle": "Antecedência das Notificações",
     "notificationDelayMessage": "Escolha com quanto tempo de antecedência você quer ser notificado das aulas",

@@ -312,7 +312,7 @@
     "weeks_other": "{{count}} weeks",
     "campusTitle": "Campus",
     "campusMessage": "Choose your campus",
-    "campusViewMessage": "Changes the RU menu, map, buses, events and forum you see. According to CAGR your campus is {{campus}}, and that's where you post.",
+    "campusViewMessage": "See the RU menu, map, buses, events and forum of another campus. Your posts still go to {{campus}}.",
     "campusHomeOption": "{{campus}} (your campus)",
     "notificationDelayTitle": "Notification Notice Period",
     "notificationDelayMessage": "Choose how far in advance you want to be notified about your classes",
