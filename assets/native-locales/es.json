@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "Nossa UFSC usa tu ubicación para mostrar dónde estás en el mapa del campus y calcular cuánto tardas a pie hasta tu edificio."
+  }
+}

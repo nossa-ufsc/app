@@ -188,6 +188,7 @@ const ClassItem = ({
   onPressItem: (item: CalendarItem) => void;
   palette: CalendarPalette;
 }) => {
+  const { t } = useTranslation();
   const { absences } = useSubjectAbsence(item.subject.id);
   const existingAbsence = absences.find((entry) => entry.date === item.date.toDateString());
 
@@ -217,7 +218,7 @@ const ClassItem = ({
       {existingAbsence && (
         <View className="mt-2 rounded-lg bg-destructive/10 px-2 py-1">
           <Text className="text-sm text-destructive">
-            Falta registrada ({existingAbsence.count} aula{existingAbsence.count > 1 ? 's' : ''})
+            {t('classCard.absenceRegistered', { count: existingAbsence.count })}
           </Text>
         </View>
       )}

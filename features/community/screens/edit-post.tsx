@@ -188,14 +188,14 @@ const EditPostForm = ({ post }: { post: Post }) => {
       <PostComposer
         editorRef={editorRef}
         context={
-          <View className="flex-row items-center gap-1.5 px-4 pt-3">
-            <Ionicons name="create-outline" size={14} color={colors.grey} />
-            <Text className="flex-1 text-[13px] leading-[18px] text-muted-foreground">
-              {opened.silent
-                ? t('community.editPost.graceNote')
-                : t('community.editPost.historyNote')}
-            </Text>
-          </View>
+          opened.silent ? undefined : (
+            <View className="flex-row items-center gap-1.5 px-4 pt-3">
+              <Ionicons name="create-outline" size={14} color={colors.grey} />
+              <Text className="flex-1 text-[13px] leading-[18px] text-muted-foreground">
+                {t('community.editPost.historyNote')}
+              </Text>
+            </View>
+          )
         }
         title={title}
         onChangeTitle={setTitle}

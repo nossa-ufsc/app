@@ -74,9 +74,11 @@ export const StopCard = ({
               />
             ))}
           </View>
-          <Text variant="footnote" className="mt-2 text-muted-foreground">
-            {activeLine ? `${activeLine} · ${lineNames[activeLine] ?? ''}` : t('map.bus.tapLine')}
-          </Text>
+          {activeLine ? (
+            <Text variant="footnote" className="mt-2 text-muted-foreground">
+              {`${activeLine} · ${lineNames[activeLine] ?? ''}`}
+            </Text>
+          ) : null}
           <SourceNote date={sourceDate} />
         </>
       ) : (

@@ -81,7 +81,6 @@ export const SettingsModal = () => {
     const weekOptions = [15, 16, 17, 18];
     showActionSheet({
       title: t('settings.semesterDurationTitle'),
-      message: t('settings.semesterDurationMessage'),
       actions: weekOptions.map((weeks) => ({
         label: t('settings.weeks', { count: weeks }),
         selected: semesterDuration === weeks,
@@ -106,7 +105,7 @@ export const SettingsModal = () => {
       title: t('settings.campusTitle'),
       message: homeCampus
         ? t('settings.campusViewMessage', { campus: CAMPUS_LABELS[homeCampus] })
-        : t('settings.campusMessage'),
+        : undefined,
       actions: Object.values(Campus).map((nextCampus) => ({
         label:
           nextCampus === homeCampus
@@ -122,7 +121,6 @@ export const SettingsModal = () => {
     const minuteOptions = [5, 10, 15, 30];
     showActionSheet({
       title: t('settings.notificationDelayTitle'),
-      message: t('settings.notificationDelayMessage'),
       actions: minuteOptions.map((minutes) => ({
         label: t('settings.minutes', { count: minutes }),
         selected: notificationDelay === minutes,
@@ -484,9 +482,6 @@ export const SettingsModal = () => {
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
           </TouchableOpacity>
         </View>
-        <Text variant="footnote" className="-mt-4 mb-6 px-2 text-gray-500">
-          {t('profile.openSource.footer')}
-        </Text>
 
         <Text variant="footnote" className="mb-2 px-2 text-gray-500">
           {t('settings.sections.account')}

@@ -391,11 +391,6 @@ export const NewPostScreen = () => {
             {t('community.newPost.filesRefused', { names: refusedFiles.join(', ') })}
           </Text>
         ) : null}
-        {scope === 'subject' && files.length > 0 ? (
-          <Text className="mt-1.5 px-4 text-[13px] leading-[18px] text-muted-foreground">
-            {t('community.newPost.filesHint')}
-          </Text>
-        ) : null}
 
         {uploadProgress ? (
           <Text className="mt-4 px-4 text-[15px] text-muted-foreground">{uploadProgress}</Text>

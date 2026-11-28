@@ -292,7 +292,7 @@ export const NewEvent = () => {
             </View>
           </View>
 
-          <View className="mb-1">
+          <View className="mb-4">
             <TextInput
               placeholder={t('events.ticketLinkPlaceholder')}
               value={ticketLink}
@@ -306,9 +306,6 @@ export const NewEvent = () => {
               returnKeyType="done"
             />
           </View>
-          <Text variant="footnote" color="tertiary" className="mb-4 ml-1">
-            {t('events.ticketLinkHint')}
-          </Text>
 
           <Pressable
             onPress={handleImagePick}

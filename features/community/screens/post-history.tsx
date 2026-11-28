@@ -84,9 +84,6 @@ export const PostHistoryScreen = () => {
         className="flex-1 bg-background"
         contentInsetAdjustmentBehavior="automatic"
         contentContainerClassName="px-4 pt-2 pb-16">
-        <Text className="text-[13px] leading-[18px] text-muted-foreground">
-          {t('community.history.explainer')}
-        </Text>
         {versions.map((version, index) => (
           <View
             key={version.key}

@@ -167,10 +167,6 @@ export const ShareDeadlineScreen = () => {
             <Text className="mt-0.5 text-[15px] leading-5">{problem}</Text>
           </View>
         ) : null}
-
-        <Text className="mt-4 px-1 text-[13px] leading-[18px] text-muted-foreground">
-          {t('shareDeadline.hint')}
-        </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

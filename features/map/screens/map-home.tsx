@@ -206,7 +206,7 @@ const CampusMapScreen = ({
     return (
       <ErrorState
         title={t(timeout ? 'map.timeoutTitle' : 'map.error')}
-        subtitle={t(timeout ? 'map.timeoutHint' : 'map.errorHint')}
+        subtitle={t('map.errorHint')}
         onRetry={onRetry}
       />
     );

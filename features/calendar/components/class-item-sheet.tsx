@@ -119,9 +119,6 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
             defaultColor={DEFAULT_TYPE_COLORS.class}
             onChange={(color) => setCalendarTypeColor('class', color)}
           />
-          <Text variant="caption2" color="tertiary">
-            {t('classItemSheet.colorHint')}
-          </Text>
         </View>
 
         <View className="mb-4 gap-2">

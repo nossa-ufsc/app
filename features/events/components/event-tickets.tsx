@@ -39,7 +39,7 @@ export const EventTickets = ({ tickets }: EventTicketsProps) => {
         title={t('events.tickets')}
         detail={tickets.soldOut ? t('events.soldOut') : null}
       />
-      <Group footer={t('events.pricesFromCheers')}>
+      <Group>
         {lots.map((lot) => {
           const soldOut = lot.status === 'sold_out';
           return (

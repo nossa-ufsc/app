@@ -223,10 +223,6 @@ export const SubjectEditor = ({
                     style={{ color: colors.destructive }}>
                     {t('subjects.overlapError')}
                   </Text>
-                ) : subject.manual && index === subject.schedule.length - 1 ? (
-                  <Text className="mt-2 px-4 text-[13px] leading-[18px] text-muted-foreground">
-                    {t('subjects.classCountHint')}
-                  </Text>
                 ) : null}
               </View>
             );

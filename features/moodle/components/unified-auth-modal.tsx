@@ -280,7 +280,7 @@ export function UnifiedAuthModal({
                   color: colors.foreground,
                   textAlign: 'center',
                 }}>
-                {t('moodle.connectingTitle', 'Conectando sua conta...')}
+                {t('moodle.connectingTitle')}
               </Text>
               <Text
                 style={{
@@ -288,7 +288,7 @@ export function UnifiedAuthModal({
                   color: colors.grey,
                   textAlign: 'center',
                 }}>
-                {t('moodle.connectingSubtitle', 'Sincronizando CAGR e Moodle automaticamente.')}
+                {t('moodle.connectingSubtitle')}
               </Text>
             </View>
           ) : null}

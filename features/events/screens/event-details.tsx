@@ -18,7 +18,6 @@ import { SectionHeader } from '@/ui/section-header';
 import { useBrand } from '@/theme/brand';
 import { cn } from '@/utils/cn';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { useEvent } from '../hooks/use-event';
 import { useCheersTickets } from '../hooks/use-cheers-tickets';
 import { formatEventDetailsDate } from '../utils/format-date-time';
@@ -399,16 +398,6 @@ export const EventDetails = () => {
   const tags = (event.tags ?? [])
     .filter((tag, i, all) => all.indexOf(tag) === i && !categoryAliases.has(tag.toLowerCase()))
     .slice(0, MAX_TAGS);
-  const updatedAt = official && event.updated_at ? new Date(event.updated_at) : null;
-  const updatedLabel =
-    updatedAt && !isNaN(updatedAt.getTime())
-      ? updatedAt.toLocaleString(getDateLocale(), {
-          day: '2-digit',
-          month: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-      : null;
 
   return (
     <View className="flex-1 bg-background">
@@ -462,8 +451,7 @@ export const EventDetails = () => {
           </View>
 
           <View className="mt-6 gap-8">
-            <Group
-              footer={updatedLabel ? t('events.updatedAt', { date: updatedLabel }) : undefined}>
+            <Group>
               <Row title={date.weekdayDate} subtitle={date.time ?? t('events.allDay')} />
               <Row title={event.location} subtitle={CAMPUS_LABELS[event.campus]} />
               {!!event.info_url && (

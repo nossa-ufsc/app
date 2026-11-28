@@ -4,6 +4,8 @@ import { memo, forwardRef, type ComponentRef } from 'react';
 import { Platform, Pressable } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
+import { i18n } from '@/utils/i18n';
+
 export const HeaderButton = memo(
   forwardRef<ComponentRef<typeof Pressable>, { onPress?: () => void }>(({ onPress }, ref) => {
     const { colors } = useColorScheme();
@@ -30,7 +32,7 @@ HeaderButton.displayName = 'HeaderButton';
 export const getSettingsHeaderItems = (onPress: () => void) => [
   {
     type: 'button' as const,
-    label: 'Ajustes',
+    label: i18n.t('common.settings'),
     icon: { type: 'sfSymbol' as const, name: 'gearshape' as const },
     onPress: () => {
       onPress();

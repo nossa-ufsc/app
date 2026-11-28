@@ -286,11 +286,8 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
             showsVerticalScrollIndicator={false}>
             {mode === 'setup' && (
               <View className="mb-5">
-                <Text variant="title2" className="mb-1 font-bold">
+                <Text variant="title2" className="font-bold">
                   {t('profile.setup.headline')}
-                </Text>
-                <Text variant="subhead" color="tertiary">
-                  {t('profile.setup.subtitle')}
                 </Text>
               </View>
             )}
@@ -460,13 +457,10 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
             <Text variant="footnote" color="tertiary" className="mb-2 px-1 uppercase">
               {t('profile.editor.privacySection')}
             </Text>
-            <View className="mb-4 overflow-hidden rounded-2xl bg-card">
+            <View className="mb-6 overflow-hidden rounded-2xl bg-card">
               <View className="flex-row items-center justify-between border-b border-border px-4 py-3.5">
                 <View className="flex-1 pr-3">
                   <Text variant="body">{t('profile.editor.showSocials')}</Text>
-                  <Text variant="caption1" color="tertiary">
-                    {t('profile.editor.showSocialsHint')}
-                  </Text>
                 </View>
                 <Switch
                   value={showSocials}
@@ -478,9 +472,6 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
               <View className="flex-row items-center justify-between px-4 py-3.5">
                 <View className="flex-1 pr-3">
                   <Text variant="body">{t('profile.editor.showInClassmates')}</Text>
-                  <Text variant="caption1" color="tertiary">
-                    {t('profile.editor.showInClassmatesHint')}
-                  </Text>
                 </View>
                 <Switch
                   value={showInClassmates}
@@ -488,13 +479,6 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
                   trackColor={{ false: colors.grey, true: colors.primary }}
                 />
               </View>
-            </View>
-
-            <View className="mb-6 flex-row items-start gap-2 rounded-xl bg-card px-3.5 py-3">
-              <Ionicons name="lock-closed-outline" size={16} color={colors.grey} />
-              <Text variant="caption1" color="tertiary" className="flex-1 leading-4">
-                {t('profile.editor.enrollmentPrivateNotice')}
-              </Text>
             </View>
 
             {mode === 'setup' && (

@@ -52,9 +52,11 @@ export const NotificationPreferencesScreen = () => {
                     trackColor={{ false: colors.grey, true: colors.primary }}
                   />
                 }>
-                <Text className="mt-0.5 text-[15px] leading-5 text-muted-foreground">
-                  {t(`settings.communityPushHints.${key}`)}
-                </Text>
+                {key !== 'replies' && (
+                  <Text className="mt-0.5 text-[15px] leading-5 text-muted-foreground">
+                    {t(`settings.communityPushHints.${key}`)}
+                  </Text>
+                )}
               </Row>
             ))}
           </Group>

@@ -268,7 +268,7 @@ export const MenuDayView = ({ menu, day, dishes }: MenuDayViewProps) => {
         </>
       )}
 
-      <MenuSourceFooter sourceUrl={menu.fonteUrl} updatedAt={menu.atualizadoEm} />
+      <MenuSourceFooter sourceUrl={menu.fonteUrl} />
     </View>
   );
 };

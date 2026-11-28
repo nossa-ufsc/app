@@ -186,7 +186,7 @@ export const IntroScene = ({ active }: SceneProps) => {
           source={require('@/assets/images/brasao-ufsc.png')}
           style={{ height: 128, width: 118 }}
           resizeMode="contain"
-          accessibilityLabel="Brasão da UFSC"
+          accessibilityLabel={t('onboarding.scenes.ufscCrest')}
         />
       </Reveal>
 

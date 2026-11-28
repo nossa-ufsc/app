@@ -190,6 +190,11 @@
     },
     "updates": {
       "url": "https://u.expo.dev/d6f7d1bc-be99-4088-af8d-6af91ee08cd8"
+    },
+    "locales": {
+      "pt": "./assets/native-locales/pt.json",
+      "en": "./assets/native-locales/en.json",
+      "es": "./assets/native-locales/es.json"
     }
   }
 }

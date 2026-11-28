@@ -96,7 +96,7 @@ export const MenuDisplay = ({ menu, isLoading, error }: MenuDisplayProps) => {
         <View>
           <MenuImage uri={(menu.cardapio as { url_imagem: string }).url_imagem} />
         </View>
-        <MenuSourceFooter sourceUrl={menu.fonteUrl} updatedAt={menu.atualizadoEm} />
+        <MenuSourceFooter sourceUrl={menu.fonteUrl} />
       </Container>
     );
   }
@@ -129,7 +129,7 @@ export const MenuDisplay = ({ menu, isLoading, error }: MenuDisplayProps) => {
               <Row key={index} title={formatMenuItem(item)} />
             ))}
           </Group>
-          <MenuSourceFooter sourceUrl={menu.fonteUrl} updatedAt={menu.atualizadoEm} />
+          <MenuSourceFooter sourceUrl={menu.fonteUrl} />
         </View>
       )}
     </Container>

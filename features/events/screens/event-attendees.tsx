@@ -5,7 +5,6 @@ import { usePaginatedQuery } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '@/convex/_generated/api';
-import { Text } from '@/ui/text';
 import { EmptyState } from '@/ui/empty-state';
 import { groupedEdgeClass } from '@/ui/grouped-list';
 import { SectionHeader } from '@/ui/section-header';
@@ -170,10 +169,6 @@ export const EventAttendeesScreen = () => {
             <View className="h-16 items-center justify-center">
               <ActivityIndicator color={colors.grey} />
             </View>
-          ) : items.length > 0 ? (
-            <Text className="mt-2 px-4 text-[13px] leading-[18px] text-muted-foreground">
-              {t('attendance.listHint')}
-            </Text>
           ) : undefined
         }
       />

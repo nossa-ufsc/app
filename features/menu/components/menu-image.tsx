@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Pressable } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
-import { Text } from '@/ui/text';
 import { Image } from '@/ui/image';
 import { ImageViewer } from '@/ui/image-viewer';
 
@@ -35,9 +34,6 @@ export const MenuImage = ({ uri }: { uri: string }) => {
           style={{ aspectRatio: ratio, borderCurve: 'continuous' }}
         />
       </Pressable>
-      <Text className="mt-2 px-4 text-center text-[13px] text-muted-foreground">
-        {t('menu.imageHint')}
-      </Text>
 
       <ImageViewer
         source={{ uri }}

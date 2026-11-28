@@ -10,13 +10,13 @@ export const EmptyState = ({
   children,
 }: {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   children?: React.ReactNode;
 }) => {
   return (
     <View className="flex-1 items-center justify-center px-8 py-24">
       <Text className="text-lg font-medium">{title}</Text>
-      <Text className="mt-2 text-center text-muted-foreground">{subtitle}</Text>
+      {subtitle ? <Text className="mt-2 text-center text-muted-foreground">{subtitle}</Text> : null}
       {children}
     </View>
   );

@@ -3,6 +3,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View, type PressableProps } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { useBrand } from '@/theme/brand';
 import { Text } from '@/ui/text';
@@ -49,10 +50,11 @@ export const Muted = ({
 
 export const CloseButton = ({ onPress }: { onPress: () => void }) => {
   const { colors } = useColorScheme();
+  const { t } = useTranslation();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Fechar"
+      accessibilityLabel={t('common.close')}
       hitSlop={10}
       onPress={onPress}
       className="h-[30px] w-[30px] items-center justify-center rounded-full"

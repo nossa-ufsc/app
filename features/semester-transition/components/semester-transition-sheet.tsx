@@ -124,7 +124,7 @@ export const SemesterTransitionSheet = () => {
         <BottomSheetView>
           <View className="px-6 pt-2 pb-8">
             {phase === 'intro' || phase === 'syncing' ? (
-              <IntroContent calendar={shown} syncing={phase === 'syncing'} />
+              <IntroContent calendar={shown} />
             ) : phase === 'done' ? (
               <DoneContent semester={shown.semester} subjects={imported} />
             ) : phase === 'notYet' ? (
@@ -177,7 +177,7 @@ export const SemesterTransitionSheet = () => {
   );
 };
 
-const IntroContent = ({ calendar, syncing }: { calendar: AcademicCalendar; syncing: boolean }) => {
+const IntroContent = ({ calendar }: { calendar: AcademicCalendar }) => {
   const { t } = useTranslation();
   return (
     <View>
@@ -202,10 +202,6 @@ const IntroContent = ({ calendar, syncing }: { calendar: AcademicCalendar; synci
           value={formatDay(fromIsoDate(calendar.startDate))}
         />
       </View>
-
-      <Text variant="footnote" color="tertiary" className="mt-3">
-        {syncing ? t('semesterTransition.syncingHint') : t('semesterTransition.loginHint')}
-      </Text>
     </View>
   );
 };
