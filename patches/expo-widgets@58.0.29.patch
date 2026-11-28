@@ -1,3 +1,6 @@
+diff --git a/node_modules/expo-widgets/.bun-tag-68de62d0b52a3e77 b/.bun-tag-68de62d0b52a3e77
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 diff --git a/node_modules/expo-widgets/.bun-tag-a551c9ab037dd6b9 b/.bun-tag-a551c9ab037dd6b9
 new file mode 100644
 index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
@@ -204,3 +207,18 @@ index 71fc39d8d1e16db09b55716d956109882f787654..9328ae63e9dab9d8701362322a7e09b4
      initialLayout?: string;
    } | null;
  };
+diff --git a/scripts/build-layout-registry.mjs b/scripts/build-layout-registry.mjs
+index d5fc1c8c396d652be23256129978cbd9cb7355a5..fba01039358d73c6f9f9b8e06eaba45ea685cb11 100644
+--- a/scripts/build-layout-registry.mjs
++++ b/scripts/build-layout-registry.mjs
+@@ -19,7 +19,9 @@ const registryEntryPath = path.join(__dirname, '../bundle/layout-registry-entry.
+ const registryMetroConfigPath = path.join(__dirname, '../layout-registry.metro.config.js');
+ 
+ async function main() {
+-  const projectRoot = path.resolve(possibleProjectRoot);
++  // Caminho real: com a raiz atrás de um symlink (o `eas build --local` usa /var, que aponta
++  // para /private/var), o Metro não acha os imports absolutos dos widgets.
++  const projectRoot = fs.realpathSync(path.resolve(possibleProjectRoot));
+   const outputPath = path.resolve(projectRoot, registryOutput ?? defaultOutputPath);
+   const defaultConfigPath =
+     platform === 'android'
