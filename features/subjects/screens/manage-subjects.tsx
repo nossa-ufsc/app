@@ -200,7 +200,12 @@ export const ManageSubjectsScreen = () => {
       const saved = await commit(draft);
       posthog.capture('subjects_saved', { count: saved.length, from_onboarding: fromOnboarding });
       // `leave` desliga a confirmação na hora: o `dirty` do último render ainda é true.
-      leave(() => (fromOnboarding ? router.replace('/(app)/(tabs)/(home)') : router.back()));
+      leave(() => {
+        if (!fromOnboarding) return router.back();
+        // O perfil fica embaixo na pilha (para o voltar); some daqui antes de ir para a home.
+        if (router.canDismiss()) router.dismissAll();
+        router.replace('/(app)/(tabs)/(home)');
+      });
     } catch (error) {
       console.error('Error saving subjects:', error);
       Alert.alert(t('common.error'), t('subjects.saveFailed'));

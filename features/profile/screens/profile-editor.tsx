@@ -141,8 +141,9 @@ export const ProfileEditor = ({ mode }: ProfileEditorProps) => {
     }
   };
 
+  // `push` (e não `replace`) para dar para voltar e editar o perfil depois de pular.
   const navigateAfterSetup = () => {
-    router.replace({
+    router.push({
       pathname: '/manage-subjects',
       params: { fromOnboarding: 'true' },
     });
