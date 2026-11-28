@@ -129,7 +129,7 @@ export function useSheetView({
         kind: 'place',
         place: mode.place,
         eta: etas[mode.place.id],
-        hasMenu: mode.place.short === 'RU',
+        hasMenu: mode.place.kind === 'building' && mode.place.short === 'RU',
       };
     }
     if (busStops) {

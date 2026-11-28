@@ -61,9 +61,37 @@ export interface CampusMapUnit {
 // Ponte entre a tela nativa e o mapa (componente DOM). Tudo serializável.
 // ---------------------------------------------------------------------------
 
-export type PlaceKind = 'building' | 'stop' | 'me';
+export type PlaceKind = 'building' | 'stop' | 'poi' | 'me';
 
-/** Lugar pesquisável/selecionável. `id` de prédio = id OSM ("w123"); ponto = "stop:<id>". */
+/** Tipo de ponto de interesse dentro de um prédio (lanchonete, banco...). */
+export type PoiType = 'lanchonete' | 'cafe' | 'restaurante' | 'foodtruck' | 'banco' | 'loja';
+
+/**
+ * Ponto de interesse cadastrado à mão em `data/pois.ts` (lanchonetes, bancos, lojas). Não vem do
+ * pipeline: quando um lugar fecha ou muda, edita-se a lista.
+ */
+export interface CampusPoi {
+  /** Único na unidade; vira o id "poi:<id>" do lugar. */
+  id: string;
+  type: PoiType;
+  name: string;
+  /** WGS84 (o mapa converte para metros com o recorte da unidade). */
+  lat: number;
+  lon: number;
+  /** Sigla do prédio onde fica ("CTC"), se estiver dentro de um em destaque. */
+  building?: string;
+  /** Onde exatamente ("Térreo, ao lado do hall"). */
+  where?: string;
+  /** Horário em texto livre ("Seg a sex, 7h30 às 21h"). */
+  hours?: string;
+  /** Palavras extras para a busca ("salgado pastel"). */
+  tags?: string;
+}
+
+/**
+ * Lugar pesquisável/selecionável. `id` de prédio = id OSM ("w123"); ponto = "stop:<id>";
+ * ponto de interesse = "poi:<id>".
+ */
 export interface MapPlace {
   id: string;
   kind: PlaceKind;
@@ -77,6 +105,8 @@ export interface MapPlace {
   heightM?: number;
   heightSource?: 'osm' | 'medida';
   entranceSource?: 'osm' | 'caminho' | 'estimada';
+  /** Só em pontos de interesse. */
+  poi?: { type: PoiType; where?: string; hours?: string; tags?: string };
   p: XY;
 }
 

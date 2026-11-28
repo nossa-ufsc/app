@@ -39,7 +39,7 @@ export interface Label {
   place: MapPlace;
   pos: THREE.Vector3;
   prio: number;
-  kind: 'centro' | 'depto' | 'servico' | 'stop';
+  kind: 'centro' | 'depto' | 'servico' | 'stop' | 'poi';
   b?: Building;
   bw: number;
   bh: number;

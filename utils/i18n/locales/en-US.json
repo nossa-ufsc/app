@@ -1098,6 +1098,14 @@
       "stop": "Bus stop",
       "me": "Your location"
     },
+    "poi": {
+      "lanchonete": "Snack bar",
+      "cafe": "Café",
+      "restaurante": "Restaurant",
+      "foodtruck": "Food truck",
+      "banco": "Bank",
+      "loja": "Shop"
+    },
     "unnamedBuilding": "UFSC building",
     "walk": "{{minutes}} min walk · {{distance}} away",
     "walkShort": "{{minutes}} min walk",

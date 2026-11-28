@@ -3,10 +3,10 @@ import { View } from 'react-native';
 
 import type { MapPlace, WalkEta } from '../../types';
 import { placeKindLabel, placeTitle } from '../../utils/labels';
-import { ActionButton } from './card-ui';
+import { ActionButton, Muted } from './card-ui';
 import { PlaceHeader, RouteActions } from './place-parts';
 
-/** Prédio ou lugar selecionado. */
+/** Prédio, lanchonete ou outro lugar selecionado. */
 export const PlaceCard = ({
   place,
   eta,
@@ -33,6 +33,12 @@ export const PlaceCard = ({
         eta={eta}
         onClose={onClose}
       />
+      {place.poi?.where || place.poi?.hours ? (
+        <View className="mt-2 gap-0.5">
+          {place.poi.where ? <Muted>{place.poi.where}</Muted> : null}
+          {place.poi.hours ? <Muted>{place.poi.hours}</Muted> : null}
+        </View>
+      ) : null}
       <RouteActions onGo={onGo} onFrom={onFrom} />
       {onMenu ? (
         <View className="mt-2.5 flex-row">

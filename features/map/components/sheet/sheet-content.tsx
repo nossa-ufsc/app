@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { SheetView } from '../../hooks/use-sheet-view';
 import type { MapPlace, RouteField } from '../../types';
-import { arrivalLabel, placeTitle } from '../../utils/labels';
+import { arrivalLabel, placeKindLabel, placeTitle } from '../../utils/labels';
 import { BusStopsCard } from './bus-stops-card';
 import { NextClassCard } from './next-class-card';
 import { InfoNote } from './notes';
@@ -132,7 +132,11 @@ export const SheetPeek = ({ view, actions: a }: { view: SheetView; actions: Shee
     case 'place':
       return (
         <PeekCard
-          eyebrow={view.place.short ?? t('map.kind.building')}
+          eyebrow={
+            view.place.poi
+              ? placeKindLabel(view.place, t)
+              : (view.place.short ?? t('map.kind.building'))
+          }
           title={placeTitle(view.place, t)}
           detail={view.eta ? t('map.walkShort', { minutes: view.eta.minutes }) : null}
           onExpand={a.expand}

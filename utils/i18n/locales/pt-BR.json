@@ -1105,6 +1105,14 @@
       "stop": "Ponto de ônibus",
       "me": "Sua localização"
     },
+    "poi": {
+      "lanchonete": "Lanchonete",
+      "cafe": "Café",
+      "restaurante": "Restaurante",
+      "foodtruck": "Food truck",
+      "banco": "Banco",
+      "loja": "Loja"
+    },
     "unnamedBuilding": "Prédio da UFSC",
     "walk": "{{minutes}} min a pé · {{distance}} de você",
     "walkShort": "{{minutes}} min a pé",

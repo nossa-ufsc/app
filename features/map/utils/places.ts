@@ -21,7 +21,7 @@ export function searchPlaces(places: MapPlace[], query: string, extra: MapPlace[
   const q = normalize(query.trim());
   const pool = [...extra, ...places];
   const list = q
-    ? pool.filter((p) => normalize(`${p.short ?? ''} ${p.name}`).includes(q))
+    ? pool.filter((p) => normalize(`${p.short ?? ''} ${p.name} ${p.poi?.tags ?? ''}`).includes(q))
     : pool.filter((p) => p.kind === 'me' || (p.category && !p.parent));
   return list.slice(0, MAX_RESULTS);
 }

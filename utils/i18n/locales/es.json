@@ -1097,6 +1097,14 @@
       "stop": "Parada de autobús",
       "me": "Tu ubicación"
     },
+    "poi": {
+      "lanchonete": "Cafetería",
+      "cafe": "Café",
+      "restaurante": "Restaurante",
+      "foodtruck": "Food truck",
+      "banco": "Banco",
+      "loja": "Tienda"
+    },
     "unnamedBuilding": "Edificio de la UFSC",
     "walk": "{{minutes}} min a pie · a {{distance}}",
     "walkShort": "{{minutes}} min a pie",

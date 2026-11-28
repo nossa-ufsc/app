@@ -19,9 +19,11 @@ export const placeKindLabel = (p: MapPlace, t: TFunction) =>
     ? t('map.kind.stop')
     : p.kind === 'me'
       ? t('map.kind.me')
-      : p.category
-        ? t(`map.kind.${p.category}`)
-        : t(p.campus === false ? 'map.kind.offCampus' : 'map.kind.building');
+      : p.poi
+        ? t(`map.poi.${p.poi.type}`)
+        : p.category
+          ? t(`map.kind.${p.category}`)
+          : t(p.campus === false ? 'map.kind.offCampus' : 'map.kind.building');
 
 /** "agora" ou "em 5 min". */
 export const arrivalLabel = (minutes: number, t: TFunction) =>

@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import { MapControls } from 'three/examples/jsm/controls/MapControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+import { CAMPUS_POIS } from '../../data/pois';
 import type { CameraCommand, CampusMapData, MapFilter, MapPlace, MapStop, XY } from '../../types';
+import { makeProjection } from '../../utils/geo';
 import { shortStopName as shortStop } from '../../utils/places';
 import { WalkGraph, minutesFor } from '../routing';
 import { BAY, EDGE_FADE, FLOOR, areaOf, centroid, pip, shade, toV } from './geometry';
@@ -22,7 +24,7 @@ import {
   type MapQuality,
   type QualitySpec,
 } from './quality';
-import { BUS_SVG, CSS, escapeHtml } from './styles';
+import { BUS_SVG, CSS, POI_SVG, escapeHtml } from './styles';
 import type {
   Batch,
   Building,
@@ -97,6 +99,8 @@ export class CampusMapEngine {
   private labels: Label[] = [];
   private labelOrder: Label[] | null = null;
   private stops: MapStop[] = [];
+  /** Prédio onde fica cada ponto de interesse (a rota chega pela porta dele). */
+  private readonly poiHost = new Map<string, Building>();
   private stopRings = new THREE.Group();
   private corridor: THREE.Mesh | null = null;
   private highlight: THREE.Mesh | null = null;
@@ -233,6 +237,7 @@ export class CampusMapEngine {
     this.buildGround();
     this.buildBuildings();
     this.buildPlaces();
+    this.buildPois();
 
     this.meEl = this.overlay('me');
     this.pinEl = this.overlay('pin');
@@ -1627,6 +1632,50 @@ export class CampusMapEngine {
     this.labelsEl.appendChild(frag);
   }
 
+  /** Lanchonetes, bancos e afins da lista manual (`data/pois.ts`): ícone + nome, sem geometria. */
+  private buildPois() {
+    const pois = CAMPUS_POIS[this.D.meta.key];
+    if (!pois?.length) return;
+    const { toLocal } = makeProjection(this.D.meta.bbox);
+    const frag = document.createDocumentFragment();
+    for (const poi of pois) {
+      const p = toLocal(poi.lat, poi.lon);
+      const place: MapPlace = {
+        id: `poi:${poi.id}`,
+        kind: 'poi',
+        name: poi.name,
+        short: poi.building,
+        campus: true,
+        poi: { type: poi.type, where: poi.where, hours: poi.hours, tags: poi.tags },
+        p,
+      };
+      this.places.push(place);
+      this.byId.set(place.id, place);
+      const host = this.buildings.find((b) => b.campus && pip(p, b.r));
+      if (host) this.poiHost.set(place.id, host);
+      const el = document.createElement('div');
+      el.className = 'poi';
+      el.style.opacity = '0';
+      el.style.visibility = 'hidden';
+      el.style.pointerEvents = 'none';
+      el.innerHTML = `<div class="ic">${POI_SVG[poi.type]}</div><div class="cap">${escapeHtml(poi.name)}</div>`;
+      el.addEventListener('click', () => this.cb.onSelect(place));
+      frag.appendChild(el);
+      this.labels.push({
+        el,
+        place,
+        pos: toV(p, 2),
+        prio: 0.5,
+        kind: 'poi',
+        bw: 0,
+        bh: 0,
+        capW: 4 + poi.name.length * 5.9,
+        shown: false,
+      });
+    }
+    this.labelsEl.appendChild(frag);
+  }
+
   private overlay(cls: string) {
     const el = document.createElement('div');
     el.className = `${cls} cm-hidden`;
@@ -1777,7 +1826,7 @@ export class CampusMapEngine {
 
   private updateDoor() {
     const id = this.routeIds?.to ?? this.selection;
-    const b = id ? this.buildings.find((x) => x.id === id) : undefined;
+    const b = id ? (this.poiHost.get(id) ?? this.buildings.find((x) => x.id === id)) : undefined;
     this.doorEl.classList.toggle('cm-hidden', !b?.ent);
     if (b?.ent) this.doorPos.copy(toV(b.ent.p, 0.5));
     this.invalidate();
@@ -1823,6 +1872,8 @@ export class CampusMapEngine {
       if (b?.ent) return { node: this.graph.nearest([b.ent.p]), p: b.ent.p };
       return { node: this.graph.nearest(b ? b.r : [pl.p]), p: null };
     }
+    const host = pl.kind === 'poi' ? this.poiHost.get(id) : undefined;
+    if (host?.ent) return { node: this.graph.nearest([host.ent.p]), p: host.ent.p };
     return { node: this.graph.nearest([pl.p]), p: pl.p };
   }
 
@@ -2051,6 +2102,10 @@ export class CampusMapEngine {
       let on: boolean;
       if (L.kind === 'stop')
         on = (this.filter === 'all' || focus) && (focus || dist < 1300 || !!this.routeIds);
+      else if (L.kind === 'poi')
+        on =
+          !this.routeIds &&
+          ((this.filter === 'servico' && dist < 1700) || (this.filter === 'all' && dist < 750));
       else on = !!L.b && this.isOn(L.b) && (L.kind !== 'servico' || dist < 1500);
       let show = on || selected;
       let x = 0;
@@ -2061,13 +2116,15 @@ export class CampusMapEngine {
         y = ((1 - this.v.y) / 2) * h;
         show = this.v.z < 1 && x > -40 && x < w + 40 && y > minY && y < maxY;
       }
-      const bw = L.kind === 'stop' ? S : L.bw;
-      const bh = L.kind === 'stop' ? S : L.bh;
+      const icon = L.kind === 'stop' || L.kind === 'poi';
+      const iconS = L.kind === 'poi' ? 18 : S;
+      const bw = icon ? iconS : L.bw;
+      const bh = icon ? iconS : L.bh;
       const r0 = x - bw / 2;
-      const r1 = L.kind === 'stop' ? y - S / 2 : y - bh;
+      const r1 = icon ? y - iconS / 2 : y - bh;
       let r2 = x + bw / 2;
-      const r3 = L.kind === 'stop' ? y + S / 2 : y;
-      if (L.kind === 'stop' && focus) {
+      const r3 = icon ? y + iconS / 2 : y;
+      if ((L.kind === 'stop' && focus) || L.kind === 'poi') {
         // tenta com legenda; se bater em outra, mostra só o ícone
         const capR2 = r2 + 5 + (L.capW ?? 0);
         const capOk = show && (selected || !hits(r0, r1, capR2, r3));
