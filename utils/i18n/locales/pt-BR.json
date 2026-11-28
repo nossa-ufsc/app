@@ -118,13 +118,13 @@
     },
     "upvote": "Apoiar",
     "moderation": {
-      "harassment": "O texto parece ofender ou atacar alguém. Reescreva sem mirar pessoas e tente de novo.",
-      "sexual": "Conteúdo sexual não é permitido na comunidade.",
-      "political": "Opiniões político-partidárias não são permitidas. Notícias e avisos de utilidade pública podem.",
-      "spam": "Parece propaganda ou spam. Divulgações precisam ter relação com a vida na UFSC.",
-      "unavailable": "Não conseguimos verificar sua publicação agora. Tente de novo em instantes.",
-      "unsafe_link": "Esse link parece perigoso (golpe, vírus ou página que imita a UFSC). Tire o link para publicar.",
-      "shortened_link": "Links encurtados (bit.ly e parecidos) escondem o destino. Use o endereço completo."
+      "harassment": "Conteúdo identificado como ofensivo.",
+      "sexual": "Conteúdo identificado como sexual.",
+      "political": "Conteúdo identificado como político-partidário.",
+      "spam": "Conteúdo identificado como propaganda ou spam.",
+      "unavailable": "Não foi possível verificar o conteúdo no momento.",
+      "unsafe_link": "Link identificado como perigoso.",
+      "shortened_link": "Links encurtados não são aceitos."
     },
     "errors": {
       "generic": "Algo deu errado. Tente de novo.",
@@ -164,7 +164,7 @@
       "toSubject": "Sala de {{code}}",
       "titlePlaceholder": "Título",
       "bodyPlaceholder": "Escreva os detalhes (opcional)",
-      "notPublished": "Não publicamos seu post",
+      "notPublished": "Publicação não enviada",
       "rules": "O Nossa UFSC é um projeto aberto, feito por estudantes e sem equipe de moderação. Para o fórum funcionar, a moderação é automática e, para facilitar, não são permitidos: ofensas, conteúdo sexual, opinião político-partidária e spam.",
       "guidelinesFirst": "Ao publicar, você aceita as regras da comunidade. O Nossa UFSC é um projeto aberto, feito por estudantes e sem equipe de moderação. Por isso a moderação é automática e, para facilitar, não são permitidos: ofensas, conteúdo sexual, opinião político-partidária e spam.",
       "addImages": "Adicionar imagens",
@@ -172,7 +172,7 @@
       "filesHint": "PDF, Word, PowerPoint, Excel ou OpenDocument, até 10 MB cada. Arquivo maior? Cole o link do Drive no texto.",
       "filesRefused": "Não anexamos: {{names}}. Confira o tipo, o tamanho (até 10 MB cada, 20 MB no post) e o limite de 3 arquivos. Arquivos maiores podem ir como link do Drive.",
       "uploading": "Enviando anexos ({{done}} de {{count}})…",
-      "imageRemoved": "Tiramos uma imagem que não passou na moderação."
+      "imageRemoved": "Uma imagem foi removida."
     },
     "post": {
       "unavailable": "Ele foi apagado pelo autor ou removido pela moderação.",
@@ -1006,7 +1006,7 @@
     "titlePlaceholder": "Ex.: Prova 1 — listas e recursão",
     "date": "Data",
     "descriptionPlaceholder": "Detalhes (opcional)",
-    "notShared": "Não compartilhamos essa data",
+    "notShared": "Data não compartilhada",
     "hint": "A data aparece para a sua turma, que pode confirmar e salvar na agenda."
   },
   "widgets": {

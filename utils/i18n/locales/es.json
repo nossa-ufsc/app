@@ -110,13 +110,13 @@
     },
     "upvote": "Apoyar",
     "moderation": {
-      "harassment": "El texto parece ofender o atacar a alguien. Reescríbelo sin apuntar a personas e inténtalo de nuevo.",
-      "sexual": "El contenido sexual no está permitido en la comunidad.",
-      "political": "No se permiten opiniones político-partidarias. Las noticias y avisos de utilidad pública sí.",
-      "spam": "Parece publicidad o spam. Las promociones deben tener relación con la vida en la UFSC.",
-      "unavailable": "No pudimos verificar tu publicación ahora. Inténtalo de nuevo en un momento.",
-      "unsafe_link": "Este enlace parece peligroso (estafa, virus o una página que imita a la UFSC). Quítalo para publicar.",
-      "shortened_link": "Los enlaces acortados (bit.ly y similares) ocultan el destino. Usa la dirección completa."
+      "harassment": "Contenido identificado como ofensivo.",
+      "sexual": "Contenido identificado como sexual.",
+      "political": "Contenido identificado como político-partidario.",
+      "spam": "Contenido identificado como publicidad o spam.",
+      "unavailable": "No fue posible verificar el contenido en este momento.",
+      "unsafe_link": "Enlace identificado como peligroso.",
+      "shortened_link": "No se aceptan enlaces acortados."
     },
     "errors": {
       "generic": "Algo salió mal. Inténtalo de nuevo.",
@@ -156,7 +156,7 @@
       "toSubject": "Sala de {{code}}",
       "titlePlaceholder": "Título",
       "bodyPlaceholder": "Escribe los detalles (opcional)",
-      "notPublished": "No publicamos tu post",
+      "notPublished": "Publicación no enviada",
       "rules": "Nossa UFSC es un proyecto abierto, hecho por estudiantes y sin equipo de moderación. Para que el foro funcione, la moderación es automática y, para facilitarla, no se permiten: ofensas, contenido sexual, opiniones político-partidarias ni spam.",
       "guidelinesFirst": "Al publicar aceptas las reglas de la comunidad. Nossa UFSC es un proyecto abierto, hecho por estudiantes y sin equipo de moderación. Por eso la moderación es automática y, para facilitarla, no se permiten: ofensas, contenido sexual, opiniones político-partidarias ni spam.",
       "addImages": "Agregar imágenes",
@@ -164,7 +164,7 @@
       "filesHint": "PDF, Word, PowerPoint, Excel u OpenDocument, hasta 10 MB cada uno. ¿Archivo más grande? Pega un enlace de Drive en el texto.",
       "filesRefused": "No adjuntamos: {{names}}. Revisa el tipo, el tamaño (hasta 10 MB cada uno, 20 MB por post) y el límite de 3 archivos. Los archivos más grandes pueden ir como enlace de Drive.",
       "uploading": "Enviando adjuntos ({{done}} de {{count}})…",
-      "imageRemoved": "Quitamos una imagen que no pasó la moderación."
+      "imageRemoved": "Se eliminó una imagen."
     },
     "post": {
       "unavailable": "Su autor la borró o la moderación la quitó.",
@@ -998,7 +998,7 @@
     "titlePlaceholder": "Ej.: Examen 1 — listas y recursión",
     "date": "Fecha",
     "descriptionPlaceholder": "Detalles (opcional)",
-    "notShared": "No compartimos esta fecha",
+    "notShared": "Fecha no compartida",
     "hint": "Tu grupo verá esta fecha y podrá confirmarla y guardarla en su agenda."
   },
   "widgets": {

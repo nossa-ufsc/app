@@ -110,13 +110,13 @@
     },
     "upvote": "Upvote",
     "moderation": {
-      "harassment": "This looks like it attacks or insults someone. Rewrite it without targeting people and try again.",
-      "sexual": "Sexual content is not allowed in the community.",
-      "political": "Partisan political opinions are not allowed. News and public-service notices are fine.",
-      "spam": "This looks like advertising or spam. Promotions must relate to life at UFSC.",
-      "unavailable": "We couldn't check your post right now. Try again in a moment.",
-      "unsafe_link": "This link looks dangerous (scam, malware or a fake UFSC page). Remove it to publish.",
-      "shortened_link": "Shortened links (bit.ly and similar) hide where they go. Use the full address."
+      "harassment": "Content flagged as offensive.",
+      "sexual": "Content flagged as sexual.",
+      "political": "Content flagged as partisan political.",
+      "spam": "Content flagged as advertising or spam.",
+      "unavailable": "The content could not be checked at the moment.",
+      "unsafe_link": "Link flagged as dangerous.",
+      "shortened_link": "Shortened links are not accepted."
     },
     "errors": {
       "generic": "Something went wrong. Try again.",
@@ -156,7 +156,7 @@
       "toSubject": "{{code}} room",
       "titlePlaceholder": "Title",
       "bodyPlaceholder": "Add details (optional)",
-      "notPublished": "We didn't publish your post",
+      "notPublished": "Post not sent",
       "rules": "Nossa UFSC is an open project made by students, with no moderation team. To keep the forum working, moderation is automatic, and to make that possible the following are not allowed: insults, sexual content, partisan political opinions and spam.",
       "guidelinesFirst": "By posting you accept the community rules. Nossa UFSC is an open project made by students, with no moderation team. That is why moderation is automatic, and to make that possible the following are not allowed: insults, sexual content, partisan political opinions and spam.",
       "addImages": "Add images",
@@ -164,7 +164,7 @@
       "filesHint": "PDF, Word, PowerPoint, Excel or OpenDocument, up to 10 MB each. Bigger file? Paste a Drive link in the text.",
       "filesRefused": "Not attached: {{names}}. Check the type, the size (up to 10 MB each, 20 MB per post) and the 3-file limit. Bigger files can go as a Drive link.",
       "uploading": "Uploading attachments ({{done}} of {{count}})…",
-      "imageRemoved": "We removed an image that didn't pass moderation."
+      "imageRemoved": "An image was removed."
     },
     "post": {
       "unavailable": "It was deleted by its author or removed by moderation.",
@@ -999,7 +999,7 @@
     "titlePlaceholder": "E.g. Exam 1 — lists and recursion",
     "date": "Date",
     "descriptionPlaceholder": "Details (optional)",
-    "notShared": "We didn't share this date",
+    "notShared": "Date not shared",
     "hint": "Your class will see this date and can confirm it and save it to their agenda."
   },
   "widgets": {
