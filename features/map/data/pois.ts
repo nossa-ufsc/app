@@ -1,6 +1,7 @@
 // Lanchonetes, restaurantes, bancos e lojas dentro do campus, por unidade (chave de `units.ts`).
 // Lista feita à mão: não tem pipeline. Quando um lugar fechar ou trocar de nome, edite aqui.
-// Coordenadas: ponto do OSM quando existe; senão, a entrada do prédio no mapa.
+// Coordenadas: ponto do OSM quando existe; senão, a entrada do prédio no mapa. Lanchonete que fica
+// em casinha própria (CTC, CCB) vai dentro dela, não no prédio do centro.
 //
 // Fontes (levantamento de 28/11/2026):
 // - PNCP, contratos de concessão da UFSC (pncp.gov.br/app/contratos/83899526000182/...):
@@ -25,9 +26,9 @@ export const CAMPUS_POIS: Record<string, CampusPoi[]> = {
       type: 'lanchonete',
       name: 'A Lanchonete',
       building: 'CTC',
-      where: 'Centro Tecnológico',
-      lat: -27.60025,
-      lon: -48.51772,
+      where: 'Prédio próprio ao lado do CTC, perto da FEESC',
+      lat: -27.600082,
+      lon: -48.518286,
       tags: 'lanche salgado cafe',
     },
     {
@@ -45,9 +46,9 @@ export const CAMPUS_POIS: Record<string, CampusPoi[]> = {
       type: 'lanchonete',
       name: 'Lanchonete do CCB',
       building: 'CCB',
-      where: 'Centro de Ciências Biológicas, térreo',
-      lat: -27.598464,
-      lon: -48.514689,
+      where: 'Prédio próprio ao lado do CCB',
+      lat: -27.59844,
+      lon: -48.514531,
       tags: 'lanche salgado cafe bmin',
     },
     {
