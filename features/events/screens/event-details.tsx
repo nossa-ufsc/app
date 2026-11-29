@@ -508,11 +508,11 @@ export const EventDetails = () => {
               )}
             </Group>
 
+            {tickets && <EventTickets tickets={tickets} />}
+
             {attendance.summary && (
               <EventAttendance eventId={event.id} summary={attendance.summary} ended={ended} />
             )}
-
-            {tickets && <EventTickets tickets={tickets} />}
 
             {!!description && (
               <View>
