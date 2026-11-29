@@ -69,13 +69,11 @@ export const HomeHub = () => {
         className="flex-row items-center justify-between gap-4 px-5 pt-2">
         <View className="flex-1">
           <Text
-            className="text-[34px] leading-[40px] font-semibold"
-            style={{ letterSpacing: -0.6 }}>
+            className="text-[26px] leading-[32px] font-semibold"
+            style={{ letterSpacing: -0.5 }}>
             {weekday}
           </Text>
-          <Text className="mt-0.5 text-[17px] leading-[22px] text-muted-foreground">
-            {subtitle}
-          </Text>
+          <Text className="mt-0.5 text-[15px] leading-5 text-muted-foreground">{subtitle}</Text>
         </View>
         <ProfileButton size={36} />
       </Animated.View>
@@ -126,11 +124,7 @@ const RuFeature = ({ now }: { now: Date }) => {
   const lower = (v: string) => v.charAt(0).toLowerCase() + v.slice(1);
   return (
     <Pressable onPress={openMenu} className="px-5 active:opacity-70">
-      <SectionHeader
-        title={title}
-        action={t('homeHub.weekMenu')}
-        onAction={openMenu}
-      />
+      <SectionHeader title={title} action={t('homeHub.weekMenu')} onAction={openMenu} />
       {ru.status === 'loading' ? (
         <RuSkeleton />
       ) : ru.status === 'dishes' && ru.main ? (
