@@ -124,8 +124,8 @@ export const SheetPeek = ({ view, actions: a }: { view: SheetView; actions: Shee
       const detail = row
         ? [
             row.line,
-            view.activeLine ? row.lineName : null,
             first ? arrivalLabel(first.inMinutes, t) : null,
+            view.activeLine ? row.lineName : null,
           ]
             .filter(Boolean)
             .join(' · ')
