@@ -24,6 +24,7 @@ import { formatEventDetailsDate } from '../utils/format-date-time';
 import { getEventCategory, isOfficialEvent } from '../utils/event-category-meta';
 import { isOngoing } from '../utils/event-list';
 import { eventImageSource } from '../utils/event-image';
+import { hasMappableAddress, mapsSearchUrl } from '../utils/maps-url';
 import { EventDescription } from '../components/event-description';
 import { EventTickets } from '../components/event-tickets';
 import { EventAttendance } from '../components/event-attendance';
@@ -453,7 +454,17 @@ export const EventDetails = () => {
           <View className="mt-6 gap-8">
             <Group>
               <Row title={date.weekdayDate} subtitle={date.time ?? t('events.allDay')} />
-              <Row title={event.location} subtitle={CAMPUS_LABELS[event.campus]} />
+              <Row
+                title={event.location}
+                subtitle={CAMPUS_LABELS[event.campus]}
+                {...(hasMappableAddress(event.location) && {
+                  onPress: () =>
+                    openExternal(
+                      mapsSearchUrl(event.location, CAMPUS_LABELS[event.campus], Platform.OS)
+                    ),
+                  accessory: <Ionicons name="map-outline" size={18} color={colors.grey3} />,
+                })}
+              />
               {!!event.info_url && (
                 <Row
                   title={t('events.viewOnUfscSite')}
