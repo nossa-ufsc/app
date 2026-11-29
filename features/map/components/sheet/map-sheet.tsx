@@ -1,62 +1,43 @@
-import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
-import { GestureDetector } from 'react-native-gesture-handler';
+import type { LayoutRectangle } from 'react-native';
 
-import { useColorScheme } from '@/utils/use-color-scheme';
-
-import type { SheetGesture } from '../../hooks/use-sheet-collapse';
 import type { SheetView } from '../../hooks/use-sheet-view';
+import { FloatingSheet } from './floating-sheet';
 import { SheetCard, SheetPeek, hasPeek, type SheetActions } from './sheet-content';
 
-/** Card flutuante de baixo do mapa, com alça para recolher quando o estado tem resumo. */
+/** Card de baixo do mapa: liga o `SheetView` ao `FloatingSheet` (aberto ou só o resumo). */
 export const MapSheet = ({
   view,
+  contentKey,
   collapsed,
+  onCollapsedChange,
   actions,
-  handleGesture,
   maxHeight,
-  onLayout,
+  onFrame,
 }: {
   view: SheetView;
+  /** Muda quando o conteúdo do card é outro (lugar, rota, filtro…). */
+  contentKey: string;
   collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
   actions: SheetActions;
-  handleGesture: SheetGesture;
   maxHeight: number | undefined;
-  onLayout: (e: LayoutChangeEvent) => void;
+  onFrame: (frame: LayoutRectangle) => void;
 }) => {
-  const { colors } = useColorScheme();
   const peekable = hasPeek(view);
+  const peeking = collapsed && peekable;
   return (
-    <View
-      className="mx-2 mb-2 overflow-hidden rounded-[22px]"
-      style={{
-        backgroundColor: colors.card,
-        maxHeight,
-        shadowColor: '#000',
-        shadowOpacity: 0.12,
-        shadowRadius: 24,
-        shadowOffset: { width: 0, height: -2 },
-        elevation: 8,
-      }}
-      onLayout={onLayout}>
-      {peekable ? (
-        <GestureDetector gesture={handleGesture}>
-          <View className="items-center pt-2 pb-1">
-            <View className="h-[5px] w-9 rounded-full" style={{ backgroundColor: colors.grey4 }} />
-          </View>
-        </GestureDetector>
+    <FloatingSheet
+      contentKey={`${contentKey}|${peeking ? 'peek' : 'full'}`}
+      collapsible={peekable}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      maxHeight={maxHeight}
+      onFrame={onFrame}>
+      {peeking ? (
+        <SheetPeek view={view} actions={actions} />
       ) : (
-        <View className="h-2" />
+        <SheetCard view={view} collapsed={collapsed} actions={actions} />
       )}
-      <ScrollView
-        bounces={false}
-        contentContainerClassName="px-4 pt-2.5 pb-4"
-        showsVerticalScrollIndicator={false}>
-        {collapsed && peekable ? (
-          <SheetPeek view={view} actions={actions} />
-        ) : (
-          <SheetCard view={view} collapsed={collapsed} actions={actions} />
-        )}
-      </ScrollView>
-    </View>
+    </FloatingSheet>
   );
 };

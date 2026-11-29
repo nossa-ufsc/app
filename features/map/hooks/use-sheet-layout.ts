@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { LayoutChangeEvent } from 'react-native';
+import type { LayoutChangeEvent, LayoutRectangle } from 'react-native';
 
 /** Altura do card antes da primeira medida: o mapa já nasce enquadrado acima dele. */
 const DEFAULT_BOTTOM_INSET = 240;
@@ -31,8 +31,9 @@ export function useSheetLayout(hasSheet: boolean) {
     const topBarBottom = y + height;
     setLayout((l) => (l.topBarBottom === topBarBottom ? l : { ...l, topBarBottom }));
   }, []);
-  const onSheetLayout = useCallback((e: LayoutChangeEvent) => {
-    const sheetTop = e.nativeEvent.layout.y;
+  /** Recebe o quadro já assentado do card (sem os passos da animação de altura). */
+  const onSheetLayout = useCallback((frame: LayoutRectangle) => {
+    const sheetTop = frame.y;
     setLayout((l) => (Math.abs(l.sheetTop - sheetTop) < 1 ? l : { ...l, sheetTop }));
   }, []);
 

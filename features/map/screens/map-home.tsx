@@ -293,11 +293,12 @@ const CampusMapScreen = ({
         {view && (!nav.searchOpen || !layout.measured) ? (
           <MapSheet
             view={view}
+            contentKey={sheet.resetKey}
             collapsed={sheet.collapsed}
+            onCollapsedChange={sheet.set}
             actions={sheetActions}
-            handleGesture={sheet.handleGesture}
             maxHeight={layout.sheetMaxHeight}
-            onLayout={layout.onSheetLayout}
+            onFrame={layout.onSheetLayout}
           />
         ) : null}
       </SafeAreaView>
