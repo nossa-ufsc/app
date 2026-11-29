@@ -1169,7 +1169,7 @@
       "inTime": "en {{time}}",
       "moreLines": "{{count}} líneas más",
       "fewerLines": "Menos líneas",
-      "noneSoonShort": "nada en las próximas 3 h"
+      "noneSoonShort": "Nada en las próximas 3 h"
     },
     "unavailable": {
       "title": "Mapa del campus en camino",

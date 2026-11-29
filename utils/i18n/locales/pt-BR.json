@@ -1177,7 +1177,7 @@
       "inTime": "em {{time}}",
       "moreLines": "Mais {{count}} linhas",
       "fewerLines": "Menos linhas",
-      "noneSoonShort": "nada nas próximas 3 h"
+      "noneSoonShort": "Nada nas próximas 3 h"
     },
     "unavailable": {
       "title": "Mapa do campus chegando",

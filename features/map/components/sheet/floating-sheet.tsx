@@ -46,7 +46,9 @@ const rubber = (x: number) => {
  * deslizando de baixo e sai descendo. Com `collapsible`, ganha a alça: tocar alterna e arrastar
  * segue o dedo (para baixo recolhe, para cima abre). Recolhido, o card inteiro também arrasta.
  *
- * `contentKey` identifica o que está dentro: quando muda, o conteúdo novo aparece com fade.
+ * `contentKey` identifica o que está dentro: quando muda, o card vai direto à altura nova e o
+ * conteúdo aparece com fade (com mola, o card novo surgiria no meio da tela e depois desceria).
+ * A mola fica para recolher/abrir e para o mesmo conteúdo que cresce ou encolhe.
  * `onFrame` só recebe a posição final, depois que a altura assenta (o mapa enquadra por ela).
  */
 export const FloatingSheet = ({
@@ -68,6 +70,7 @@ export const FloatingSheet = ({
 }) => {
   const { colors } = useColorScheme();
   const peeking = collapsible && collapsed;
+  const fadeKey = `${contentKey}|${peeking ? 'peek' : 'full'}`;
   const dragY = useSharedValue(0);
 
   // ---- altura: mede o conteúdo e leva o card até ela com mola (-1 = ainda sem medida)
@@ -75,6 +78,17 @@ export const FloatingSheet = ({
   const [contentHeight, setContentHeight] = useState(0);
   const settling = useRef(false);
   const lastFrame = useRef<LayoutRectangle | null>(null);
+  /** Conteúdo trocou e a altura dele ainda não foi aplicada: a próxima medida salta. */
+  const snapNext = useRef(false);
+  const shown = useRef({ contentKey, peeking });
+  // roda antes do efeito da altura (mesma ordem de declaração)
+  useEffect(() => {
+    const prev = shown.current;
+    if (prev.contentKey !== contentKey) snapNext.current = true;
+    // recolher/abrir o mesmo conteúdo anima, mesmo se a troca anterior não mudou a altura
+    else if (prev.peeking !== peeking) snapNext.current = false;
+    shown.current = { contentKey, peeking };
+  }, [contentKey, peeking]);
 
   const settle = useCallback(() => {
     settling.current = false;
@@ -85,7 +99,9 @@ export const FloatingSheet = ({
     if (!contentHeight) return;
     const chrome = collapsible ? HANDLE_HEIGHT : TOP_GAP;
     const target = Math.min(chrome + contentHeight, maxHeight ?? Infinity);
-    if (height.value < 0) {
+    if (height.value < 0 || snapNext.current) {
+      snapNext.current = false;
+      settling.current = false;
       height.value = target;
       return;
     }
@@ -181,7 +197,7 @@ export const FloatingSheet = ({
         // recolhido o conteúdo é só o resumo: o card inteiro vira área de arraste
         <GestureDetector gesture={bodyGesture}>
           <Animated.View
-            key={contentKey}
+            key={fadeKey}
             entering={contentEntering}
             className="px-4 pt-2.5 pb-4"
             onLayout={(e) => measure(e.nativeEvent.layout.height)}>
@@ -195,7 +211,7 @@ export const FloatingSheet = ({
           contentContainerClassName="px-4 pt-2.5 pb-4"
           onContentSizeChange={(_, h) => measure(h)}
           showsVerticalScrollIndicator={false}>
-          <Animated.View key={contentKey} entering={contentEntering}>
+          <Animated.View key={fadeKey} entering={contentEntering}>
             {children}
           </Animated.View>
         </ScrollView>

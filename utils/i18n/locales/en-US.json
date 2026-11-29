@@ -1169,7 +1169,7 @@
       "inTime": "in {{time}}",
       "moreLines": "{{count}} more lines",
       "fewerLines": "Fewer lines",
-      "noneSoonShort": "none in the next 3 h"
+      "noneSoonShort": "None in the next 3 h"
     },
     "unavailable": {
       "title": "Campus map coming soon",

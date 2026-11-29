@@ -3,14 +3,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
-import { formatDuration } from '@/features/home/hooks/use-home-today';
 import { useBrand } from '@/theme/brand';
 import { Text } from '@/ui/text';
 import { useColorScheme } from '@/utils/use-color-scheme';
 
 import type { MapPlace, WalkEta } from '../../types';
 import { formatClockMin, type LineDepartures } from '../../utils/bus';
-import { placeTitle } from '../../utils/labels';
+import { arrivalLabel, placeTitle } from '../../utils/labels';
 import { Group, GroupRow, LineChip, Muted, tabular } from './card-ui';
 import { SourceNote } from './notes';
 import { PlaceHeader, RouteActions } from './place-parts';
@@ -106,40 +105,39 @@ const DepartureRow = ({
   const { colors } = useColorScheme();
   const brand = useBrand();
   const [next, after] = arrivals;
+  // nome em cima com a largura toda (os nomes das linhas são longos) e as passagens embaixo
   return (
     <GroupRow
       first={first}
       onPress={onPress}
-      className="py-3"
+      className="items-start py-3"
       style={active ? { backgroundColor: brand.tint } : undefined}>
       <LineChip code={line} />
-      <View className="min-w-0 flex-1 flex-row items-center gap-1">
-        <Text numberOfLines={1} className="shrink text-[15px]">
+      <View className="min-w-0 flex-1">
+        <Text numberOfLines={2} className="text-[15px] leading-5">
           {lineName}
         </Text>
-        {next?.accessible ? (
-          <Ionicons
-            name="accessibility"
-            size={12}
-            color={colors.grey2}
-            accessibilityLabel={t('map.bus.accessible')}
-          />
-        ) : null}
-      </View>
-      {next ? (
-        <View className="items-end">
-          <Text className="text-[15px] font-semibold" style={tabular}>
-            {next.inMinutes === 0 ? t('map.bus.now') : formatDuration(next.inMinutes)}
-          </Text>
-          <Text className="text-[12px] text-muted-foreground" style={tabular}>
-            {after
-              ? `${formatClockMin(next.at)} · ${formatClockMin(after.at)}`
-              : formatClockMin(next.at)}
-          </Text>
+        <View className="mt-0.5 flex-row items-center gap-1">
+          {next ? (
+            <Text numberOfLines={1} className="text-[13px] text-muted-foreground" style={tabular}>
+              <Text className="text-[13px] font-semibold text-foreground" style={tabular}>
+                {arrivalLabel(next.inMinutes, t)}
+              </Text>
+              {` · ${formatClockMin(next.at)}${after ? ` · ${formatClockMin(after.at)}` : ''}`}
+            </Text>
+          ) : (
+            <Text className="text-[13px] text-muted-foreground">{t('map.bus.noneSoonShort')}</Text>
+          )}
+          {next?.accessible ? (
+            <Ionicons
+              name="accessibility"
+              size={12}
+              color={colors.grey2}
+              accessibilityLabel={t('map.bus.accessible')}
+            />
+          ) : null}
         </View>
-      ) : (
-        <Text className="text-[13px] text-muted-foreground">{t('map.bus.noneSoonShort')}</Text>
-      )}
+      </View>
     </GroupRow>
   );
 };

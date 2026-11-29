@@ -27,7 +27,7 @@ export const MapSheet = ({
   const peeking = collapsed && peekable;
   return (
     <FloatingSheet
-      contentKey={`${contentKey}|${peeking ? 'peek' : 'full'}`}
+      contentKey={contentKey}
       collapsible={peekable}
       collapsed={collapsed}
       onCollapsedChange={onCollapsedChange}

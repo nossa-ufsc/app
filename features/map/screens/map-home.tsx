@@ -157,10 +157,11 @@ const CampusMapScreen = ({
   const layout = useSheetLayout(!!view);
   useRouteRefit(!!walkingRoute.route, layout.insets.bottom, sendCamera);
   const { request: routeRequest } = walkingRoute;
-  // rota nova abre recolhida (percurso visível no mapa); o resto abre completo
+  // rota nova e ponto de ônibus abrem recolhidos (o mapa fica à vista); o resto abre completo
   const sheet = useSheetCollapse(
     `${mode.kind}|${selection ?? ''}|${routeRequest ? `${routeRequest.from}>${routeRequest.to}` : ''}|${filter}`,
-    mode.kind === 'route' && !!routeRequest
+    (mode.kind === 'route' && !!routeRequest) ||
+      (mode.kind === 'place' && mode.place.kind === 'stop')
   );
   const controls = useMapCameraControls({ map: bridge.ref, sendCamera, me });
 

@@ -1,18 +1,21 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 /**
  * Card recolhido (só o resumo) ou aberto. Volta ao estado inicial sempre que `resetKey` muda (o
  * conteúdo do card mudou). Os gestos da alça ficam no `FloatingSheet`, que chama `set`.
  */
 export function useSheetCollapse(resetKey: string, startCollapsed: boolean) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(startCollapsed);
+  const [seenKey, setSeenKey] = useState(resetKey);
 
-  useEffect(() => {
+  // reinicia no próprio render em que o conteúdo muda (num efeito, o card novo apareceria aberto
+  // por um quadro e depois desceria). Só a troca de conteúdo reinicia: `startCollapsed` sozinho
+  // não fecha um card aberto à mão.
+  if (seenKey !== resetKey) {
+    setSeenKey(resetKey);
     setCollapsed(startCollapsed);
-    // só a troca de conteúdo reinicia: `startCollapsed` sozinho não fecha um card aberto à mão
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resetKey]);
+  }
 
   const toggle = useCallback(() => {
     Haptics.selectionAsync();
