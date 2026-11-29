@@ -1162,15 +1162,14 @@
       "title": "Autobús",
       "nearby": "Paradas cerca de ti",
       "stops": "Paradas del campus",
-      "next": "Próximos autobuses",
       "now": "ahora",
-      "noneSoon": "Ningún autobús en el horario en las próximas 3 horas",
-      "linesHere": "Líneas que paran aquí",
       "noLines": "Ninguna línea registrada para esta parada",
       "source": "Estimado con el horario oficial · actualizado el {{date}}",
       "accessible": "Con elevador",
-      "from": "salida {{origin}}",
-      "inTime": "en {{time}}"
+      "inTime": "en {{time}}",
+      "moreLines": "{{count}} líneas más",
+      "fewerLines": "Menos líneas",
+      "noneSoonShort": "nada en las próximas 3 h"
     },
     "unavailable": {
       "title": "Mapa del campus en camino",

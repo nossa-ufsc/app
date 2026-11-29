@@ -1,26 +1,31 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
+import { formatDuration } from '@/features/home/hooks/use-home-today';
+import { useBrand } from '@/theme/brand';
 import { Text } from '@/ui/text';
 import { useColorScheme } from '@/utils/use-color-scheme';
 
 import type { MapPlace, WalkEta } from '../../types';
-import { formatClockMin, type Arrival } from '../../utils/bus';
-import { arrivalLabel, placeTitle } from '../../utils/labels';
-import { Eyebrow, Group, GroupRow, LineChip, Muted, tabular } from './card-ui';
+import { formatClockMin, type LineDepartures } from '../../utils/bus';
+import { placeTitle } from '../../utils/labels';
+import { Group, GroupRow, LineChip, Muted, tabular } from './card-ui';
 import { SourceNote } from './notes';
 import { PlaceHeader, RouteActions } from './place-parts';
 
-const MAX_ARRIVALS = 5;
+/** Linhas visíveis antes de "mais linhas": o card abre baixo e o mapa continua à vista. */
+const VISIBLE_LINES = 3;
 
-/** Ponto de ônibus: próximas passagens, linhas que param ali e ações de rota. */
+/**
+ * Ponto de ônibus como um quadro de partidas: uma linha por linha de ônibus com a próxima passagem
+ * e a seguinte. Tocar numa linha mostra o trajeto dela no mapa; tocar de novo tira.
+ */
 export const StopCard = ({
   place,
   eta,
-  arrivals,
-  lines,
-  lineNames,
+  departures,
   activeLine,
   onLine,
   sourceDate,
@@ -30,9 +35,7 @@ export const StopCard = ({
 }: {
   place: MapPlace;
   eta: WalkEta | undefined;
-  arrivals: Arrival[];
-  lines: string[];
-  lineNames: Record<string, string>;
+  departures: LineDepartures[];
   activeLine: string | null;
   onLine: (code: string) => void;
   sourceDate: string | null;
@@ -41,7 +44,14 @@ export const StopCard = ({
   onFrom: () => void;
 }) => {
   const { t } = useTranslation();
-  const shown = arrivals.filter((a) => !activeLine || a.line === activeLine).slice(0, MAX_ARRIVALS);
+  const [showAll, setShowAll] = useState(false);
+  const hidden = departures.length - VISIBLE_LINES;
+  // a linha escolhida fica sempre à vista, mesmo se estiver entre as escondidas
+  const shown =
+    showAll || hidden <= 0
+      ? departures
+      : departures.filter((d, i) => i < VISIBLE_LINES || d.line === activeLine);
+
   return (
     <View>
       <PlaceHeader
@@ -50,78 +60,110 @@ export const StopCard = ({
         eta={eta}
         onClose={onClose}
       />
+      <RouteActions onGo={onGo} onFrom={onFrom} />
 
-      {lines.length ? (
+      {departures.length ? (
         <>
-          <Eyebrow className="mt-4">{t('map.bus.next')}</Eyebrow>
-          {shown.length ? (
-            <Group className="mt-2">
-              {shown.map((a, i) => (
-                <ArrivalRow key={`${a.line}-${a.at}`} arrival={a} first={i === 0} />
-              ))}
-            </Group>
-          ) : (
-            <Muted className="mt-1.5">{t('map.bus.noneSoon')}</Muted>
-          )}
-          <Eyebrow className="mt-4">{t('map.bus.linesHere')}</Eyebrow>
-          <View className="mt-2 flex-row flex-wrap gap-1.5">
-            {lines.map((code) => (
-              <LineChip
-                key={code}
-                code={code}
-                muted={!!activeLine && activeLine !== code}
-                onPress={() => onLine(code)}
+          <Group className="mt-4">
+            {shown.map((d, i) => (
+              <DepartureRow
+                key={d.line}
+                departures={d}
+                first={i === 0}
+                active={activeLine === d.line}
+                onPress={() => onLine(d.line)}
               />
             ))}
-          </View>
-          {activeLine ? (
-            <Text variant="footnote" className="mt-2 text-muted-foreground">
-              {`${activeLine} · ${lineNames[activeLine] ?? ''}`}
-            </Text>
+          </Group>
+          {hidden > 0 ? (
+            <MoreButton
+              label={showAll ? t('map.bus.fewerLines') : t('map.bus.moreLines', { count: hidden })}
+              open={showAll}
+              onPress={() => setShowAll((v) => !v)}
+            />
           ) : null}
           <SourceNote date={sourceDate} />
         </>
       ) : (
-        <Muted className="mt-2">{t('map.bus.noLines')}</Muted>
+        <Muted className="mt-3">{t('map.bus.noLines')}</Muted>
       )}
-
-      <RouteActions onGo={onGo} onFrom={onFrom} />
     </View>
   );
 };
 
-const ArrivalRow = ({ arrival: a, first }: { arrival: Arrival; first: boolean }) => {
+const DepartureRow = ({
+  departures: { line, lineName, arrivals },
+  first,
+  active,
+  onPress,
+}: {
+  departures: LineDepartures;
+  first: boolean;
+  active: boolean;
+  onPress: () => void;
+}) => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
+  const brand = useBrand();
+  const [next, after] = arrivals;
   return (
-    <GroupRow first={first}>
-      <LineChip code={a.line} />
-      <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-[14px]">
-          {a.lineName}
+    <GroupRow
+      first={first}
+      onPress={onPress}
+      className="py-3"
+      style={active ? { backgroundColor: brand.tint } : undefined}>
+      <LineChip code={line} />
+      <View className="min-w-0 flex-1 flex-row items-center gap-1">
+        <Text numberOfLines={1} className="shrink text-[15px]">
+          {lineName}
         </Text>
-        <View className="flex-row items-center gap-1">
-          <Text numberOfLines={1} className="text-[12px] text-muted-foreground">
-            {t('map.bus.from', { origin: a.origin.split(' - ')[0] })}
+        {next?.accessible ? (
+          <Ionicons
+            name="accessibility"
+            size={12}
+            color={colors.grey2}
+            accessibilityLabel={t('map.bus.accessible')}
+          />
+        ) : null}
+      </View>
+      {next ? (
+        <View className="items-end">
+          <Text className="text-[15px] font-semibold" style={tabular}>
+            {next.inMinutes === 0 ? t('map.bus.now') : formatDuration(next.inMinutes)}
           </Text>
-          {a.accessible ? (
-            <Ionicons
-              name="accessibility"
-              size={11}
-              color={colors.grey2}
-              accessibilityLabel={t('map.bus.accessible')}
-            />
-          ) : null}
+          <Text className="text-[12px] text-muted-foreground" style={tabular}>
+            {after
+              ? `${formatClockMin(next.at)} · ${formatClockMin(after.at)}`
+              : formatClockMin(next.at)}
+          </Text>
         </View>
-      </View>
-      <View className="items-end">
-        <Text className="text-[15px] font-semibold" style={tabular}>
-          {arrivalLabel(a.inMinutes, t)}
-        </Text>
-        <Text className="text-[12px] text-muted-foreground" style={tabular}>
-          {formatClockMin(a.at)}
-        </Text>
-      </View>
+      ) : (
+        <Text className="text-[13px] text-muted-foreground">{t('map.bus.noneSoonShort')}</Text>
+      )}
     </GroupRow>
+  );
+};
+
+const MoreButton = ({
+  label,
+  open,
+  onPress,
+}: {
+  label: string;
+  open: boolean;
+  onPress: () => void;
+}) => {
+  const brand = useBrand();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={6}
+      className="mt-2 flex-row items-center gap-1 self-start py-1 active:opacity-60">
+      <Text className="text-[14px] font-medium" style={{ color: brand.ink }}>
+        {label}
+      </Text>
+      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={brand.ink} />
+    </Pressable>
   );
 };

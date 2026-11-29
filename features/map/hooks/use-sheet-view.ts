@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 
 import type { MapFilter, MapMode, MapPlace, RouteResult, WalkEta } from '../types';
 import {
+  departuresByLine,
   formatClockMin,
   nearbyStops,
-  nextArrivals,
   pontoIdOf,
-  type Arrival,
   type BusNetwork,
+  type LineDepartures,
   type NearbyStop,
 } from '../utils/bus';
 import { classArrivalSlack, type NextClass } from '../utils/next-class';
@@ -36,9 +36,8 @@ export type SheetView =
       kind: 'stop';
       place: MapPlace;
       eta: WalkEta | undefined;
-      arrivals: Arrival[];
-      lines: string[];
-      lineNames: Record<string, string>;
+      /** Uma linha por linha de ônibus, as com passagem em breve primeiro. */
+      departures: LineDepartures[];
       activeLine: string | null;
       sourceDate: string | null;
     }
@@ -117,9 +116,16 @@ export function useSheetView({
         kind: 'stop',
         place: mode.place,
         eta: etas[mode.place.id],
-        arrivals: network ? nextArrivals(network, pid, now, ARRIVALS_PER_LINE) : [],
-        lines: stopLines.get(pid) ?? [],
-        lineNames,
+        departures: network
+          ? departuresByLine(
+              network,
+              pid,
+              stopLines.get(pid) ?? [],
+              lineNames,
+              now,
+              ARRIVALS_PER_LINE
+            )
+          : [],
         activeLine,
         sourceDate,
       };

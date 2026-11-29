@@ -68,9 +68,7 @@ export const SheetCard = ({
         <StopCard
           place={view.place}
           eta={view.eta}
-          arrivals={view.arrivals}
-          lines={view.lines}
-          lineNames={view.lineNames}
+          departures={view.departures}
           activeLine={view.activeLine}
           onLine={a.toggleLine}
           sourceDate={view.sourceDate}
@@ -118,12 +116,25 @@ export const SheetPeek = ({ view, actions: a }: { view: SheetView; actions: Shee
     case 'route':
       return null;
     case 'stop': {
-      const first = view.arrivals[0];
+      // com uma linha escolhida, o resumo é dela (o card recolhe para o trajeto aparecer no mapa)
+      const row = view.activeLine
+        ? view.departures.find((d) => d.line === view.activeLine)
+        : view.departures.find((d) => d.arrivals.length);
+      const first = row?.arrivals[0];
+      const detail = row
+        ? [
+            row.line,
+            view.activeLine ? row.lineName : null,
+            first ? arrivalLabel(first.inMinutes, t) : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : null;
       return (
         <PeekCard
           eyebrow={t('map.kind.stop')}
           title={placeTitle(view.place, t)}
-          detail={first ? `${first.line} · ${arrivalLabel(first.inMinutes, t)}` : null}
+          detail={detail}
           onExpand={a.expand}
           onClose={a.close}
         />

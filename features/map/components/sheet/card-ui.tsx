@@ -2,7 +2,7 @@
 // Mesma linguagem da POC aprovada — fundo neutro, azul do logo como único acento.
 
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, View, type PressableProps } from 'react-native';
+import { Pressable, View, type PressableProps, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useBrand } from '@/theme/brand';
@@ -118,17 +118,19 @@ export const GroupRow = ({
   first,
   onPress,
   className,
+  style,
 }: {
   children: React.ReactNode;
   first?: boolean;
   onPress?: () => void;
   className?: string;
+  style?: ViewStyle;
 }) => {
   const { colors } = useColorScheme();
   const content = (
     <View
       className={cn('flex-row items-center gap-2.5 px-3.5 py-2.5', className)}
-      style={first ? undefined : { borderTopWidth: 0.5, borderTopColor: colors.grey4 }}>
+      style={[first ? undefined : { borderTopWidth: 0.5, borderTopColor: colors.grey4 }, style]}>
       {children}
     </View>
   );

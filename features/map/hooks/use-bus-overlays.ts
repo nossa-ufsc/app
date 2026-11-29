@@ -9,8 +9,8 @@ const NONE: XY[][] = [];
 const NO_LINES = new Map<string, string[]>();
 
 /**
- * Camada de ônibus do mapa: pontos oficiais, corredores de todas as linhas (filtro "ônibus") e as
- * linhas do ponto selecionado. Os dados grandes vão pelo ref do mapa, cada um só quando muda (não
+ * Camada de ônibus do mapa: pontos oficiais, corredores de todas as linhas (filtro "ônibus") e o
+ * trajeto da linha escolhida no ponto selecionado. Os dados grandes vão pelo ref do mapa, cada um só quando muda (não
  * a cada envio de props), e de novo sempre que a ponte é refeita.
  */
 export function useBusOverlays({
@@ -27,7 +27,7 @@ export function useBusOverlays({
   filter: MapFilter;
   /** Pelo id: o mesmo ponto re-selecionado (objeto novo) não redesenha nem reenvia as linhas. */
   selectedStopId: string | null;
-  /** Linha escolhida no card do ponto; sem ela destaca todas as que param lá. */
+  /** Linha escolhida no card do ponto; sem ela o mapa não destaca trajeto nenhum. */
   activeLine: string | null;
   map: RefObject<CampusMap3DHandle | null>;
   bridgeVersion: number;
@@ -42,11 +42,12 @@ export function useBusOverlays({
     () => (filter === 'stop' && network ? linePolylines(network, bbox) : NONE),
     [filter, network, bbox]
   );
+  // ponto aberto sozinho não desenha nada (todas as linhas juntas viram um emaranhado); ao
+  // escolher uma linha no card, aparece só o trajeto dela que passa nesse ponto
   const highlight = useMemo(() => {
-    if (!selectedStopId || !network) return NONE;
-    const codes = activeLine ? [activeLine] : (stopLines.get(pontoIdOf(selectedStopId)) ?? []);
-    return codes.length ? linePolylines(network, bbox, codes) : NONE;
-  }, [selectedStopId, network, activeLine, stopLines, bbox]);
+    if (!selectedStopId || !activeLine || !network) return NONE;
+    return linePolylines(network, bbox, [activeLine], pontoIdOf(selectedStopId));
+  }, [selectedStopId, network, activeLine, bbox]);
 
   useEffect(() => {
     if (bridgeVersion && stops) map.current?.setStops?.(stops);

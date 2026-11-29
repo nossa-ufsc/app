@@ -1170,15 +1170,14 @@
       "title": "Ônibus",
       "nearby": "Pontos perto de você",
       "stops": "Pontos do campus",
-      "next": "Próximos ônibus",
       "now": "agora",
-      "noneSoon": "Nenhum ônibus pela tabela nas próximas 3 horas",
-      "linesHere": "Linhas que param aqui",
       "noLines": "Nenhuma linha cadastrada para este ponto",
       "source": "Previsto pela tabela oficial · atualizada em {{date}}",
       "accessible": "Com elevador",
-      "from": "saída {{origin}}",
-      "inTime": "em {{time}}"
+      "inTime": "em {{time}}",
+      "moreLines": "Mais {{count}} linhas",
+      "fewerLines": "Menos linhas",
+      "noneSoonShort": "nada nas próximas 3 h"
     },
     "unavailable": {
       "title": "Mapa do campus chegando",

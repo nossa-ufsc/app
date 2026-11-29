@@ -177,6 +177,43 @@ export function nextArrivals(
   return out.sort((a, b) => a.at - b.at);
 }
 
+export interface LineDepartures {
+  line: string;
+  lineName: string;
+  /** Próximas passagens da linha no ponto (vazio = nenhuma nas próximas horas). */
+  arrivals: Arrival[];
+}
+
+/**
+ * Quadro de partidas do ponto, como nos apps de transporte: uma entrada por linha com as próximas
+ * passagens; as que passam antes vêm primeiro e as sem passagem na janela vão para o fim.
+ */
+export function departuresByLine(
+  network: BusNetwork,
+  stopId: string,
+  lines: string[],
+  lineNames: Record<string, string>,
+  now: Date,
+  perLine = 2
+): LineDepartures[] {
+  const byLine = new Map<string, Arrival[]>();
+  for (const a of nextArrivals(network, stopId, now, perLine)) {
+    const list = byLine.get(a.line) ?? [];
+    list.push(a);
+    byLine.set(a.line, list);
+  }
+  const rows = lines.map((line) => ({
+    line,
+    lineName: lineNames[line] ?? '',
+    arrivals: byLine.get(line) ?? [],
+  }));
+  return rows.sort(
+    (a, b) =>
+      (a.arrivals[0]?.at ?? Infinity) - (b.arrivals[0]?.at ?? Infinity) ||
+      lines.indexOf(a.line) - lines.indexOf(b.line)
+  );
+}
+
 export const formatClockMin = (m: number) => {
   const mm = Math.round(m) % 1440;
   return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
@@ -222,16 +259,24 @@ export function stopsForMap(
   );
 }
 
-/** Desenho das linhas (todas ou só algumas) cortado ao recorte do mapa. */
+/**
+ * Desenho das linhas (todas ou só algumas) cortado ao recorte do mapa. Com `viaStop`, só os
+ * trajetos que passam naquele ponto (o sentido que o aluno pega ali, não a volta).
+ */
 export function linePolylines(
   network: BusNetwork,
   bbox: [number, number, number, number],
-  codes?: string[]
+  codes?: string[],
+  viaStop?: string
 ): XY[][] {
   const { toLocal, half } = makeProjection(bbox);
   const lines = network.linhas
     .filter((l) => !codes || codes.includes(l.codigo))
-    .flatMap((l) => l.trajetos.map((t) => t.coordenadas.map(([lon, lat]) => toLocal(lat, lon))));
+    .flatMap((l) =>
+      l.trajetos
+        .filter((t) => !viaStop || t.pontos.some((p) => p.pontoId === viaStop))
+        .map((t) => t.coordenadas.map(([lon, lat]) => toLocal(lat, lon)))
+    );
   return clipToHalf(lines, half);
 }
 

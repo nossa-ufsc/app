@@ -171,7 +171,11 @@ const CampusMapScreen = ({
       goTo: (place) => nav.startRoute(place),
       leaveFrom: (place) => nav.startRoute(null, place),
       editRouteField: nav.editRouteField,
-      toggleLine: nav.toggleLine,
+      // escolher uma linha recolhe o card para o trajeto dela aparecer no mapa
+      toggleLine: (code) => {
+        if (nav.activeLine !== code) sheet.set(true);
+        nav.toggleLine(code);
+      },
       openMenu: () => router.push('/menu'),
       expand: sheet.expand,
       toggleCollapsed: sheet.toggle,
@@ -182,7 +186,9 @@ const CampusMapScreen = ({
       nav.startRoute,
       nav.editRouteField,
       nav.toggleLine,
+      nav.activeLine,
       sheet.expand,
+      sheet.set,
       sheet.toggle,
     ]
   );

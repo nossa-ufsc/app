@@ -1162,15 +1162,14 @@
       "title": "Bus",
       "nearby": "Stops near you",
       "stops": "Campus stops",
-      "next": "Next buses",
       "now": "now",
-      "noneSoon": "No buses on the timetable in the next 3 hours",
-      "linesHere": "Lines that stop here",
       "noLines": "No lines listed for this stop",
       "source": "Estimated from the official timetable · updated {{date}}",
       "accessible": "Wheelchair lift",
-      "from": "from {{origin}}",
-      "inTime": "in {{time}}"
+      "inTime": "in {{time}}",
+      "moreLines": "{{count}} more lines",
+      "fewerLines": "Fewer lines",
+      "noneSoonShort": "none in the next 3 h"
     },
     "unavailable": {
       "title": "Campus map coming soon",
