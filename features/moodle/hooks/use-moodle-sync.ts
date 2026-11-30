@@ -27,6 +27,7 @@ import { matchSubjectsToMoodleCourses } from '../utils/match-course';
 import { syncMoodleActivitiesToCalendar } from '../utils/sync-calendar';
 import { syncGradeFingerprintAndMaybeNotify } from '../utils/grade-alerts';
 import { registerMoodleBackgroundSync } from '../tasks/background-sync';
+import { runMoodleSemesterSync } from '@/features/semester-transition/utils/run-moodle-semester-sync';
 import { useMoodleStore, type MoodleCourseLink } from './use-moodle-store';
 
 /** Intervalo mínimo entre syncs globais automáticos em foreground (30 min). */
@@ -144,11 +145,10 @@ export async function syncMoodleOverview(
   if (!state.isConnected && !(await getMoodleToken())) return;
   if (state.tokenExpired && !options.force) return;
 
-  if (
-    !options.force &&
-    state.lastSyncedAt !== null &&
-    Date.now() - state.lastSyncedAt < SYNC_THROTTLE_MS
-  ) {
+  // O sync de segundo plano (lightweight) não roda a virada de semestre: em primeiro
+  // plano, o throttle olha o último sync em primeiro plano.
+  const lastRun = options.lightweight ? state.lastSyncedAt : state.lastReconciledAt;
+  if (!options.force && lastRun !== null && Date.now() - lastRun < SYNC_THROTTLE_MS) {
     return;
   }
 
@@ -159,8 +159,6 @@ export async function syncMoodleOverview(
     useMoodleStore.getState().setIsSyncing(true);
     try {
       const userId = await ensureMoodleUserId(token);
-      const subjects = useEnvironmentStore.getState().subjects ?? [];
-      const currentSemester = useEnvironmentStore.getState().semester;
 
       const [courses, overviewGrades, actionEvents] = await Promise.all([
         getMoodleCourses(token, userId),
@@ -169,6 +167,19 @@ export async function syncMoodleOverview(
       ]);
 
       useMoodleStore.getState().setAllCourses(courses);
+
+      // Virada de semestre / matérias novas pelo Moodle + catálogo de turmas (só em
+      // foreground: mexe na grade, na agenda e nos lembretes). Lê a grade de novo depois,
+      // porque ela pode ter mudado.
+      if (!options.lightweight) {
+        try {
+          await runMoodleSemesterSync(token, userId, courses);
+        } catch (error) {
+          console.warn('Moodle semester reconcile failed:', error);
+        }
+      }
+      const subjects = useEnvironmentStore.getState().subjects ?? [];
+      const currentSemester = useEnvironmentStore.getState().semester;
 
       // URL permanente do iCal (busca apenas uma vez).
       if (!useMoodleStore.getState().icalUrl) {
@@ -319,6 +330,7 @@ export async function syncMoodleOverview(
         console.warn('Moodle overview sync failed:', error);
       }
     } finally {
+      if (!options.lightweight) useMoodleStore.getState().setLastReconciledAt(Date.now());
       useMoodleStore.getState().setIsSyncing(false);
     }
   })();
@@ -474,11 +486,12 @@ export async function syncMoodleSubjectDetails(subjectId: string): Promise<void>
 export function useMoodleSync() {
   const isAuthenticated = useEnvironmentStore((s) => s.isAuthenticated);
   const isGuest = useEnvironmentStore((s) => s.isGuest);
-  const subjectsCount = useEnvironmentStore((s) => s.subjects?.length ?? 0);
   const isConnected = useMoodleStore((s) => s.isConnected);
 
+  // Sem matérias também sincroniza: quem não tem CAGR (pós) ou ainda não montou a grade
+  // recebe as matérias do Moodle pelo motor da virada de semestre.
   useEffect(() => {
-    if (!isAuthenticated || isGuest || !isConnected || subjectsCount === 0) return;
+    if (!isAuthenticated || isGuest || !isConnected) return;
 
     syncMoodleOverview();
     registerMoodleBackgroundSync();
@@ -489,5 +502,5 @@ export function useMoodleSync() {
       }
     });
     return () => sub.remove();
-  }, [isAuthenticated, isGuest, isConnected, subjectsCount]);
+  }, [isAuthenticated, isGuest, isConnected]);
 }

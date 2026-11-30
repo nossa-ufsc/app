@@ -16,6 +16,7 @@ import type * as blocks from "../blocks.js";
 import type * as busNetworks from "../busNetworks.js";
 import type * as classrooms from "../classrooms.js";
 import type * as comments from "../comments.js";
+import type * as courseCatalog from "../courseCatalog.js";
 import type * as crons from "../crons.js";
 import type * as devSeed from "../devSeed.js";
 import type * as eventAttendance from "../eventAttendance.js";
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   busNetworks: typeof busNetworks;
   classrooms: typeof classrooms;
   comments: typeof comments;
+  courseCatalog: typeof courseCatalog;
   crons: typeof crons;
   devSeed: typeof devSeed;
   eventAttendance: typeof eventAttendance;

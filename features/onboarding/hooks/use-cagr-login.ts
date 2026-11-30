@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
 import { Campus, Subject, User } from '@/types';
 import { useEnvironmentStore } from '../../../utils/use-environment-store';
+import { useSemesterTransitionStore } from '@/features/semester-transition/hooks/use-semester-transition-store';
 import { generateSemesterCalendarFromPlan } from '../../../features/calendar/utils/generate-semester-calendar';
 import { getSemesterPlan } from '../../../features/calendar/hooks/use-semester-plan';
 import { rebuildSchedule as rebuildLocalSchedule } from '../../../utils/use-rebuild-schedule';
@@ -232,6 +233,10 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     if (applySchedule && payload.cagrLinked) {
       if (payload.semester !== null) {
         setSemester(payload.semester);
+        useEnvironmentStore
+          .getState()
+          .setScheduleSource({ semester: payload.semester, source: 'cagr' });
+        useSemesterTransitionStore.getState().clearAutoSync();
         useGradePlanStore.getState().onSemester(payload.semester);
       }
       setSubjects(payload.subjects);
@@ -442,6 +447,9 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       await step('moodle background sync', unregisterMoodleBackgroundSync);
       await step('moodle data', () => useMoodleStore.getState().clearMoodle());
       await step('grade plans', async () => useGradePlanStore.getState().clearAll());
+      await step('semester summary', async () =>
+        useSemesterTransitionStore.getState().clearAutoSync()
+      );
       await step('local reminders', cancelAllLocalReminders);
       await step('convex session', clearConvexSession, LOGOUT_CONVEX_TIMEOUT_MS);
     } finally {
@@ -508,6 +516,8 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   const applySchedule = async (semester: number | null, userSubjects: Subject[]) => {
     if (semester !== null) {
       setSemester(semester);
+      useEnvironmentStore.getState().setScheduleSource({ semester, source: 'cagr' });
+      useSemesterTransitionStore.getState().clearAutoSync();
       // Notas manuais de semestres anteriores saem; as feitas sem semestre passam pra este.
       useGradePlanStore.getState().onSemester(semester);
     }

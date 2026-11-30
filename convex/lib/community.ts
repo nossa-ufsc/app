@@ -155,7 +155,8 @@ export async function adjustCommentsCount(ctx: MutationCtx, postId: Id<'posts'>,
 
 /**
  * Matrícula mais recente do aluno numa disciplina (define semestre e turma), ou a do
- * semestre pedido. As matrículas só são gravadas pelo servidor a partir do CAGR.
+ * semestre pedido. Gravadas pelo servidor a partir do CAGR ou, na virada de semestre pelo
+ * Moodle, de turmas validadas no catálogo (`courseCatalog.syncEnrollmentsFromCatalog`).
  */
 export async function getEnrollment(
   ctx: DbCtx,

@@ -86,22 +86,34 @@ const conflictsFor = (subject: Subject): number[] =>
           : []
       );
 
-/** Normaliza as disciplinas manuais antes de salvar. */
+/** A grade mudou de semestre (virada pelo Moodle) enquanto a tela estava aberta. */
+class SemesterChangedError extends Error {}
+
+/**
+ * Normaliza as disciplinas manuais antes de salvar. Disciplina que esperava o catálogo e
+ * ganhou horário à mão deixa de esperar: o catálogo não sobrescreve o que o aluno pôs.
+ */
 const cleanSubjects = (subjects: Subject[]): Subject[] =>
-  subjects.map((subject) =>
-    subject.manual
-      ? {
-          ...subject,
-          name: subject.name.trim(),
-          code: subject.code.trim(),
-          classGroup: subject.classGroup.trim(),
-          weeklyClassCount: subject.schedule.reduce(
-            (total, slot) => total + (slot.classCount ?? 1),
-            0
-          ),
-        }
-      : subject
-  );
+  subjects
+    .map((subject) => {
+      if (!subject.needsCatalogHydration || subject.schedule.length === 0) return subject;
+      const { needsCatalogHydration: _done, ...rest } = subject;
+      return rest;
+    })
+    .map((subject) =>
+      subject.manual
+        ? {
+            ...subject,
+            name: subject.name.trim(),
+            code: subject.code.trim(),
+            classGroup: subject.classGroup.trim(),
+            weeklyClassCount: subject.schedule.reduce(
+              (total, slot) => total + (slot.classCount ?? 1),
+              0
+            ),
+          }
+        : subject
+    );
 
 /**
  * Duas telas na mesma rota. Sem `subjectId`, a lista: cada disciplina com a
@@ -134,6 +146,8 @@ export const ManageSubjectsScreen = () => {
   });
   const [isSaving, setIsSaving] = useState(false);
   const dirty = useRef(false);
+  const mountedSemester = useRef(useEnvironmentStore.getState().semester);
+  const initialIds = useRef(new Set((subjects ?? []).map((subject) => subject.id)));
 
   // Na lista, volta a ler o store quando a edição de uma disciplina salva.
   useEffect(() => {
@@ -187,7 +201,15 @@ export const ManageSubjectsScreen = () => {
   const { cancel, leave } = useConfirmDiscard(() => dirty.current);
 
   const commit = async (next: Subject[]) => {
-    const cleaned = cleanSubjects(next);
+    // O sync do Moodle pode ter virado o semestre ou trazido matérias com a tela aberta:
+    // rascunho de outro semestre não é gravado, e matéria que chegou no meio-tempo fica.
+    const latest = useEnvironmentStore.getState();
+    if (latest.semester !== mountedSemester.current) throw new SemesterChangedError();
+    const draftIds = new Set(next.map((subject) => subject.id));
+    const arrived = (latest.subjects ?? []).filter(
+      (subject) => !draftIds.has(subject.id) && !initialIds.current.has(subject.id)
+    );
+    const cleaned = cleanSubjects([...next, ...arrived]);
     setSubjects(cleaned);
     await rebuild(cleaned);
     dirty.current = false;
@@ -207,6 +229,11 @@ export const ManageSubjectsScreen = () => {
         router.replace('/(app)/(tabs)/(home)');
       });
     } catch (error) {
+      if (error instanceof SemesterChangedError) {
+        Alert.alert(t('subjects.semesterChangedTitle'), t('subjects.semesterChangedBody'));
+        leave(() => router.back());
+        return;
+      }
       console.error('Error saving subjects:', error);
       Alert.alert(t('common.error'), t('subjects.saveFailed'));
     } finally {
@@ -226,6 +253,20 @@ export const ManageSubjectsScreen = () => {
       }
     }
     router.push({ pathname: '/manage-subjects', params: { subjectId } });
+  };
+
+  // "Adicionar disciplina" começa pela busca no catálogo de turmas; o formulário em
+  // branco fica como saída de lá ("Adicionar manualmente").
+  const openCatalog = async () => {
+    Haptics.selectionAsync();
+    if (dirty.current) {
+      try {
+        await commit(draft);
+      } catch (error) {
+        console.error('Error saving subjects:', error);
+      }
+    }
+    router.push('/add-subject');
   };
 
   // Exclui na hora e oferece "Desfazer": volta a disciplina (com as faltas, que
@@ -348,7 +389,7 @@ export const ManageSubjectsScreen = () => {
       {header}
       <ScrollView {...scrollProps}>
         {draft.length === 0 ? (
-          <View className="items-center px-4 pb-8 pt-16">
+          <View className="items-center px-4 pt-16 pb-8">
             <Text className="text-center text-[20px] font-semibold">
               {t('subjects.emptyTitle')}
             </Text>
@@ -364,11 +405,20 @@ export const ManageSubjectsScreen = () => {
                   key={subject.id}
                   title={subject.name || t('subjects.namePlaceholder')}
                   subtitle={
-                    conflictsFor(subject).length > 0
-                      ? t('subjects.overlapShort')
-                      : formatSubjectLabel(subject, t)
+                    subject.pendingClassGroupOptions?.length
+                      ? t('subjects.pickClassGroupShort')
+                      : conflictsFor(subject).length > 0
+                        ? t('subjects.overlapShort')
+                        : formatSubjectLabel(subject, t)
                   }
-                  onPress={() => openEditor(subject.id)}
+                  onPress={() =>
+                    subject.pendingClassGroupOptions?.length
+                      ? router.push({
+                          pathname: '/add-subject',
+                          params: { code: subject.code, replaceId: subject.id },
+                        })
+                      : openEditor(subject.id)
+                  }
                   accessory={
                     <Switch
                       trackColor={{ true: colors.primary }}
@@ -386,7 +436,7 @@ export const ManageSubjectsScreen = () => {
         )}
 
         <Group>
-          <Row title={t('subjects.addSubject')} tint onPress={() => openEditor(NEW_SUBJECT)} />
+          <Row title={t('subjects.addSubject')} tint onPress={openCatalog} />
         </Group>
       </ScrollView>
 

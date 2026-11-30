@@ -52,6 +52,12 @@ interface MoodleState {
   /** true se o token salvo foi recusado pelo Moodle (`invalidtoken`). */
   tokenExpired: boolean;
   lastSyncedAt: number | null;
+  /**
+   * Fim do último sync em primeiro plano (o único que roda a virada de semestre), com
+   * sucesso ou não. O de segundo plano é `lightweight` e não conta: o aviso do CAGR
+   * espera por este.
+   */
+  lastReconciledAt: number | null;
   isSyncing: boolean;
   /** URL permanente do iCal do Moodle (não expira). */
   icalUrl: string | null;
@@ -76,6 +82,7 @@ interface MoodleState {
   setTokenExpired: (expired: boolean) => void;
   setIsSyncing: (syncing: boolean) => void;
   setLastSyncedAt: (ts: number) => void;
+  setLastReconciledAt: (ts: number) => void;
   setIcalUrl: (url: string | null) => void;
   setAutoSyncCalendar: (enabled: boolean) => void;
   setAllCourses: (courses: MoodleCourse[]) => void;
@@ -99,6 +106,8 @@ interface MoodleState {
   dismissActivity: (externalId: string) => void;
   markAnnouncementsRead: (subjectId: string, ids: number[]) => void;
   markAnnouncementUnread: (subjectId: string, id: number) => void;
+  /** Virada de semestre: apaga o que era por matéria do semestre anterior. */
+  clearSemesterCaches: () => void;
   clearMoodle: () => Promise<void>;
 }
 
@@ -108,6 +117,7 @@ const initialState = {
   tokenValidUntil: null as string | null,
   tokenExpired: false,
   lastSyncedAt: null as number | null,
+  lastReconciledAt: null as number | null,
   isSyncing: false,
   icalUrl: null as string | null,
   autoSyncCalendar: true,
@@ -136,9 +146,22 @@ export const useMoodleStore = create<MoodleState>()(
           tokenValidUntil: tokenValidUntil !== undefined ? tokenValidUntil : state.tokenValidUntil,
         })),
 
+      clearSemesterCaches: () =>
+        set({
+          coursesBySubjectId: {},
+          gradesBySubjectId: {},
+          attendanceBySubjectId: {},
+          announcementsBySubjectId: {},
+          activitiesBySubjectId: {},
+          materialsBySubjectId: {},
+          knownGradeFingerprints: {},
+          readAnnouncementIds: {},
+        }),
+
       setTokenExpired: (tokenExpired) => set({ tokenExpired }),
       setIsSyncing: (isSyncing) => set({ isSyncing }),
       setLastSyncedAt: (lastSyncedAt) => set({ lastSyncedAt }),
+      setLastReconciledAt: (lastReconciledAt) => set({ lastReconciledAt }),
       setIcalUrl: (icalUrl) => set({ icalUrl }),
       setAutoSyncCalendar: (autoSyncCalendar) => set({ autoSyncCalendar }),
       setAllCourses: (allCourses) => set({ allCourses }),
@@ -301,6 +324,7 @@ export const useMoodleStore = create<MoodleState>()(
         tokenValidUntil: state.tokenValidUntil,
         tokenExpired: state.tokenExpired,
         lastSyncedAt: state.lastSyncedAt,
+        lastReconciledAt: state.lastReconciledAt,
         icalUrl: state.icalUrl,
         autoSyncCalendar: state.autoSyncCalendar,
         allCourses: state.allCourses,

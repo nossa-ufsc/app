@@ -681,7 +681,22 @@
     "weekday": "Día",
     "remove": "Quitar",
     "overlapShort": "Horarios en conflicto",
-    "deleted": "“{{name}}” eliminada"
+    "deleted": "“{{name}}” eliminada",
+    "catalog": {
+      "placeholder": "Código, nombre o profesor",
+      "scope": "Clases de {{semester}} en {{campus}}",
+      "empty": "No se encontraron asignaturas para “{{query}}”.",
+      "addManually": "Agregar manualmente",
+      "alreadyAdded": "Ya está en tu horario",
+      "pickClassGroup": "Elige tu clase",
+      "noSchedule": "Sin horario en el CAGR",
+      "added": "“{{name}}” agregada",
+      "groupChosen": "Clase {{group}} elegida",
+      "notInCatalog": "Todavía no está en el catálogo"
+    },
+    "pickClassGroupShort": "Elige la clase",
+    "semesterChangedTitle": "Tu horario cambió",
+    "semesterChangedBody": "El horario del semestre nuevo llegó mientras editabas. Ábrelo de nuevo para editar el actual."
   },
   "menu": {
     "noMenuTitle": "Sin menú",
@@ -1220,7 +1235,20 @@
     "errorTitle": "No se pudo actualizar",
     "errorBody": "Inténtalo de nuevo en un rato. También puedes recargar el horario en Ajustes.",
     "reminderTitle": "Horario de {{semester}} disponible",
-    "reminderBody": "Salió el resultado de las matrículas. Toca para traer tus nuevas materias."
+    "reminderBody": "Salió el resultado de las matrículas. Toca para traer tus nuevas materias.",
+    "auto": {
+      "transitionTitle": "Tu horario de {{semester}} llegó por Moodle",
+      "addedTitle_one": "{{count}} asignatura nueva en tu horario",
+      "addedTitle_other": "{{count}} asignaturas nuevas en tu horario",
+      "pickTitle": "Falta elegir la clase",
+      "pickOne": "Elegir la clase de {{code}}",
+      "awaitingCatalog_one": "Una asignatura todavía no tiene horario. Aparecerá cuando el CAGR publique la clase.",
+      "awaitingCatalog_other": "{{count}} asignaturas todavía no tienen horario. Aparecerán cuando el CAGR publique las clases.",
+      "missing": "¿Falta alguna asignatura?",
+      "body": "Lo armamos con tus aulas de Moodle, con horarios y salas del CAGR. No hizo falta volver a entrar.",
+      "addedBody_one": "Apareció en Moodle y ya está en tu horario.",
+      "addedBody_other": "Aparecieron en Moodle y ya están en tu horario."
+    }
   },
   "imageViewer": {
     "open": "Abrir imagen",

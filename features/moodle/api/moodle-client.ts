@@ -74,6 +74,8 @@ export interface MoodleCourse {
   id: number;
   shortname: string;
   fullname: string;
+  /** Na UFSC: `turma|CAGR|GR|<curso>|<semestre>|<disciplina>|<turma>` (vazio em turma agrupada). */
+  idnumber?: string;
   startdate?: number;
   enddate?: number;
   hidden?: boolean;
@@ -273,6 +275,37 @@ export const getMoodleCourses = (token: string, userId: number) =>
   moodleWs<MoodleCourse[]>(token, 'core_enrol_get_users_courses', {
     userid: String(userId),
   });
+
+/** Grupos do aluno num curso (turma agrupada: `EGC5018-08304 (20252)`). */
+export const getMoodleCourseUserGroups = async (
+  token: string,
+  courseId: number,
+  userId: number
+): Promise<{ name: string; idnumber?: string }[]> => {
+  const res = await moodleWs<{ groups?: { name: string; idnumber?: string }[] }>(
+    token,
+    'core_group_get_course_user_groups',
+    { courseid: String(courseId), userid: String(userId) }
+  );
+  return (res.groups ?? []).map((g) => ({ name: g.name, idnumber: g.idnumber }));
+};
+
+/**
+ * Código do curso do aluno no CAGR ("238"), que a UFSC sincroniza para o perfil do
+ * Moodle (campo personalizado `curso`). null se o perfil não trouxer.
+ */
+export const getMoodleUserCourseCode = async (
+  token: string,
+  userId: number
+): Promise<string | null> => {
+  const users = await moodleWs<{ customfields?: { shortname: string; value: string }[] }[]>(
+    token,
+    'core_user_get_users_by_field',
+    { field: 'id', 'values[0]': String(userId) }
+  );
+  const value = users[0]?.customfields?.find((f) => f.shortname === 'curso')?.value?.trim();
+  return value || null;
+};
 
 export const getMoodleOverviewGrades = async (
   token: string,

@@ -689,7 +689,22 @@
     "weekday": "Dia",
     "remove": "Remover",
     "overlapShort": "Horários em conflito",
-    "deleted": "“{{name}}” excluída"
+    "deleted": "“{{name}}” excluída",
+    "catalog": {
+      "placeholder": "Código, nome ou professor",
+      "scope": "Turmas de {{semester}} em {{campus}}",
+      "empty": "Nenhuma disciplina encontrada para “{{query}}”.",
+      "addManually": "Adicionar manualmente",
+      "alreadyAdded": "Já está na sua grade",
+      "pickClassGroup": "Escolha a turma",
+      "noSchedule": "Sem horário no CAGR",
+      "added": "“{{name}}” adicionada",
+      "groupChosen": "Turma {{group}} escolhida",
+      "notInCatalog": "Ainda não está no catálogo"
+    },
+    "pickClassGroupShort": "Escolha a turma",
+    "semesterChangedTitle": "Sua grade mudou",
+    "semesterChangedBody": "A grade do semestre novo chegou enquanto você editava. Abra de novo para editar a grade atual."
   },
   "menu": {
     "noMenuTitle": "Nenhum cardápio",
@@ -1228,7 +1243,20 @@
     "errorTitle": "Não foi possível atualizar",
     "errorBody": "Tente de novo daqui a pouco. Você também pode recarregar a grade em Ajustes.",
     "reminderTitle": "Grade de {{semester}} liberada",
-    "reminderBody": "O resultado das matrículas saiu. Toque para trazer suas matérias novas."
+    "reminderBody": "O resultado das matrículas saiu. Toque para trazer suas matérias novas.",
+    "auto": {
+      "transitionTitle": "Sua grade de {{semester}} chegou pelo Moodle",
+      "addedTitle_one": "{{count}} matéria nova na grade",
+      "addedTitle_other": "{{count}} matérias novas na grade",
+      "pickTitle": "Falta escolher a turma",
+      "pickOne": "Escolher a turma de {{code}}",
+      "awaitingCatalog_one": "Uma matéria ainda está sem horário. Ele aparece assim que o CAGR publicar a turma.",
+      "awaitingCatalog_other": "{{count}} matérias ainda estão sem horário. Eles aparecem assim que o CAGR publicar as turmas.",
+      "missing": "Faltou alguma matéria?",
+      "body": "Montamos a partir das salas do Moodle, com horários e salas do CAGR. Não precisou entrar de novo.",
+      "addedBody_one": "Ela apareceu no Moodle e já está na sua grade.",
+      "addedBody_other": "Elas apareceram no Moodle e já estão na sua grade."
+    }
   },
   "imageViewer": {
     "open": "Abrir imagem",

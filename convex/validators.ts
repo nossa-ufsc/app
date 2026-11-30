@@ -214,3 +214,24 @@ export const linkPreviewValidator = v.object({
   description: v.optional(v.string()),
   siteName: v.optional(v.string()),
 });
+
+/**
+ * Turma ofertada no Cadastro de Turmas público do CAGR (pipeline nossa-ufsc/turmas-ufsc).
+ * `schedule` vem aula a aula, no mesmo formato da grade importada do CAGR.
+ */
+export const courseOfferingSlotValidator = v.object({
+  weekDay: v.number(),
+  startTime: v.string(),
+  endTime: v.string(),
+  center: v.string(),
+  room: v.string(),
+});
+
+export const courseOfferingInputValidator = v.object({
+  subjectCode: v.string(),
+  classGroup: v.string(),
+  subjectName: v.string(),
+  weeklyClassCount: v.number(),
+  professors: v.array(v.string()),
+  schedule: v.array(courseOfferingSlotValidator),
+});

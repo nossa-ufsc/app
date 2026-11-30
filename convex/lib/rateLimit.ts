@@ -42,6 +42,8 @@ export const RATE_LIMITS = {
   profile: { rate: 20, period: HOUR, capacity: 10 },
   event: { rate: 3, period: DAY, capacity: 3 },
   enrollmentSync: { rate: 10, period: HOUR, capacity: 5 },
+  /** Matrícula pelo catálogo (sem CAGR): troca de salas sem prova oficial, então bem curta. */
+  catalogEnrollment: { rate: 4, period: DAY, capacity: 4 },
   deleteAccount: { rate: 2, period: DAY, capacity: 2 },
   /** Registro de aparelho para push (só quando algo mudou). */
   pushRegister: { rate: 20, period: HOUR, capacity: 10 },

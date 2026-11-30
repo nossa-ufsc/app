@@ -86,6 +86,16 @@ export interface Subject {
   // notifications and widgets. Absent (undefined) means visible — see getActiveSubjects.
   ignored?: boolean;
   manual?: boolean;
+  /**
+   * Veio do Moodle sem horário porque o catálogo de turmas ainda não tinha a turma: o
+   * próximo sync que achar a turma no catálogo preenche horário, sala e professores.
+   */
+  needsCatalogHydration?: boolean;
+  /**
+   * Turma agrupada no Moodle (EGC5018-08238/08304/09318) que não deu para desempatar: a
+   * disciplina entra sem turma nem horário até o aluno escolher uma destas.
+   */
+  pendingClassGroupOptions?: string[];
 }
 
 export interface SubjectTime {

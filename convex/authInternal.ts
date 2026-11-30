@@ -162,11 +162,17 @@ export const replaceEnrollmentsForSemester = internalMutation({
     const toInsert = subjects.filter(
       (subject) => !existingByKey.has(key(subject.code, subject.classGroup))
     );
-    if (toDelete.length === 0 && toInsert.length === 0) return;
+    // Linha que o catálogo tinha posto e o CAGR confirmou passa a ser do CAGR (e o
+    // catálogo não a apaga mais).
+    const toClaim = existing.filter(
+      (row) => row.source === 'catalog' && nextKeys.has(key(row.subjectCode, row.classGroup))
+    );
+    if (toDelete.length === 0 && toInsert.length === 0 && toClaim.length === 0) return;
 
     const now = Date.now();
     await Promise.all([
       ...toDelete.map((row) => ctx.db.delete(row._id)),
+      ...toClaim.map((row) => ctx.db.patch(row._id, { source: 'cagr' as const, updatedAt: now })),
       ...toInsert.map((subject) =>
         ctx.db.insert('enrollments', {
           userId: args.userId,
@@ -175,6 +181,7 @@ export const replaceEnrollmentsForSemester = internalMutation({
           subjectName: subject.name,
           classGroup: subject.classGroup,
           campus: subject.campus,
+          source: 'cagr' as const,
           updatedAt: now,
         })
       ),

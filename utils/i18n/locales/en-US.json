@@ -681,7 +681,22 @@
     "weekday": "Day",
     "remove": "Remove",
     "overlapShort": "Overlapping times",
-    "deleted": "“{{name}}” deleted"
+    "deleted": "“{{name}}” deleted",
+    "catalog": {
+      "placeholder": "Code, name or professor",
+      "scope": "{{semester}} classes in {{campus}}",
+      "empty": "No courses found for “{{query}}”.",
+      "addManually": "Add manually",
+      "alreadyAdded": "Already in your schedule",
+      "pickClassGroup": "Pick your class",
+      "noSchedule": "No schedule on CAGR",
+      "added": "“{{name}}” added",
+      "groupChosen": "Class {{group}} selected",
+      "notInCatalog": "Not in the catalog yet"
+    },
+    "pickClassGroupShort": "Pick your class",
+    "semesterChangedTitle": "Your schedule changed",
+    "semesterChangedBody": "The new semester's schedule arrived while you were editing. Open it again to edit the current one."
   },
   "menu": {
     "noMenuTitle": "No menu",
@@ -1220,7 +1235,20 @@
     "errorTitle": "Couldn't update",
     "errorBody": "Try again in a bit. You can also reload your schedule in Settings.",
     "reminderTitle": "{{semester}} schedule is out",
-    "reminderBody": "Enrollment results are out. Tap to bring in your new classes."
+    "reminderBody": "Enrollment results are out. Tap to bring in your new classes.",
+    "auto": {
+      "transitionTitle": "Your {{semester}} schedule came in through Moodle",
+      "addedTitle_one": "{{count}} new course in your schedule",
+      "addedTitle_other": "{{count}} new courses in your schedule",
+      "pickTitle": "Pick your class",
+      "pickOne": "Pick your class for {{code}}",
+      "awaitingCatalog_one": "One course has no times yet. They'll show up once CAGR publishes the class.",
+      "awaitingCatalog_other": "{{count}} courses have no times yet. They'll show up once CAGR publishes the classes.",
+      "missing": "Missing a course?",
+      "body": "Built from your Moodle courses, with times and rooms from CAGR. No need to sign in again.",
+      "addedBody_one": "It showed up on Moodle and is already in your schedule.",
+      "addedBody_other": "They showed up on Moodle and are already in your schedule."
+    }
   },
   "imageViewer": {
     "open": "Open image",

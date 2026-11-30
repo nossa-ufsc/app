@@ -52,4 +52,12 @@ crons.daily(
   {}
 );
 
+// Catálogo de turmas: fica só o semestre corrente, o anterior e os futuros.
+crons.weekly(
+  'purge old course offerings',
+  { dayOfWeek: 'sunday', hourUTC: 9, minuteUTC: 15 },
+  internal.courseCatalog.purgeOld,
+  {}
+);
+
 export default crons;

@@ -56,6 +56,14 @@ export default function AppLayout() {
           }}
         />
         <Stack.Screen
+          name="add-subject"
+          options={{
+            title: t('subjects.addSubject'),
+            headerBackButtonDisplayMode: 'minimal',
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
           name="event/[id]"
           options={{
             presentation: 'modal',

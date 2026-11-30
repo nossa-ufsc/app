@@ -14,6 +14,11 @@ import { i18n, detectDeviceLanguage, SupportedLanguage } from './i18n';
 
 import { MMKV } from 'react-native-mmkv';
 
+export interface ScheduleSource {
+  semester: number;
+  source: 'cagr' | 'moodle';
+}
+
 const persistedEnvironmentStorage = new MMKV({
   id: 'environment-storage',
 });
@@ -28,6 +33,10 @@ interface EnvironmentState {
   // CAGR semester identifier (YYYYN, e.g. 20261) from the imported grade; used to
   // anchor the calendar to the correct semester start. Null for guest/dev.
   semester: number | null;
+  // De onde veio a grade de `semester`: a do CAGR nunca é sobrescrita pelo Moodle
+  // (features/semester-transition/utils/reconcile-moodle-semester.ts). Null nas contas
+  // antigas, em que a grade salva sempre veio do CAGR.
+  scheduleSource: ScheduleSource | null;
   // Calendário acadêmico oficial (DAE) do semestre × campus do usuário, sincronizado
   // do Supabase (features/calendar/utils/academic-calendar.ts). Null até a primeira
   // sincronização; o fallback empacotado cobre o meio-tempo.
@@ -47,6 +56,7 @@ interface EnvironmentState {
   setIsAuthenticated: (isAuthenticated: boolean) => void;
   setSemesterDuration: (duration: number) => void;
   setSemester: (semester: number | null) => void;
+  setScheduleSource: (source: ScheduleSource | null) => void;
   setAcademicCalendar: (calendar: AcademicCalendar | null) => void;
   setNotificationDelay: (delay: number) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
@@ -92,6 +102,7 @@ export const useEnvironmentStore = create<EnvironmentState>()(
       isAuthenticated: false,
       semesterDuration: 18,
       semester: null,
+      scheduleSource: null,
       academicCalendar: null,
       notificationDelay: 15,
       notificationsEnabled: true,
@@ -121,6 +132,10 @@ export const useEnvironmentStore = create<EnvironmentState>()(
 
       setSemester: (semester) => {
         set({ semester });
+      },
+
+      setScheduleSource: (scheduleSource) => {
+        set({ scheduleSource });
       },
 
       setAcademicCalendar: (academicCalendar) => {
@@ -162,6 +177,7 @@ export const useEnvironmentStore = create<EnvironmentState>()(
           isAuthenticated: false,
           semesterDuration: 18,
           semester: null,
+          scheduleSource: null,
           academicCalendar: null,
           notificationDelay: 15,
           notificationsEnabled: true,

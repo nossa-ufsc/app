@@ -11,6 +11,7 @@ import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { fromIsoDate, getSemesterKey } from '@/features/calendar/utils/academic-calendar';
 import { useCAGRLogin } from '@/features/onboarding/hooks/use-cagr-login';
 import { UnifiedAuthModal } from '@/features/moodle/components/unified-auth-modal';
+import { useMoodleStore } from '@/features/moodle/hooks/use-moodle-store';
 import { didPresentNewsThisSession } from '@/features/news/news-modal';
 import { useSemesterTransition } from '../hooks/use-semester-transition';
 import { useSemesterTransitionStore } from '../hooks/use-semester-transition-store';
@@ -19,6 +20,8 @@ import { getReadyDate, semesterKeyToNumber } from '../utils/semester-transition'
 type Phase = 'intro' | 'syncing' | 'done' | 'notYet' | 'error';
 
 const MAX_LISTED_SUBJECTS = 6;
+/** Sync do Moodle "recente" o bastante para confiar que o semestre novo não veio por ele. */
+const MOODLE_FRESH_SYNC_MS = 35 * 60 * 1000;
 
 // Uma vez por abertura do app, mesmo que a home remonte (troca de aba).
 let hasPresentedThisSession = false;
@@ -48,13 +51,29 @@ export const SemesterTransitionSheet = () => {
   const phaseRef = useRef<Phase>('intro');
   phaseRef.current = phase;
 
+  // Com o Moodle conectado, quem vira o semestre primeiro é o sync automático (Moodle +
+  // catálogo). O pedido de login no CAS só aparece depois de um sync recente que não
+  // trouxe o semestre novo (fallback), ou se o Moodle não está disponível.
+  const moodleConnected = useMoodleStore((state) => state.isConnected && !state.tokenExpired);
+  const moodleSyncing = useMoodleStore((state) => state.isSyncing);
+  const moodleSyncedAt = useMoodleStore((state) => state.lastReconciledAt);
+  const moodleSettled =
+    !moodleConnected ||
+    (!moodleSyncing &&
+      moodleSyncedAt !== null &&
+      Date.now() - moodleSyncedAt < MOODLE_FRESH_SYNC_MS);
+
   useEffect(() => {
-    if (!shouldPrompt || !target || hasPresentedThisSession || didPresentNewsThisSession()) return;
+    if (!shouldPrompt || !target || !moodleSettled) return;
+    if (hasPresentedThisSession || didPresentNewsThisSession()) return;
     hasPresentedThisSession = true;
     setShown(target);
     posthog.capture('semester_transition_prompt_shown', { semester: target.semester });
+    if (moodleConnected) {
+      posthog.capture('semester_auto_fallback_cagr', { semester: target.semester });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldPrompt, target]);
+  }, [shouldPrompt, target, moodleSettled]);
 
   // O Sheet só existe depois que `shown` é definido.
   useEffect(() => {

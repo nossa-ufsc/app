@@ -14,6 +14,7 @@ import {
   linkPreviewValidator,
   menuValidator,
   busNetworkValidator,
+  courseOfferingSlotValidator,
   notificationKindValidator,
   postCampusValidator,
   socialLinksValidator,
@@ -99,6 +100,12 @@ export default defineSchema({
     subjectName: v.string(),
     classGroup: v.string(),
     campus: v.optional(campusValidator),
+    /**
+     * `catalog`: matrícula montada pelo app a partir do Moodle + catálogo de turmas, sem
+     * novo login no CAGR. Ausente = veio do CAGR (contas antigas). Uma grade do CAGR no
+     * mesmo semestre sempre substitui a do catálogo, nunca o contrário.
+     */
+    source: v.optional(v.union(v.literal('cagr'), v.literal('catalog'))),
     updatedAt: v.number(),
   })
     .index('by_user_semester', ['userId', 'semester'])
@@ -525,6 +532,31 @@ export default defineSchema({
     network: busNetworkValidator,
     updatedAt: v.number(),
   }).index('by_campus', ['campus']),
+
+  /**
+   * Catálogo de turmas da graduação por semestre × campus (pipeline nossa-ufsc/turmas-ufsc,
+   * raspado do Cadastro de Turmas público do CAGR). Preenche horário, sala e professores de
+   * disciplinas que o aluno adiciona à mão ou que vêm do Moodle (ver `courseCatalog.ts`).
+   */
+  courseOfferings: defineTable({
+    semester: v.number(), // 20262
+    campus: campusValidator,
+    subjectCode: v.string(), // "INE5402"
+    classGroup: v.string(), // "02208A"
+    subjectName: v.string(),
+    weeklyClassCount: v.number(),
+    professors: v.array(v.string()),
+    schedule: v.array(courseOfferingSlotValidator),
+    /** Código, nome e professores em minúsculas e sem acento, para a busca. */
+    searchText: v.string(),
+    updatedAt: v.number(),
+  })
+    .index('by_semester_code_group', ['semester', 'subjectCode', 'classGroup'])
+    .index('by_semester_campus_code', ['semester', 'campus', 'subjectCode'])
+    .searchIndex('search_offerings', {
+      searchField: 'searchText',
+      filterFields: ['semester', 'campus'],
+    }),
 
   /**
    * Arquivos do storage já vinculados a algo (post, avatar, evento), com dono. Só se anexa

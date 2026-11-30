@@ -2,6 +2,7 @@ import { useColorScheme } from '@/utils/use-color-scheme';
 import { useStackAnimation } from '@/utils/reduce-motion';
 import { NewsModal } from '@/features/news/news-modal';
 import { SemesterTransitionSheet } from '@/features/semester-transition/components/semester-transition-sheet';
+import { MoodleAutoSyncSheet } from '@/features/semester-transition/components/moodle-auto-sync-sheet';
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -61,6 +62,7 @@ export default function HomeLayout() {
       </Stack>
       <NewsModal />
       <SemesterTransitionSheet />
+      <MoodleAutoSyncSheet />
     </>
   );
 }

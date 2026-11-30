@@ -22,9 +22,9 @@ function hasBearer(request: Request, expected: string | undefined) {
  * Cada pipeline tem a própria chave, para que o vazamento de um (o cardápio roda num
  * VPS, os outros no GitHub Actions) não deixe ninguém publicar eventos "oficiais" ou
  * trocar a rede de ônibus. Enquanto a chave da rota não estiver configurada, vale a
- * antiga `INGEST_API_KEY` (configure as quatro e apague a antiga).
+ * antiga `INGEST_API_KEY` (configure as cinco e apague a antiga).
  */
-type IngestRoute = 'MENU' | 'CALENDAR' | 'EVENTS' | 'BUS';
+type IngestRoute = 'MENU' | 'CALENDAR' | 'EVENTS' | 'BUS' | 'CATALOG';
 function isAuthorizedIngest(request: Request, route: IngestRoute): boolean {
   return hasBearer(request, process.env[`INGEST_${route}_KEY`] ?? process.env.INGEST_API_KEY);
 }
@@ -137,6 +137,45 @@ http.route({
     const id = await ctx.runMutation(internal.busNetworks.upsertFromPipeline, { network });
 
     return jsonResponse({ ok: true, id, linhas: network.linhas.length });
+  }),
+});
+
+/**
+ * Catálogo de turmas (nossa-ufsc/turmas-ufsc), um semestre × campus por vez:
+ * POST /ingest/course-catalog
+ * Body: { action: 'upsert', semester, campus, offerings: [...] }  (lotes de até 500)
+ *       { action: 'finalize', semester, campus, keys: ['INE5402-02208A', …] }
+ *       → apaga as turmas do semestre × campus que não estão em `keys`
+ */
+http.route({
+  path: '/ingest/course-catalog',
+  method: 'POST',
+  handler: httpAction(async (ctx, request) => {
+    if (!isAuthorizedIngest(request, 'CATALOG')) {
+      return jsonResponse({ error: 'Unauthorized' }, 401);
+    }
+    if (tooLarge(request)) return jsonResponse({ error: 'Payload grande demais' }, 413);
+
+    // Argumento inválido (tipo errado) é recusado pelo validator da mutation.
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') return jsonResponse({ error: 'JSON inválido' }, 400);
+    if (body.action === 'upsert') {
+      const result = await ctx.runMutation(internal.courseCatalog.upsertBatchFromPipeline, {
+        semester: body.semester,
+        campus: body.campus,
+        offerings: body.offerings,
+      });
+      return jsonResponse({ ok: true, ...result });
+    }
+    if (body.action === 'finalize') {
+      const result = await ctx.runMutation(internal.courseCatalog.finalizeFromPipeline, {
+        semester: body.semester,
+        campus: body.campus,
+        keys: body.keys,
+      });
+      return jsonResponse({ ok: true, ...result });
+    }
+    return jsonResponse({ error: "action deve ser 'upsert' | 'finalize'" }, 400);
   }),
 });
 
