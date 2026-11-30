@@ -57,10 +57,10 @@ export const SchedulesHome = () => {
             }}
           />
 
-          <Container scrollable autoPadding={false}>
-            <View className="mt-6 px-4">
-              {classesForDay.length > 0 ? (
-                classesForDay.map((classInfo, index) => (
+          {classesForDay.length > 0 ? (
+            <Container scrollable autoPadding={false}>
+              <View className="mt-6 px-4">
+                {classesForDay.map((classInfo, index) => (
                   <ClassCard
                     key={`${classInfo.subject.id}-${index}`}
                     subject={classInfo.subject}
@@ -74,12 +74,12 @@ export const SchedulesHome = () => {
                     }}
                     currentDate={getDateFromDayIndex(selectedDay)}
                   />
-                ))
-              ) : (
-                <NoClasses isToday={selectedDay === new Date().getDay()} />
-              )}
-            </View>
-          </Container>
+                ))}
+              </View>
+            </Container>
+          ) : (
+            <NoClasses isToday={selectedDay === new Date().getDay()} />
+          )}
         </View>
       </GestureDetector>
     </Container>
