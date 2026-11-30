@@ -83,9 +83,6 @@
     "showSchedule": "Ver grade"
   },
   "community": {
-    "mySubjects": "Suas salas",
-    "subjectRoomsCount_one": "{{count}} sala",
-    "subjectRoomsCount_other": "{{count}} salas",
     "flairs": {
       "duvidas": "Dúvidas",
       "ru-campus": "RU e campus",
@@ -172,7 +169,12 @@
       "addFiles": "Anexar arquivos",
       "filesRefused": "Não anexamos: {{names}}. Confira o tipo, o tamanho (até 10 MB cada, 20 MB no post) e o limite de 3 arquivos. Arquivos maiores podem ir como link do Drive.",
       "uploading": "Enviando anexos ({{done}} de {{count}})…",
-      "imageRemoved": "Uma imagem foi removida."
+      "imageRemoved": "Uma imagem foi removida.",
+      "destinationLabel": "Onde publicar",
+      "flairLabel": "Categoria",
+      "flairAuto": "Categoria automática",
+      "flairAutoHint": "A gente escolhe pelo texto",
+      "filesOnlyInRooms": "Arquivos só podem ir para salas de matéria"
     },
     "post": {
       "unavailable": "Ele foi apagado pelo autor ou removido pela moderação.",
@@ -278,6 +280,22 @@
       "historyNote": "A versão anterior fica no histórico do post e ele aparece como editado.",
       "attachmentsKept_one": "O anexo continua no post",
       "attachmentsKept_other": "Os {{count}} anexos continuam no post"
+    },
+    "scope": {
+      "label": "Escopo do feed",
+      "campus": "Campus",
+      "subjects": "Minhas turmas"
+    },
+    "emptyFlair": {
+      "title": "Nada em {{flair}} por enquanto",
+      "subtitleCampus": "Ninguém postou nessa categoria no fórum ainda.",
+      "subtitleSubjects": "Ninguém postou nessa categoria nas suas salas ainda.",
+      "clear": "Limpar filtro",
+      "create": "Criar post"
+    },
+    "emptySubjects": {
+      "title": "Nenhum post nas suas salas ainda",
+      "subtitle": "Dúvidas, materiais e avisos das suas matérias aparecem aqui."
     }
   },
   "settings": {

@@ -118,8 +118,8 @@ async function presentAttachments(
 
 /**
  * Monta o post como o app exibe: autor, anexos e estado do leitor. Nas listas o corpo
- * vem cortado (`preview`); `compact` pula URLs extras e `savedPosts` (não usados nos cards,
- * evitando também re-execuções dos feeds ao salvar/dessalvar um post).
+ * vem cortado (`preview`) e `compact` pula as URLs extras e a consulta de salvos (o
+ * marcador só aparece na tela de detalhes).
  */
 async function presentPosts(
   ctx: QueryCtx,
@@ -408,6 +408,124 @@ export const listSubject = query({
     return {
       ...result,
       page: await presentPosts(ctx, result.page, viewer, { compact: args.compact }),
+    };
+  },
+});
+
+/** Salas que entram no feed "Minhas turmas" (cada uma lê uma página do índice). */
+const MY_SUBJECTS_MAX = 20;
+
+/** Cursor do feed combinado: valor de ordenação e `_creationTime` do último post da página. */
+function parseMergedCursor(cursor: string | null) {
+  if (!cursor) return null;
+  try {
+    const parsed = JSON.parse(cursor) as { v?: unknown; t?: unknown };
+    return typeof parsed.v === 'number' && typeof parsed.t === 'number'
+      ? { v: parsed.v, t: parsed.t }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Feed "Minhas turmas": posts das salas de todas as matérias que a pessoa cursa, juntos.
+ * O app manda os códigos que mostra; vale só o que tem matrícula no servidor (e, como em
+ * `listSubject`, o semestre dela). Cada sala lê uma página do próprio índice a partir do
+ * cursor e o resultado é intercalado aqui, então o custo cresce com o número de salas,
+ * não com o de posts.
+ */
+export const listMySubjects = query({
+  args: {
+    subjectCodes: v.array(v.string()),
+    sort: sortValidator,
+    flair: v.optional(v.string()),
+    paginationOpts: paginationOptsValidator,
+    compact: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const viewer = await getCurrentUser(ctx);
+    if (!viewer) return emptyPage;
+
+    const codes = [
+      ...new Set(args.subjectCodes.map((code) => code.trim().toUpperCase()).filter(Boolean)),
+    ].slice(0, MY_SUBJECTS_MAX);
+    const enrollments = await Promise.all(
+      codes.map((code) => getEnrollment(ctx, viewer._id, code))
+    );
+    const rooms = enrollments.filter((row): row is Doc<'enrollments'> => row !== null);
+    if (rooms.length === 0) return emptyPage;
+
+    const { numItems } = clampPage(args.paginationOpts);
+    const cursor = parseMergedCursor(args.paginationOpts.cursor);
+    const hot = args.sort === 'hot';
+    const sortValue = (post: Doc<'posts'>) => (hot ? post.hotScore : post.createdAt);
+    const flair = args.flair;
+    // Folga para empates exatos no valor do cursor, descartados abaixo.
+    const perRoom = numItems + 3;
+
+    const batches = await Promise.all(
+      rooms.map((room) => {
+        const posts = ctx.db.query('posts');
+        const ranged = flair
+          ? hot
+            ? posts.withIndex('by_subject_semester_flair_hot', (q) => {
+                const base = q
+                  .eq('scope', 'subject')
+                  .eq('subjectCode', room.subjectCode)
+                  .eq('semester', room.semester)
+                  .eq('status', 'active')
+                  .eq('flair', flair);
+                return cursor ? base.lte('hotScore', cursor.v) : base;
+              })
+            : posts.withIndex('by_subject_semester_flair_created', (q) => {
+                const base = q
+                  .eq('scope', 'subject')
+                  .eq('subjectCode', room.subjectCode)
+                  .eq('semester', room.semester)
+                  .eq('status', 'active')
+                  .eq('flair', flair);
+                return cursor ? base.lte('createdAt', cursor.v) : base;
+              })
+          : hot
+            ? posts.withIndex('by_subject_semester_hot', (q) => {
+                const base = q
+                  .eq('scope', 'subject')
+                  .eq('subjectCode', room.subjectCode)
+                  .eq('semester', room.semester)
+                  .eq('status', 'active');
+                return cursor ? base.lte('hotScore', cursor.v) : base;
+              })
+            : posts.withIndex('by_subject_semester_created', (q) => {
+                const base = q
+                  .eq('scope', 'subject')
+                  .eq('subjectCode', room.subjectCode)
+                  .eq('semester', room.semester)
+                  .eq('status', 'active');
+                return cursor ? base.lte('createdAt', cursor.v) : base;
+              });
+        return ranged.order('desc').take(perRoom);
+      })
+    );
+
+    const merged = batches
+      .flat()
+      .filter((post) => {
+        if (!cursor) return true;
+        const value = sortValue(post);
+        return value < cursor.v || (value === cursor.v && post._creationTime < cursor.t);
+      })
+      .sort((a, b) => sortValue(b) - sortValue(a) || b._creationTime - a._creationTime);
+
+    const page = merged.slice(0, numItems);
+    const last = page.at(-1);
+    const isDone =
+      !last || (merged.length <= numItems && batches.every((batch) => batch.length < perRoom));
+    return {
+      page: await presentPosts(ctx, page, viewer, { compact: args.compact ?? true }),
+      isDone,
+      continueCursor:
+        isDone || !last ? '' : JSON.stringify({ v: sortValue(last), t: last._creationTime }),
     };
   },
 });

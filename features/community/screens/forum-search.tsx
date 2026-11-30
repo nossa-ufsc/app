@@ -8,10 +8,9 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/convex/_generated/api';
 import { Text } from '@/ui/text';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { GroupSeparator } from '@/ui/grouped-list';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
-import { GroupedPostRow, type FeedPost } from '../components/post-card';
+import { PostCard, PostSeparator, type FeedPost } from '../components/post-card';
 
 const PAGE_SIZE = 15;
 const keyExtractor = (post: FeedPost) => post._id;
@@ -56,12 +55,7 @@ export const ForumSearchScreen = () => {
     if (activeQuery && search.status === 'CanLoadMore') search.loadMore(PAGE_SIZE);
   }, [activeQuery, search]);
 
-  const renderItem = useCallback(
-    ({ item, index }: { item: FeedPost; index: number }) => (
-      <GroupedPostRow post={item} isFirst={index === 0} isLast={index === listLength - 1} />
-    ),
-    [listLength]
-  );
+  const renderItem = useCallback(({ item }: { item: FeedPost }) => <PostCard post={item} />, []);
 
   return (
     <View className="flex-1 bg-background">
@@ -87,7 +81,7 @@ export const ForumSearchScreen = () => {
         data={list}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        ItemSeparatorComponent={GroupSeparator}
+        ItemSeparatorComponent={PostSeparator}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"

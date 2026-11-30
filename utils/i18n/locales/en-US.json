@@ -75,9 +75,6 @@
     "showSchedule": "Show schedule"
   },
   "community": {
-    "mySubjects": "Your rooms",
-    "subjectRoomsCount_one": "{{count}} room",
-    "subjectRoomsCount_other": "{{count}} rooms",
     "flairs": {
       "duvidas": "Questions",
       "ru-campus": "RU and campus",
@@ -164,7 +161,12 @@
       "addFiles": "Attach files",
       "filesRefused": "Not attached: {{names}}. Check the type, the size (up to 10 MB each, 20 MB per post) and the 3-file limit. Bigger files can go as a Drive link.",
       "uploading": "Uploading attachments ({{done}} of {{count}})…",
-      "imageRemoved": "An image was removed."
+      "imageRemoved": "An image was removed.",
+      "destinationLabel": "Where to post",
+      "flairLabel": "Category",
+      "flairAuto": "Automatic category",
+      "flairAutoHint": "We pick one based on the text",
+      "filesOnlyInRooms": "Files can only go to class rooms"
     },
     "post": {
       "unavailable": "It was deleted by its author or removed by moderation.",
@@ -270,6 +272,22 @@
       "historyNote": "The previous version stays in the post's history and it shows as edited.",
       "attachmentsKept_one": "The attachment stays on the post",
       "attachmentsKept_other": "The {{count}} attachments stay on the post"
+    },
+    "scope": {
+      "label": "Feed scope",
+      "campus": "Campus",
+      "subjects": "My classes"
+    },
+    "emptyFlair": {
+      "title": "Nothing in {{flair}} yet",
+      "subtitleCampus": "No one has posted in this category on the forum yet.",
+      "subtitleSubjects": "No one has posted in this category in your rooms yet.",
+      "clear": "Clear filter",
+      "create": "Create post"
+    },
+    "emptySubjects": {
+      "title": "No posts in your rooms yet",
+      "subtitle": "Questions, materials and announcements from your classes show up here."
     }
   },
   "settings": {

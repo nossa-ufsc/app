@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, Text as RNText, ScrollView, View } from 'react-native';
 import { Image } from '@/ui/image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import * as DropdownMenu from 'zeego/dropdown-menu';
 import { useAction } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 import { usePostHog } from 'posthog-react-native';
@@ -20,6 +21,7 @@ import { Text } from '@/ui/text';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { CAMPUS_LABELS } from '@/features/settings/utils/const';
+import { getActiveSubjects } from '@/utils/subjects';
 import { useGuidelinesGate } from '../hooks/use-guidelines-gate';
 import { cn } from '@/utils/cn';
 import {
@@ -32,6 +34,8 @@ import type { Id } from '@/convex/_generated/dataModel';
 import {
   communityErrorMessage,
   formatBytes,
+  GENERAL_FLAIRS,
+  SUBJECT_FLAIRS,
   moderationMessage,
   uploadPostFile,
   uploadPostImage,
@@ -53,10 +57,22 @@ const UPLOAD_REUSE_MS = 45 * 60 * 1000;
 export const NewPostScreen = () => {
   const { t } = useTranslation();
   const { colors } = useColorScheme();
-  const params = useLocalSearchParams<{ scope?: string; subjectCode?: string }>();
-  const scope = params.scope === 'subject' && params.subjectCode ? 'subject' : 'general';
+  const params = useLocalSearchParams<{ scope?: string; subjectCode?: string; flair?: string }>();
   // O post vai sempre para o fórum do campus de vínculo (o servidor decide).
   const campus = useEnvironmentStore((state) => state.homeCampus ?? state.campus);
+  const subjects = useEnvironmentStore((state) => state.subjects);
+  const activeSubjects = useMemo(() => getActiveSubjects(subjects ?? []), [subjects]);
+
+  // Destino: o que veio da tela de origem (sala sem código = a primeira matéria), trocável aqui.
+  const [subjectCode, setSubjectCode] = useState<string | null>(() =>
+    params.scope === 'subject' ? (params.subjectCode ?? activeSubjects[0]?.code ?? null) : null
+  );
+  const scope = subjectCode ? 'subject' : 'general';
+  const flairOptions: readonly string[] = scope === 'subject' ? SUBJECT_FLAIRS : GENERAL_FLAIRS;
+  // Sem categoria escolhida, a moderação escolhe junto com a revisão do texto.
+  const [flair, setFlair] = useState<string | undefined>(() =>
+    params.flair && flairOptions.includes(params.flair) ? params.flair : undefined
+  );
   const createPost = useAction(api.posts.create);
   const posthog = usePostHog();
   const ensureGuidelines = useGuidelinesGate();
@@ -94,12 +110,23 @@ export const NewPostScreen = () => {
   const { cancel, leave } = useConfirmDiscard(hasDraft);
 
   const canSubmit = title.trim().length >= 3 && !isSubmitting && !bodyTooLong;
+  const campusDestination = t('community.newPost.toCampus', {
+    campus: campus ? CAMPUS_LABELS[campus] : '',
+  });
   const destination =
     scope === 'subject'
-      ? t('community.newPost.toSubject', { code: params.subjectCode })
-      : t('community.newPost.toCampus', {
-          campus: campus ? CAMPUS_LABELS[campus] : '',
-        });
+      ? t('community.newPost.toSubject', { code: subjectCode })
+      : campusDestination;
+
+  const changeDestination = (code: string | null) => {
+    if (code === subjectCode) return;
+    Haptics.selectionAsync();
+    setSubjectCode(code);
+    setProblem(null);
+    // Cada destino tem suas categorias; a escolhida só fica se existir no novo.
+    const nextFlairs: readonly string[] = code ? SUBJECT_FLAIRS : GENERAL_FLAIRS;
+    if (flair && !nextFlairs.includes(flair)) setFlair(undefined);
+  };
 
   const imagesLeft = ATTACHMENT_LIMITS.imagesPerPost - images.length;
   const filesLeft = ATTACHMENT_LIMITS.filesPerPost - files.length;
@@ -166,9 +193,9 @@ export const NewPostScreen = () => {
   const precheck = async (markdown: string): Promise<string | null> => {
     const textProblem = composerTextProblem(t, { title, markdown, bodyPlain });
     if (textProblem) return textProblem;
-    if (scope === 'subject' && params.subjectCode && images.length + files.length > 0) {
+    if (scope === 'subject' && subjectCode && images.length + files.length > 0) {
       const classroom = await convex.query(api.classrooms.getClassroomSummary, {
-        subjectCode: params.subjectCode,
+        subjectCode,
         previewLimit: 0,
       });
       if (!classroom) return t('community.errors.NOT_ENROLLED');
@@ -238,7 +265,8 @@ export const NewPostScreen = () => {
       sent = true;
       const result = await createPost({
         scope,
-        subjectCode: scope === 'subject' ? params.subjectCode : undefined,
+        subjectCode: scope === 'subject' ? (subjectCode ?? undefined) : undefined,
+        flair,
         title,
         body: markdown,
         images: imageIds.length > 0 ? imageIds : undefined,
@@ -246,7 +274,7 @@ export const NewPostScreen = () => {
         files: fileRefs.length > 0 ? fileRefs : undefined,
       });
       if (result.ok) {
-        posthog.capture('post_created', { scope });
+        posthog.capture('post_created', { scope, flair: flair ?? 'auto' });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         if (mounted.current) {
           leave(() => router.replace({ pathname: '/post/[id]', params: { id: result.postId } }));
@@ -294,13 +322,99 @@ export const NewPostScreen = () => {
       <PostComposer
         editorRef={editorRef}
         context={
-          <View className="flex-row items-center gap-1.5 px-4 pt-3">
-            <Ionicons
-              name={scope === 'subject' ? 'school-outline' : 'people-outline'}
-              size={14}
-              color={colors.grey}
-            />
-            <Text className="text-[13px] text-muted-foreground">{destination}</Text>
+          <View className="flex-row flex-wrap items-center gap-2 px-4 pt-3">
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger>
+                <Pressable
+                  accessibilityLabel={t('community.newPost.destinationLabel')}
+                  accessibilityValue={{ text: destination }}
+                  disabled={isSubmitting}
+                  hitSlop={6}
+                  className="h-8 flex-row items-center gap-1.5 rounded-full bg-gray-500/10 px-3 active:opacity-60">
+                  <Ionicons
+                    name={scope === 'subject' ? 'school-outline' : 'people-outline'}
+                    size={14}
+                    color={colors.grey}
+                  />
+                  <RNText className="text-[13px] font-medium text-foreground" numberOfLines={1}>
+                    {destination}
+                  </RNText>
+                  <Ionicons name="chevron-down" size={12} color={colors.grey} />
+                </Pressable>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content>
+                <DropdownMenu.CheckboxItem
+                  key="general"
+                  value={scope === 'general'}
+                  // Documentos só vão para salas de matéria.
+                  disabled={files.length > 0}
+                  onValueChange={() => changeDestination(null)}>
+                  <DropdownMenu.ItemTitle>{campusDestination}</DropdownMenu.ItemTitle>
+                  {files.length > 0 ? (
+                    <DropdownMenu.ItemSubtitle>
+                      {t('community.newPost.filesOnlyInRooms')}
+                    </DropdownMenu.ItemSubtitle>
+                  ) : null}
+                </DropdownMenu.CheckboxItem>
+                {activeSubjects.length > 0 ? (
+                  <DropdownMenu.Group key="subjects">
+                    {activeSubjects.map((subject) => (
+                      <DropdownMenu.CheckboxItem
+                        key={subject.id}
+                        value={subjectCode === subject.code}
+                        onValueChange={() => changeDestination(subject.code)}>
+                        <DropdownMenu.ItemTitle>
+                          {t('community.newPost.toSubject', { code: subject.code })}
+                        </DropdownMenu.ItemTitle>
+                        <DropdownMenu.ItemSubtitle>{subject.name}</DropdownMenu.ItemSubtitle>
+                      </DropdownMenu.CheckboxItem>
+                    ))}
+                  </DropdownMenu.Group>
+                ) : null}
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
+
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger>
+                <Pressable
+                  accessibilityLabel={t('community.newPost.flairLabel')}
+                  disabled={isSubmitting}
+                  hitSlop={6}
+                  className="h-8 flex-row items-center gap-1.5 rounded-full bg-gray-500/10 px-3 active:opacity-60">
+                  <Ionicons name="pricetag-outline" size={13} color={colors.grey} />
+                  <RNText
+                    className={cn(
+                      'text-[13px] font-medium',
+                      flair ? 'text-foreground' : 'text-muted-foreground'
+                    )}
+                    numberOfLines={1}>
+                    {flair ? t(`community.flairs.${flair}`) : t('community.newPost.flairAuto')}
+                  </RNText>
+                  <Ionicons name="chevron-down" size={12} color={colors.grey} />
+                </Pressable>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content>
+                <DropdownMenu.CheckboxItem
+                  key="auto"
+                  value={!flair}
+                  onValueChange={() => setFlair(undefined)}>
+                  <DropdownMenu.ItemTitle>
+                    {t('community.newPost.flairAuto')}
+                  </DropdownMenu.ItemTitle>
+                  <DropdownMenu.ItemSubtitle>
+                    {t('community.newPost.flairAutoHint')}
+                  </DropdownMenu.ItemSubtitle>
+                </DropdownMenu.CheckboxItem>
+                {flairOptions.map((key) => (
+                  <DropdownMenu.CheckboxItem
+                    key={key}
+                    value={flair === key}
+                    onValueChange={() => setFlair(key)}>
+                    <DropdownMenu.ItemTitle>{t(`community.flairs.${key}`)}</DropdownMenu.ItemTitle>
+                  </DropdownMenu.CheckboxItem>
+                ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
           </View>
         }
         title={title}

@@ -7,9 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/convex/_generated/api';
 import { Text } from '@/ui/text';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { GroupSeparator } from '@/ui/grouped-list';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
-import { GroupedPostRow, type FeedPost } from '../components/post-card';
+import { PostCard, PostSeparator, type FeedPost } from '../components/post-card';
 
 const PAGE_SIZE = 15;
 const keyExtractor = (post: FeedPost) => post._id;
@@ -40,15 +39,8 @@ export const SavedPostsScreen = () => {
   }, [isAuthenticated, saved]);
 
   const renderItem = useCallback(
-    ({ item, index }: { item: FeedPost; index: number }) => (
-      <GroupedPostRow
-        post={item}
-        isFirst={index === 0}
-        isLast={index === listLength - 1}
-        showSubject
-      />
-    ),
-    [listLength]
+    ({ item }: { item: FeedPost }) => <PostCard post={item} showSubject />,
+    []
   );
 
   return (
@@ -59,9 +51,9 @@ export const SavedPostsScreen = () => {
         data={list}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        ItemSeparatorComponent={GroupSeparator}
+        ItemSeparatorComponent={PostSeparator}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pb-32 pt-2"
+        contentContainerClassName="px-4 pt-2 pb-32"
         onEndReachedThreshold={0.5}
         onEndReached={handleLoadMore}
         ListEmptyComponent={

@@ -10,11 +10,11 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/convex/_generated/api';
 import { Text } from '@/ui/text';
 import { SectionHeader } from '@/ui/section-header';
-import { Group, GroupSeparator, Row } from '@/ui/grouped-list';
+import { Group, Row } from '@/ui/grouped-list';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
-import { GroupedPostRow, type FeedPost } from '../components/post-card';
+import { PostCard, PostSeparator, type FeedPost } from '../components/post-card';
 import { ClassDeadlines } from '../components/class-deadlines';
 import { ClassmateRow } from '../components/classmate-row';
 import { SUBJECT_FLAIRS } from '../utils/community';
@@ -76,12 +76,7 @@ export const SubjectRoomScreen = () => {
     if (isAuthenticated && posts.status === 'CanLoadMore') posts.loadMore(PAGE_SIZE);
   }, [isAuthenticated, posts]);
 
-  const renderItem = useCallback(
-    ({ item, index }: { item: FeedPost; index: number }) => (
-      <GroupedPostRow post={item} isFirst={index === 0} isLast={index === listLength - 1} />
-    ),
-    [listLength]
-  );
+  const renderItem = useCallback(({ item }: { item: FeedPost }) => <PostCard post={item} />, []);
 
   const write = useCallback(() => {
     if (!subject) return;
@@ -118,7 +113,7 @@ export const SubjectRoomScreen = () => {
     return (
       <View className="gap-8 pb-3">
         <View className="px-1">
-          <Text className="text-[28px] font-semibold leading-[34px]">{subject.name}</Text>
+          <Text className="text-[28px] leading-[34px] font-semibold">{subject.name}</Text>
           <Text className="mt-1 text-[15px] text-muted-foreground">{meta}</Text>
         </View>
 
@@ -248,10 +243,10 @@ export const SubjectRoomScreen = () => {
         data={list}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        ItemSeparatorComponent={GroupSeparator}
+        ItemSeparatorComponent={PostSeparator}
         ListHeaderComponent={header}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pb-32 pt-2"
+        contentContainerClassName="px-4 pt-2 pb-32"
         onEndReachedThreshold={0.5}
         onEndReached={handleLoadMore}
         ListEmptyComponent={
