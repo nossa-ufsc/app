@@ -1,5 +1,6 @@
 import { ConvexError, v } from 'convex/values';
-import { internalMutation, mutation, query } from './_generated/server';
+import { internalMutation, internalQuery, mutation, query } from './_generated/server';
+import type { MutationCtx, QueryCtx } from './_generated/server';
 import { internal } from './_generated/api';
 import type { Doc } from './_generated/dataModel';
 import { campusValidator, courseOfferingInputValidator } from './validators';
@@ -21,6 +22,19 @@ const FINALIZE_MAX_KEYS = 8_000;
 const PURGE_BATCH = 500;
 /** Teto de disciplinas que o app pode declarar por semestre (anti-spoofing das salas). */
 const ENROLL_MAX_SUBJECTS = 15;
+/**
+ * Formato do que o servidor grava em `courseOfferings` (ex.: `searchText`). Subir o número
+ * quando isso mudar: os hashes guardados deixam de valer e o próximo envio é completo.
+ */
+const CATALOG_FORMAT = 1;
+/**
+ * Envio em andamento: o hash vira `pending:<syncId>` e o banco não corresponde a hash nenhum.
+ * Só o envio dono do `syncId` grava; outro `begin` no meio tira a vez do anterior.
+ */
+const pendingHash = (syncId: string) => `pending:${syncId}`;
+const isPending = (hash: string) => hash.startsWith('pending:');
+/** Teto de remoções de um envio só da diferença (o pipeline usa o mesmo número). */
+const DELTA_MAX_REMOVED = 50;
 
 const normalize = (text: string) =>
   text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -139,15 +153,144 @@ export const resolveBatch = query({
   },
 });
 
+type CatalogScope = { semester: number; campus: Doc<'courseCatalogState'>['campus'] };
+
+const getCatalogState = (ctx: QueryCtx, { semester, campus }: CatalogScope) =>
+  ctx.db
+    .query('courseCatalogState')
+    .withIndex('by_semester_campus', (q) => q.eq('semester', semester).eq('campus', campus))
+    .unique();
+
+async function setCatalogState(
+  ctx: MutationCtx,
+  scope: CatalogScope,
+  value: { hash: string; count: number } | null
+) {
+  const existing = await getCatalogState(ctx, scope);
+  if (!value) {
+    if (existing) await ctx.db.delete(existing._id);
+    return;
+  }
+  const fields = { ...value, format: CATALOG_FORMAT, updatedAt: Date.now() };
+  if (existing) await ctx.db.patch(existing._id, fields);
+  else await ctx.db.insert('courseCatalogState', { ...scope, ...fields });
+}
+
+/**
+ * Hash do último envio completo (action "status"). Lê um documento só: com ele o pipeline
+ * decide se pula, manda só a diferença ou reenvia tudo.
+ */
+export const catalogStateFromPipeline = internalQuery({
+  args: { semester: v.number(), campus: campusValidator },
+  handler: async (ctx, scope) => {
+    const state = await getCatalogState(ctx, scope);
+    if (!state || state.format !== CATALOG_FORMAT || isPending(state.hash)) return null;
+    return { hash: state.hash, count: state.count };
+  },
+});
+
+/** Estado do envio `syncId`, ou erro se outro envio (ou um deploy de formato) tomou a vez. */
+async function requireSync(ctx: MutationCtx, scope: CatalogScope, syncId: string) {
+  const state = await getCatalogState(ctx, scope);
+  if (!state || state.hash !== pendingHash(syncId) || state.format !== CATALOG_FORMAT) {
+    throw new Error('envio substituído por outro ou formato mudou: recomece');
+  }
+  return state;
+}
+
+/**
+ * Início de um envio (action "begin"). Com `baseHash` (envio só da diferença), só segue se o
+ * banco estiver exatamente nesse estado; sem ele, é envio completo. Nos dois casos o estado
+ * fica `pending` até o `commit`/`finalize` desse `syncId`, então um envio interrompido no meio
+ * nunca é confundido com um catálogo em dia.
+ */
+export const beginSyncFromPipeline = internalMutation({
+  args: {
+    semester: v.number(),
+    campus: campusValidator,
+    syncId: v.string(),
+    baseHash: v.optional(v.string()),
+  },
+  handler: async (ctx, { syncId, baseHash, ...scope }) => {
+    const state = await getCatalogState(ctx, scope);
+    if (baseHash === undefined) {
+      await setCatalogState(ctx, scope, { hash: pendingHash(syncId), count: 0 });
+      return { ok: true };
+    }
+    if (!state || state.format !== CATALOG_FORMAT || state.hash !== baseHash) return { ok: false };
+    await ctx.db.patch(state._id, { hash: pendingHash(syncId), updatedAt: Date.now() });
+    return { ok: true };
+  },
+});
+
+/**
+ * Fim de um envio só da diferença (action "commit"): apaga as turmas que saíram e grava o
+ * hash novo. Exige um `begin` com `baseHash` e o mesmo `syncId` antes.
+ */
+export const commitDeltaFromPipeline = internalMutation({
+  args: {
+    semester: v.number(),
+    campus: campusValidator,
+    syncId: v.string(),
+    hash: v.string(),
+    count: v.number(),
+    removedKeys: v.array(v.string()),
+  },
+  handler: async (ctx, { syncId, hash, count, removedKeys, ...scope }) => {
+    const state = await requireSync(ctx, scope, syncId);
+    // Remoção em quantidade só pelo envio completo, que tem a trava do finalize.
+    if (
+      removedKeys.length > DELTA_MAX_REMOVED ||
+      removedKeys.length > state.count / 2 ||
+      count < 1
+    ) {
+      throw new Error(
+        `apagaria ${removedKeys.length} de ${state.count} turmas (ficariam ${count}): recusado`
+      );
+    }
+    let deleted = 0;
+    for (const key of removedKeys) {
+      const dash = key.indexOf('-');
+      const subjectCode = key.slice(0, dash).trim().toUpperCase();
+      const classGroup = key
+        .slice(dash + 1)
+        .trim()
+        .toUpperCase();
+      if (dash < 1 || !classGroup) throw new Error(`chave inválida: ${key}`);
+      const doc = (
+        await ctx.db
+          .query('courseOfferings')
+          .withIndex('by_semester_code_group', (q) =>
+            q
+              .eq('semester', scope.semester)
+              .eq('subjectCode', subjectCode)
+              .eq('classGroup', classGroup)
+          )
+          .collect()
+      ).find((row) => row.campus === scope.campus);
+      if (doc) {
+        await ctx.db.delete(doc._id);
+        deleted++;
+      }
+    }
+    await setCatalogState(ctx, scope, { hash, count });
+    return { ok: true, deleted };
+  },
+});
+
 /** Lote de turmas de um semestre × campus (POST /ingest/course-catalog, action "upsert"). */
 export const upsertBatchFromPipeline = internalMutation({
   args: {
     semester: v.number(),
     campus: campusValidator,
     offerings: v.array(courseOfferingInputValidator),
+    /** Envio aberto com `begin`; sem ele (pipeline antigo), o hash guardado deixa de valer. */
+    syncId: v.optional(v.string()),
   },
-  handler: async (ctx, { semester, campus, offerings }) => {
+  handler: async (ctx, { semester, campus, offerings, syncId }) => {
     if (offerings.length > UPSERT_MAX) throw new Error(`lote acima de ${UPSERT_MAX} turmas`);
+    if (syncId) await requireSync(ctx, { semester, campus }, syncId);
+    else await setCatalogState(ctx, { semester, campus }, null);
     const now = Date.now();
     let inserted = 0;
     let updated = 0;
@@ -195,8 +338,16 @@ export const upsertBatchFromPipeline = internalMutation({
  * Recusa listas que apagariam mais da metade do catálogo (coleta truncada).
  */
 export const finalizeFromPipeline = internalMutation({
-  args: { semester: v.number(), campus: campusValidator, keys: v.array(v.string()) },
-  handler: async (ctx, { semester, campus, keys }) => {
+  args: {
+    semester: v.number(),
+    campus: campusValidator,
+    keys: v.array(v.string()),
+    /** Hash do catálogo enviado; sem ele, o estado fica desconhecido (próximo envio completo). */
+    hash: v.optional(v.string()),
+    syncId: v.optional(v.string()),
+  },
+  handler: async (ctx, { semester, campus, keys, hash, syncId }) => {
+    if (syncId) await requireSync(ctx, { semester, campus }, syncId);
     if (keys.length === 0) throw new Error('lista de turmas vazia: recusada');
     if (keys.length > FINALIZE_MAX_KEYS) throw new Error('lista de turmas grande demais');
     const docs = await ctx.db
@@ -211,7 +362,13 @@ export const finalizeFromPipeline = internalMutation({
       );
     }
     await Promise.all(stale.map((doc) => ctx.db.delete(doc._id)));
-    return { deleted: stale.length, kept: docs.length - stale.length };
+    const kept = docs.length - stale.length;
+    await setCatalogState(
+      ctx,
+      { semester, campus },
+      hash && syncId && kept === keep.size ? { hash, count: kept } : null
+    );
+    return { deleted: stale.length, kept };
   },
 });
 
@@ -225,6 +382,10 @@ export const purgeOld = internalMutation({
       .withIndex('by_semester_code_group', (q) => q.lt('semester', oldest))
       .take(PURGE_BATCH);
     await Promise.all(docs.map((doc) => ctx.db.delete(doc._id)));
+    const states = await ctx.db.query('courseCatalogState').collect();
+    await Promise.all(
+      states.filter((state) => state.semester < oldest).map((state) => ctx.db.delete(state._id))
+    );
     if (docs.length === PURGE_BATCH) {
       await ctx.scheduler.runAfter(0, internal.courseCatalog.purgeOld, {});
     }

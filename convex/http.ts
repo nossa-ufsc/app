@@ -143,9 +143,14 @@ http.route({
 /**
  * Catálogo de turmas (nossa-ufsc/turmas-ufsc), um semestre × campus por vez:
  * POST /ingest/course-catalog
- * Body: { action: 'upsert', semester, campus, offerings: [...] }  (lotes de até 500)
- *       { action: 'finalize', semester, campus, keys: ['INE5402-02208A', …] }
- *       → apaga as turmas do semestre × campus que não estão em `keys`
+ * Body: { action: 'status', semester, campus }  → { state: { hash, count } | null }
+ *       { action: 'begin', semester, campus, syncId, baseHash? }  → { ok }
+ *       (`syncId` vai também em upsert/finalize/commit desse envio)
+ *       { action: 'upsert', semester, campus, offerings: [...] }  (lotes de até 500)
+ *       { action: 'finalize', semester, campus, keys: ['INE5402-02208A', …], hash? }
+ *       → envio completo: apaga as turmas do semestre × campus que não estão em `keys`
+ *       { action: 'commit', semester, campus, hash, count, removedKeys: [...] }
+ *       → envio só da diferença: apaga `removedKeys`
  */
 http.route({
   path: '/ingest/course-catalog',
@@ -159,11 +164,39 @@ http.route({
     // Argumento inválido (tipo errado) é recusado pelo validator da mutation.
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') return jsonResponse({ error: 'JSON inválido' }, 400);
+    if (body.action === 'status') {
+      const state = await ctx.runQuery(internal.courseCatalog.catalogStateFromPipeline, {
+        semester: body.semester,
+        campus: body.campus,
+      });
+      return jsonResponse({ ok: true, state });
+    }
+    if (body.action === 'begin') {
+      const result = await ctx.runMutation(internal.courseCatalog.beginSyncFromPipeline, {
+        semester: body.semester,
+        campus: body.campus,
+        syncId: body.syncId,
+        baseHash: body.baseHash,
+      });
+      return jsonResponse(result);
+    }
+    if (body.action === 'commit') {
+      const result = await ctx.runMutation(internal.courseCatalog.commitDeltaFromPipeline, {
+        semester: body.semester,
+        campus: body.campus,
+        syncId: body.syncId,
+        hash: body.hash,
+        count: body.count,
+        removedKeys: body.removedKeys,
+      });
+      return jsonResponse(result);
+    }
     if (body.action === 'upsert') {
       const result = await ctx.runMutation(internal.courseCatalog.upsertBatchFromPipeline, {
         semester: body.semester,
         campus: body.campus,
         offerings: body.offerings,
+        syncId: body.syncId,
       });
       return jsonResponse({ ok: true, ...result });
     }
@@ -172,10 +205,15 @@ http.route({
         semester: body.semester,
         campus: body.campus,
         keys: body.keys,
+        hash: body.hash,
+        syncId: body.syncId,
       });
       return jsonResponse({ ok: true, ...result });
     }
-    return jsonResponse({ error: "action deve ser 'upsert' | 'finalize'" }, 400);
+    return jsonResponse(
+      { error: "action deve ser 'status' | 'begin' | 'upsert' | 'finalize' | 'commit'" },
+      400
+    );
   }),
 });
 

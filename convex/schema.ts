@@ -559,6 +559,21 @@ export default defineSchema({
     }),
 
   /**
+   * Estado do último envio completo de cada semestre × campus do catálogo: hash das turmas
+   * (calculado pelo pipeline) e quantas são. O pipeline compara o hash antes de enviar e
+   * pula, ou manda só a diferença, sem reler `courseOfferings` inteiro (database I/O).
+   */
+  courseCatalogState: defineTable({
+    semester: v.number(),
+    campus: campusValidator,
+    hash: v.string(),
+    count: v.number(),
+    /** Versão do formato gravado no servidor (`CATALOG_FORMAT`); se mudar, força envio completo. */
+    format: v.number(),
+    updatedAt: v.number(),
+  }).index('by_semester_campus', ['semester', 'campus']),
+
+  /**
    * Arquivos do storage já vinculados a algo (post, avatar, evento), com dono. Só se anexa
    * um arquivo que ninguém reivindicou, e o que fica sem vínculo é apagado pelo cron.
    */
