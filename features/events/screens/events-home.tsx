@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Container } from '@/ui/container';
+import { useTranslation } from 'react-i18next';
+import { SettingsAction, TabHeader, TabHeaderAction, TabScreen } from '@/ui/tab-header';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
 import type { Event } from '@/types';
@@ -17,6 +18,7 @@ import { sortEventsForList, type EventCategoryFilter as Filter } from '../utils/
 const keyExtractor = (item: Event) => item.id;
 
 export const EventsHome = () => {
+  const { t } = useTranslation();
   const { colors } = useColorScheme();
   // Filtro não persiste de propósito: começa em "Todos" a cada visita à aba.
   const [category, setCategory] = useState<Filter>('all');
@@ -78,7 +80,23 @@ export const EventsHome = () => {
   );
 
   return (
-    <Container>
+    <TabScreen
+      header={
+        <TabHeader
+          title={t('tabs.events')}
+          right={
+            <>
+              <TabHeaderAction
+                icon="add"
+                size={30}
+                label={t('events.newEvent')}
+                onPress={handleAddPress}
+              />
+              <SettingsAction />
+            </>
+          }
+        />
+      }>
       {isLoading && categories.length === 0 ? (
         <EventsLoadingState />
       ) : !isLoading && visible.length === 0 && category === 'all' ? (
@@ -113,6 +131,6 @@ export const EventsHome = () => {
           }
         />
       )}
-    </Container>
+    </TabScreen>
   );
 };

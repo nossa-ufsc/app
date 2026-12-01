@@ -28,6 +28,7 @@ import type { FeedPost } from '@/features/community/components/post-card';
 import type { Event, EventCategoryFilter } from '@/types';
 import { ClassList, useClassList } from '../components/class-list';
 import { SectionHeader } from '@/ui/section-header';
+import { TabHeader } from '@/ui/tab-header';
 import { SkeletonBlock as Bar, SkeletonPulse } from '@/ui/skeleton';
 import { HomeScroll, ProfileButton, haptic, openMenu } from '../components/home-ui';
 import { capitalize, noOrphan, tabular, useNow, useRuToday } from '../hooks/use-home-today';
@@ -64,18 +65,8 @@ export const HomeHub = () => {
 
   return (
     <HomeScroll>
-      <Animated.View
-        entering={enter(0)}
-        className="flex-row items-center justify-between gap-4 px-5 pt-2">
-        <View className="flex-1">
-          <Text
-            className="text-[26px] leading-[32px] font-semibold"
-            style={{ letterSpacing: -0.5 }}>
-            {weekday}
-          </Text>
-          <Text className="mt-0.5 text-[15px] leading-5 text-muted-foreground">{subtitle}</Text>
-        </View>
-        <ProfileButton size={36} />
+      <Animated.View entering={enter(0)}>
+        <TabHeader title={weekday} subtitle={subtitle} right={<ProfileButton size={36} />} />
       </Animated.View>
 
       <View className="mt-8 gap-10">

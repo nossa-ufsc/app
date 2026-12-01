@@ -10,8 +10,8 @@ export const Container = ({
   scrollable = false,
   autoPadding = true,
   showsVerticalScrollIndicator = false,
-  // The app already resolves the top inset elsewhere (native stack headers on
-  // tab screens, the onboarding wrapper's own `useSafeAreaInsets` padding), so
+  // The app already resolves the top inset elsewhere (native stack headers,
+  // `TabScreen` on the main tabs, the onboarding wrapper's own `useSafeAreaInsets` padding), so
   // Container must not re-apply `top` or it double-insets. `bottom` is also
   // excluded so content extends under the translucent native tab bar on iOS —
   // scroll views compensate via `contentInsetAdjustmentBehavior`. Callers that

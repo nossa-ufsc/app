@@ -45,6 +45,8 @@ import {
 import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import { useCommunitySessionMissing } from '@/utils/convex-auth';
 import { CommunitySessionExpired } from '../components/community-session-expired';
+import { CommunityTabHeader } from '../components/community-tab-header';
+import { TabScreen } from '@/ui/tab-header';
 
 const PAGE_SIZE = 15;
 
@@ -507,7 +509,8 @@ export const CommunityHome = () => {
   );
 
   return (
-    <View className="flex-1 bg-background">
+    <TabScreen
+      header={<CommunityTabHeader inSubjects={subjectsScope} canPost={canPost} flair={flair} />}>
       <FlatList
         {...LIST_PERF_PROPS}
         data={list}
@@ -528,6 +531,6 @@ export const CommunityHome = () => {
           ) : undefined
         }
       />
-    </View>
+    </TabScreen>
   );
 };
