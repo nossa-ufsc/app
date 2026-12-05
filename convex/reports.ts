@@ -7,6 +7,7 @@ import {
   canAccessPost,
   fail,
   getEnrollment,
+  isBlockedEitherWay,
   LIMITS,
   reportsNeededToHide,
 } from './lib/community';
@@ -60,10 +61,15 @@ async function loadVisibleTarget(
   }
   const id = ctx.db.normalizeId('sharedDeadlines', targetId);
   const deadline = id ? await ctx.db.get(id) : null;
+  const enrollment = deadline
+    ? await getEnrollment(ctx, viewer._id, deadline.subjectCode, deadline.semester)
+    : null;
   if (
     !deadline ||
     deadline.status !== 'active' ||
-    !(await getEnrollment(ctx, viewer._id, deadline.subjectCode, deadline.semester))
+    !enrollment ||
+    (deadline.classGroup && deadline.classGroup !== enrollment.classGroup) ||
+    (await isBlockedEitherWay(ctx, viewer._id, deadline.createdBy))
   )
     return fail('NOT_FOUND');
   return { doc: deadline, authorId: deadline.createdBy, votes: deadline.confirmationsCount };

@@ -8,7 +8,6 @@ import {
   getMoodleActionEvents,
   getMoodleAssignments,
   getMoodleAttendanceSummary,
-  getMoodleCalendarExportUrl,
   getMoodleCourseContents,
   getMoodleCourseForums,
   getMoodleCourses,
@@ -54,7 +53,10 @@ const inferActivityType = (
   ) {
     return 'exam';
   }
-  if (modulename === 'assign' || /\b(trabalho|entrega|relat[oó]rio|semin[aá]rio|projeto)\b/i.test(lower)) {
+  if (
+    modulename === 'assign' ||
+    /\b(trabalho|entrega|relat[oó]rio|semin[aá]rio|projeto)\b/i.test(lower)
+  ) {
     return 'assignment';
   }
   return 'task';
@@ -80,11 +82,7 @@ function buildCourseActivities(
     const externalId = `moodle:${courseId}:assign:${assign.id}`;
     const prev = prevByExt.get(externalId);
     const status: MoodleActivity['status'] =
-      prev?.status === 'submitted'
-        ? 'submitted'
-        : dueMs < now
-          ? 'overdue'
-          : 'pending';
+      prev?.status === 'submitted' ? 'submitted' : dueMs < now ? 'overdue' : 'pending';
     byKey.set(`assign:${assign.id}`, {
       externalId,
       courseId,
@@ -180,15 +178,6 @@ export async function syncMoodleOverview(
       }
       const subjects = useEnvironmentStore.getState().subjects ?? [];
       const currentSemester = useEnvironmentStore.getState().semester;
-
-      // URL permanente do iCal (busca apenas uma vez).
-      if (!useMoodleStore.getState().icalUrl) {
-        getMoodleCalendarExportUrl(token, userId)
-          .then((url) => {
-            if (url) useMoodleStore.getState().setIcalUrl(url);
-          })
-          .catch(() => {});
-      }
 
       const matched = matchSubjectsToMoodleCourses(subjects, courses, currentSemester);
       const courseLinks: Record<string, MoodleCourseLink> = {};
@@ -407,7 +396,7 @@ export async function syncMoodleSubjectDetails(subjectId: string): Promise<void>
     // 2) Conteúdos da disciplina → Materiais + descoberta/atualização de `mod_attendance`.
     const contentsPromise = getMoodleCourseContents(token, link.courseId)
       .then(async (sections) => {
-        const materials = extractMoodleCourseMaterials(sections, token);
+        const materials = extractMoodleCourseMaterials(sections);
         useMoodleStore.getState().setSubjectMaterials(subjectId, materials);
 
         const attendanceMod = sections
@@ -442,8 +431,7 @@ export async function syncMoodleSubjectDetails(subjectId: string): Promise<void>
 
     // 4) Status de entrega (`Entregue` / `Pendente`) das tarefas da matéria.
     const submissionsPromise = (async () => {
-      const currentActivities =
-        useMoodleStore.getState().activitiesBySubjectId[subjectId] ?? [];
+      const currentActivities = useMoodleStore.getState().activitiesBySubjectId[subjectId] ?? [];
       const withAssign = currentActivities.filter((a) => Boolean(a.assignmentId)).slice(0, 10);
       if (withAssign.length === 0) return;
 
@@ -464,12 +452,7 @@ export async function syncMoodleSubjectDetails(subjectId: string): Promise<void>
       useMoodleStore.getState().setSubjectActivities(subjectId, updated);
     })().catch(() => {});
 
-    await Promise.all([
-      gradesPromise,
-      contentsPromise,
-      announcementsPromise,
-      submissionsPromise,
-    ]);
+    await Promise.all([gradesPromise, contentsPromise, announcementsPromise, submissionsPromise]);
   } catch (error) {
     if (isInvalidTokenError(error)) {
       useMoodleStore.getState().setTokenExpired(true);

@@ -12,16 +12,14 @@ import {
 } from '@/types';
 import { i18n, detectDeviceLanguage, SupportedLanguage } from './i18n';
 
-import { MMKV } from 'react-native-mmkv';
+import { createEncryptedMMKV } from './encrypted-mmkv';
 
 export interface ScheduleSource {
   semester: number;
   source: 'cagr' | 'moodle';
 }
 
-const persistedEnvironmentStorage = new MMKV({
-  id: 'environment-storage',
-});
+const persistedEnvironmentStorage = createEncryptedMMKV('environment-storage');
 
 interface EnvironmentState {
   user: User | null;

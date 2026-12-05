@@ -215,11 +215,18 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 };
 
+function safeCodePoint(cp: number, fallback: string) {
+  if (!Number.isInteger(cp) || cp < 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+    return fallback;
+  }
+  return String.fromCodePoint(cp);
+}
+
 function cleanText(raw: string | undefined, max: number) {
   if (!raw) return undefined;
   const text = raw
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => safeCodePoint(parseInt(hex, 16), match))
+    .replace(/&#(\d+);/g, (match, dec) => safeCodePoint(Number(dec), match))
     .replace(/&(\w+);/g, (match, name) => ENTITIES[name.toLowerCase()] ?? match)
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, ' ')
@@ -265,7 +272,8 @@ function parsePreview(html: string, url: string): LinkPreview | null {
  * Falha de rede só tira a prévia; o que derruba a publicação é salto suspeito.
  */
 async function fetchPreview(
-  href: string
+  href: string,
+  { readHtml = true }: { readHtml?: boolean } = {}
 ): Promise<{ verdict: LinkVerdict; preview: LinkPreview | null; finalUrl: string }> {
   let current = href;
   try {
@@ -285,6 +293,10 @@ async function fetchPreview(
         if (verdict) return { verdict: 'unsafe_link', preview: null, finalUrl: current };
         continue;
       }
+      if (!readHtml) {
+        await res.body?.cancel().catch(() => {});
+        return { verdict: null, preview: null, finalUrl: current };
+      }
       const type = res.headers.get('content-type') ?? '';
       if (!res.ok || !/text\/html|application\/xhtml/i.test(type)) {
         await res.body?.cancel().catch(() => {});
@@ -302,9 +314,11 @@ async function fetchPreview(
   return { verdict: null, preview: null, finalUrl: current };
 }
 
+const MAX_REDIRECT_CHECKS = 5;
+
 /**
- * Checa todos os links e, se `withPreview`, monta a prévia do primeiro. O primeiro
- * link barrado decide o veredito.
+ * Checa todos os links (incluindo saltos de redirecionamento) e, se `withPreview`, monta
+ * a prévia do primeiro. O primeiro link barrado decide o veredito.
  */
 export async function inspectLinks(
   urls: string[],
@@ -317,11 +331,16 @@ export async function inspectLinks(
     if (verdict) return { verdict, preview: null };
   }
 
-  const fetched = withPreview ? await fetchPreview(urls[0]) : null;
-  if (fetched?.verdict) return { verdict: fetched.verdict, preview: null };
+  const fetchedAll = await Promise.all(
+    urls
+      .slice(0, MAX_REDIRECT_CHECKS)
+      .map((url, idx) => fetchPreview(url, { readHtml: withPreview && idx === 0 }))
+  );
+  const blocked = fetchedAll.find((result) => result.verdict);
+  if (blocked?.verdict) return { verdict: blocked.verdict, preview: null };
 
-  const toCheck = [...new Set([...urls, ...(fetched ? [fetched.finalUrl] : [])])];
+  const toCheck = [...new Set([...urls, ...fetchedAll.map((r) => r.finalUrl)])];
   if (await inSafeBrowsing(toCheck)) return { verdict: 'unsafe_link', preview: null };
 
-  return { verdict: null, preview: fetched?.preview ?? null };
+  return { verdict: null, preview: fetchedAll[0]?.preview ?? null };
 }

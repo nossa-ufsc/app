@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Linking, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,7 @@ import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { useMoodleStore } from '../hooks/use-moodle-store';
 import { moodleSectionTitle } from '../utils/display-names';
+import { openMoodleMaterial } from '../utils/open-moodle-material';
 
 const formatFileSize = (bytes?: number) => {
   if (!bytes || bytes <= 0) return null;
@@ -106,7 +107,7 @@ export function MoodleMaterialsScreen() {
                         chevron
                         onPress={() => {
                           Haptics.selectionAsync();
-                          Linking.openURL(item.url).catch(() => {});
+                          openMoodleMaterial(item).catch(() => {});
                         }}
                       />
                     );

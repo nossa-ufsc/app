@@ -11,7 +11,8 @@ import { internal } from './_generated/api';
 import type { Doc } from './_generated/dataModel';
 import { v } from 'convex/values';
 import { requireCurrentUser } from './lib/auth';
-import { clampPage, fail } from './lib/community';
+import { assertCanPublish, clampPage, fail } from './lib/community';
+import { staticLinkCheck } from './lib/linkSafety';
 import { consumeRateLimit } from './lib/rateLimit';
 import { claimUpload, releaseUpload } from './lib/uploads';
 import { isValidImage } from './lib/verifyAttachment';
@@ -42,7 +43,7 @@ async function serializeEvent(ctx: QueryCtx, doc: Doc<'events'>) {
     campus: doc.campus,
     created_by: {
       name: doc.createdBy.name,
-      enrollmentNumber: doc.createdBy.enrollmentNumber ?? '',
+      enrollmentNumber: '',
       userId: doc.createdByUserId ?? null,
     },
     ticket_url: doc.ticketUrl ?? null,
@@ -296,6 +297,7 @@ export const createUserEvent = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx);
+    assertCanPublish(user);
     const now = Date.now();
     // O evento vai para o campus de vínculo (vem do CAGR), não para o que está sendo visto.
     if (!user.campus) fail('CAMPUS_REQUIRED');
@@ -315,7 +317,7 @@ export const createUserEvent = mutation({
     )
       fail('INVALID_DATE');
     const ticketUrl = args.ticketUrl ? httpsUrlOrNull(args.ticketUrl) : null;
-    if (args.ticketUrl && !ticketUrl) fail('INVALID_URL');
+    if (args.ticketUrl && (!ticketUrl || staticLinkCheck(ticketUrl))) fail('INVALID_URL');
 
     const pending = await ctx.db
       .query('events')
@@ -386,9 +388,11 @@ export const verifyEventImage = internalAction({
           internal.events.verifyEventImage,
           { ...args, attempt: attempt + 1 }
         );
-      } else {
-        console.error('Imagem do evento não conferida', args.eventId, error);
+        return;
       }
+      console.error('Imagem do evento não conferida após retentativas', args.eventId, error);
+      // Fail closed: não manter imagem não validada anexada ao evento.
+      valid = false;
     }
     if (valid !== false) return;
     await ctx.runMutation(internal.events.rejectInvalidImage, {

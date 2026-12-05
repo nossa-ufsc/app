@@ -152,14 +152,18 @@ const OAUTH_CODE = /^[A-Za-z0-9._~-]{4,512}$/;
 const PKCE_VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
 
 /**
- * `redirect_uri` aceitos (env `CAGR_REDIRECT_URIS`, separados por vírgula). Sem a env,
- * aceita o que o app mandar, como antes.
+ * `redirect_uri` aceitos (env `CAGR_REDIRECT_URIS`, separados por vírgula).
+ * Fail closed em produção; apenas em dev (`ALLOW_DEV_LOGIN === 'true'`) permite omitir.
  */
 function assertAllowedRedirect(redirectUri: string) {
   const allowed = process.env.CAGR_REDIRECT_URIS?.split(',')
     .map((uri) => uri.trim())
     .filter(Boolean);
-  if (allowed?.length && !allowed.includes(redirectUri)) {
+  if (!allowed?.length) {
+    if (process.env.ALLOW_DEV_LOGIN === 'true') return;
+    throw new Error('CAGR_REDIRECT_URIS não configurada no servidor.');
+  }
+  if (!allowed.includes(redirectUri)) {
     throw new Error('redirect_uri não autorizado.');
   }
 }
@@ -584,16 +588,17 @@ export const syncEnrollmentsFromCagr = action({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error('UNAUTHENTICATED');
     const userId = identity.subject as Id<'users'>;
-    await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, {
-      name: 'enrollmentSync',
-      key: userId,
-    });
 
     const user = await ctx.runQuery(internal.authInternal.getUserForCagrSync, {
       userId,
       sessionId: typeof identity.sid === 'string' ? identity.sid : '',
     });
     if (!user) throw new Error('UNAUTHENTICATED');
+
+    await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, {
+      name: 'enrollmentSync',
+      key: userId,
+    });
 
     const student = await fetchCagrStudent(args.cagrAccessToken, (key) =>
       ctx.runQuery(internal.authInternal.findEnrollmentByIdufscKey, { idufscKey: key })
@@ -628,9 +633,18 @@ export const syncEnrollmentsFromCagr = action({
   },
 });
 
+const MAX_REFRESH_TOKEN_LEN = 256;
+
 export const refreshSession = action({
   args: { refreshToken: v.string() },
   handler: async (ctx, args): Promise<{ jwt: string; refreshToken: string; expiresAt: number }> => {
+    if (!args.refreshToken || args.refreshToken.length > MAX_REFRESH_TOKEN_LEN) {
+      throw new ConvexError({ code: 'SESSION_EXPIRED' });
+    }
+    await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, {
+      name: 'refreshSession',
+    });
+
     const nextRefreshToken = generateRefreshToken();
     const rotated = await ctx.runMutation(internal.authInternal.rotateSessionByHash, {
       refreshTokenHash: await sha256Hex(args.refreshToken),
@@ -649,6 +663,10 @@ export const refreshSession = action({
 export const logout = action({
   args: { refreshToken: v.string() },
   handler: async (ctx, args) => {
+    if (!args.refreshToken || args.refreshToken.length > MAX_REFRESH_TOKEN_LEN) return;
+    await ctx.runMutation(internal.authInternal.consumeAuthRateLimit, {
+      name: 'logout',
+    });
     await ctx.runMutation(internal.authInternal.revokeSessionByHash, {
       refreshTokenHash: await sha256Hex(args.refreshToken),
     });

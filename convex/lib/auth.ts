@@ -37,7 +37,8 @@ async function loadIdentityUser(ctx: DbCtx): Promise<Doc<'users'> | null> {
     typeof identity.sid === 'string' ? ctx.db.normalizeId('authSessions', identity.sid) : null;
   if (!sessionId) return null;
   const session = await ctx.db.get(sessionId);
-  if (!session || session.revokedAt || session.userId !== userId) return null;
+  if (!session || session.revokedAt || session.expiresAt < Date.now() || session.userId !== userId)
+    return null;
 
   return await ctx.db.get(userId);
 }

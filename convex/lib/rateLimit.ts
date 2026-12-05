@@ -23,6 +23,8 @@ export const RATE_LIMITS = {
   /** Edição de post: passa pela moderação de novo (chamada paga), como publicar. */
   postEdit: { rate: 10, period: HOUR, capacity: 5 },
   deadline: { rate: 5, period: DAY, capacity: 3 },
+  /** Sincronização automática de prazos do Moodle para a turma. */
+  moodleDeadlineSync: { rate: 12, period: HOUR, capacity: 6 },
   /** Sugerir pesos pra turma (passa pela moderação). */
   gradeScheme: { rate: 5, period: DAY, capacity: 3 },
   /** Usar a sugestão de alguém (mexe no contador que ordena a lista da turma). */
@@ -40,6 +42,7 @@ export const RATE_LIMITS = {
   /** Bytes anexados a posts por pessoa (cobrado ao publicar, mesmo se a moderação reprovar). */
   attachmentBytes: { rate: 50 * MB, period: DAY, capacity: 50 * MB },
   profile: { rate: 20, period: HOUR, capacity: 10 },
+  guidelines: { rate: 5, period: HOUR, capacity: 3 },
   event: { rate: 3, period: DAY, capacity: 3 },
   enrollmentSync: { rate: 10, period: HOUR, capacity: 5 },
   /** Matrícula pelo catálogo (sem CAGR): troca de salas sem prova oficial, então bem curta. */
@@ -64,6 +67,9 @@ export const RATE_LIMITS = {
   cagrExchangeFailed: { rate: 300, period: MINUTE, capacity: 120 },
   /** Códigos de revisão errados (o certo nunca é barrado por aqui). */
   reviewerLogin: { rate: 10, period: HOUR, capacity: 5 },
+  /** Renovação e encerramento de sessão (actions públicas sem JWT). */
+  refreshSession: { rate: 600, period: MINUTE, capacity: 200 },
+  logout: { rate: 600, period: MINUTE, capacity: 200 },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
@@ -78,6 +84,8 @@ const GLOBAL_SHARDS: Partial<Record<RateLimitName, number>> = {
   moderationGlobal: 8,
   cagrExchange: 8,
   cagrExchangeFailed: 8,
+  refreshSession: 8,
+  logout: 8,
 };
 
 function resolveBucket(name: RateLimitName, key: string) {

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { MMKV } from 'react-native-mmkv';
+import { createEncryptedMMKV } from '@/utils/encrypted-mmkv';
 import type {
   MoodleActivity,
   MoodleAnnouncement,
@@ -11,8 +11,9 @@ import type {
   MoodleMaterialTopic,
 } from '../api/moodle-client';
 import { saveMoodleToken } from '../storage/moodle-token';
+import { stripMoodleTokenFromUrl } from '../utils/open-moodle-material';
 
-const moodleStorage = new MMKV({ id: 'moodle-storage' });
+const moodleStorage = createEncryptedMMKV('moodle-storage');
 
 const mmkvAdapter = {
   getItem: (name: string) => moodleStorage.getString(name) ?? null,
@@ -325,7 +326,6 @@ export const useMoodleStore = create<MoodleState>()(
         tokenExpired: state.tokenExpired,
         lastSyncedAt: state.lastSyncedAt,
         lastReconciledAt: state.lastReconciledAt,
-        icalUrl: state.icalUrl,
         autoSyncCalendar: state.autoSyncCalendar,
         allCourses: state.allCourses,
         coursesBySubjectId: state.coursesBySubjectId,
@@ -338,6 +338,23 @@ export const useMoodleStore = create<MoodleState>()(
         dismissedActivityIds: state.dismissedActivityIds,
         readAnnouncementIds: state.readAnnouncementIds,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        // Limpa credenciais legadas (`icalUrl` e `?token=` em materiais) já gravadas em disco.
+        if (state.icalUrl) state.setIcalUrl(null);
+        for (const [subjectId, topics] of Object.entries(state.materialsBySubjectId)) {
+          let dirty = false;
+          const cleaned = topics.map((topic) => ({
+            ...topic,
+            items: topic.items.map((item) => {
+              const url = stripMoodleTokenFromUrl(item.url);
+              if (url !== item.url) dirty = true;
+              return url === item.url ? item : { ...item, url };
+            }),
+          }));
+          if (dirty) state.setSubjectMaterials(subjectId, cleaned);
+        }
+      },
     }
   )
 );

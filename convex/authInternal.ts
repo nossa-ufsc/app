@@ -308,7 +308,13 @@ export const getUserForCagrSync = internalQuery({
     // Action não passa por `getCurrentUser`: confere aqui que a sessão do JWT não foi encerrada.
     const sessionId = ctx.db.normalizeId('authSessions', args.sessionId);
     const session = sessionId ? await ctx.db.get(sessionId) : null;
-    if (!session || session.revokedAt || session.userId !== args.userId) return null;
+    if (
+      !session ||
+      session.revokedAt ||
+      session.expiresAt < Date.now() ||
+      session.userId !== args.userId
+    )
+      return null;
     const user = await ctx.db.get(args.userId);
     if (!user || user.suspendedAt) return null;
     return { enrollmentNumber: user.enrollmentNumber, campus: user.campus };
@@ -319,7 +325,9 @@ const authRateLimitName = v.union(
   v.literal('cagrExchange'),
   v.literal('cagrExchangeFailed'),
   v.literal('reviewerLogin'),
-  v.literal('enrollmentSync')
+  v.literal('enrollmentSync'),
+  v.literal('refreshSession'),
+  v.literal('logout')
 );
 
 /** Rate limit chamado pelas actions de login (que não acessam o banco direto). */

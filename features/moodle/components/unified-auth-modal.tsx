@@ -150,8 +150,14 @@ export function UnifiedAuthModal({
         }
       }
 
-      // Bloqueia esquemas customizados que não sejam http/https durante a etapa do Moodle.
-      if (!/^https?:/i.test(url) && !url.startsWith('about:')) {
+      // Permite apenas HTTPS em domínios oficiais da UFSC (e `about:blank` inicial).
+      if (url === 'about:blank') return true;
+      try {
+        const parsed = new URL(url);
+        const host = parsed.hostname.toLowerCase();
+        if (parsed.protocol !== 'https:') return false;
+        if (host !== 'ufsc.br' && !host.endsWith('.ufsc.br')) return false;
+      } catch {
         return false;
       }
 
@@ -179,6 +185,7 @@ export function UnifiedAuthModal({
   const handleMessage = useCallback(
     async (event: WebViewMessageEvent) => {
       if (stage !== 'moodle' || finishedRef.current) return;
+      if (!event.nativeEvent.url?.startsWith(MOODLE_URLS.manageToken)) return;
       try {
         const data = JSON.parse(event.nativeEvent.data);
         if (data?.type !== 'managetoken') return;

@@ -389,7 +389,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
   };
 
   const handleUnifiedAuthCode = (code: string, state: string | null) => {
-    if (request?.state && state && state !== request.state) return;
+    if (!request?.state || !state || state !== request.state) return;
     if (prefetchedExchangeRef.current?.code === code) return;
     const promise = exchangeCode(code, request?.codeVerifier);
     // Evita unhandled rejection se a pessoa cancelar o modal antes da troca terminar.
@@ -406,7 +406,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
       waiter(result);
       return;
     }
-    if (request?.state && result.state && result.state !== request.state) {
+    if (!request?.state || !result.state || result.state !== request.state) {
       prefetchedExchangeRef.current = null;
       setIsLoading(false);
       Alert.alert(t('cagrLogin.loginFailedTitle'), t('cagrLogin.loginFailedMessage'));
@@ -499,7 +499,7 @@ export const useCAGRLogin = (): UseCAGRLoginResult => {
     if (!result) {
       throw Object.assign(new Error(t('cagrLogin.authCancelled')), { cancelledByUser: true });
     }
-    if (request?.state && result.state && result.state !== request.state) {
+    if (!request?.state || !result.state || result.state !== request.state) {
       prefetchedExchangeRef.current = null;
       throw new Error(t('cagrLogin.authFailed'));
     }

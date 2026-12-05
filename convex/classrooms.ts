@@ -11,9 +11,12 @@ import {
   fail,
   getBlockedIds,
   getEnrollment,
+  isBlockedEitherWay,
   LIMITS,
 } from './lib/community';
+import { hasMaskedInsult } from './lib/maskedInsults';
 import { consumeModerationBudget, consumeRateLimit, tryConsumeRateLimit } from './lib/rateLimit';
+import { httpsUrlOrNull } from './lib/urls';
 import { deadlineTypeValidator } from './validators';
 import { moderateText, type ModerationResult } from './moderation';
 
@@ -89,7 +92,7 @@ export const getClassroom = query({
           .filter((row) => row.userId !== viewer._id && !blocked.has(row.userId))
           .map(async (row) => {
             const user = await ctx.db.get(row.userId);
-            if (!user?.privacy.showInClassmates) return null;
+            if (!user?.privacy.showInClassmates || user.suspendedAt) return null;
             return loadAuthor(row.userId);
           })
       )
@@ -498,6 +501,11 @@ export const insertDeadline = internalMutation({
     description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const user = await ctx.db.get(args.createdBy);
+    if (!user || user.suspendedAt) return fail('ACCOUNT_SUSPENDED');
+    const enrollment = await getEnrollment(ctx, args.createdBy, args.subjectCode, args.semester);
+    if (!enrollment || enrollment.classGroup !== args.classGroup) return fail('NOT_ENROLLED');
+
     const id = await ctx.db.insert('sharedDeadlines', {
       ...args,
       confirmationsCount: 1,
@@ -542,10 +550,15 @@ export const toggleDeadlineConfirmation = mutation({
     const user = await requireCurrentUser(ctx);
     await consumeRateLimit(ctx, 'vote', user._id);
     const deadline = await ctx.db.get(args.deadlineId);
+    const enrollment = deadline
+      ? await getEnrollment(ctx, user._id, deadline.subjectCode, deadline.semester)
+      : null;
     if (
       !deadline ||
       deadline.status !== 'active' ||
-      !(await getEnrollment(ctx, user._id, deadline.subjectCode, deadline.semester))
+      !enrollment ||
+      (deadline.classGroup && deadline.classGroup !== enrollment.classGroup) ||
+      (await isBlockedEitherWay(ctx, user._id, deadline.createdBy))
     )
       return fail('NOT_FOUND');
 
@@ -622,6 +635,20 @@ const titlesLookSimilar = (a: string, b: string) => {
  * - Atualiza data/título automaticamente se o professor alterar no Moodle;
  * - Dispara push para a turma (com rate limit) quando surge uma entrega nova.
  */
+const MOODLE_EXTERNAL_ID = /^moodle:\d+:[a-z][a-z0-9_]{0,31}:\d+$/;
+const MOODLE_ALLOWED_HOST = 'presencial.moodle.ufsc.br';
+
+function moodleUrlOrNull(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const safe = httpsUrlOrNull(raw);
+  if (!safe) return undefined;
+  try {
+    return new URL(safe).hostname.toLowerCase() === MOODLE_ALLOWED_HOST ? safe : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const syncMoodleDeadlines = mutation({
   args: {
     subjectCode: v.string(),
@@ -638,11 +665,15 @@ export const syncMoodleDeadlines = mutation({
   },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx);
+    if (!user.acceptedGuidelinesAt) return { inserted: 0, updated: 0, linked: 0 };
     const enrollment = await getEnrollment(ctx, user._id, args.subjectCode);
     if (!enrollment) return { inserted: 0, updated: 0, linked: 0 };
 
     const batch = args.items.slice(0, 30);
     if (batch.length === 0) return { inserted: 0, updated: 0, linked: 0 };
+    if (!(await tryConsumeRateLimit(ctx, 'moodleDeadlineSync', user._id))) {
+      return { inserted: 0, updated: 0, linked: 0 };
+    }
 
     const now = Date.now();
     const minWindowIso = new Date(now - 30 * DAY_MS).toISOString();
@@ -661,11 +692,15 @@ export const syncMoodleDeadlines = mutation({
       (d) => !d.classGroup || d.classGroup === enrollment.classGroup
     );
 
+    // Matrículas adicionadas só pelo catálogo (sem CAGR) não disparam push para a turma.
+    const canNotifyClass = enrollment.source !== 'catalog';
+
     let inserted = 0;
     let updated = 0;
     let linked = 0;
 
     for (const raw of batch) {
+      if (!MOODLE_EXTERNAL_ID.test(raw.externalId)) continue;
       const title = raw.title.trim().slice(0, LIMITS.deadlineTitleMax);
       if (title.length < LIMITS.deadlineTitleMin) continue;
       const parsedTime = Date.parse(raw.date);
@@ -673,7 +708,8 @@ export const syncMoodleDeadlines = mutation({
       const isoDate = new Date(parsedTime).toISOString();
       const description =
         raw.description?.trim().slice(0, LIMITS.deadlineDescriptionMax) || undefined;
-      const url = raw.url?.trim() || undefined;
+      if (hasMaskedInsult([title, description].filter(Boolean).join('\n'))) continue;
+      const url = moodleUrlOrNull(raw.url);
 
       // 1) Dedup determinístico por externalId.
       const byExternal = await ctx.db
@@ -694,6 +730,8 @@ export const syncMoodleDeadlines = mutation({
 
       if (byExternal) {
         if (byExternal.status !== 'active') continue;
+        // Só quem criou o registro pode sobrescrever título/descrição/URL para evitar adulteração por terceiros.
+        if (byExternal.createdBy !== user._id) continue;
         const changed =
           byExternal.title !== title ||
           byExternal.date !== isoDate ||
@@ -722,6 +760,7 @@ export const syncMoodleDeadlines = mutation({
       });
 
       if (manualMatch) {
+        if (manualMatch.createdBy !== user._id) continue;
         await ctx.db.patch(manualMatch._id, {
           source: 'moodle',
           externalId: raw.externalId,
@@ -739,6 +778,7 @@ export const syncMoodleDeadlines = mutation({
       // 3) Novo evento oficial do Moodle.
       const isFuture = parsedTime >= now - DAY_MS;
       const shouldNotify =
+        canNotifyClass &&
         isFuture &&
         (await tryConsumeRateLimit(
           ctx,

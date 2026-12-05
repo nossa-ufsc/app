@@ -842,19 +842,26 @@ export const getMoodleCalendarExportUrl = async (
   return `${MOODLE_BASE_URL}/calendar/export_execute.php?userid=${userId}&authtoken=${res.token}&preset_what=all&preset_time=recentupcoming`;
 };
 
-const attachTokenToPluginFile = (fileUrl: string, token: string): string => {
-  if (!fileUrl.includes('pluginfile.php')) return fileUrl;
-  const sep = fileUrl.includes('?') ? '&' : '?';
-  return `${fileUrl}${sep}token=${encodeURIComponent(token)}`;
+const stripTokenParam = (fileUrl: string): string => {
+  try {
+    const parsed = new URL(fileUrl);
+    if (parsed.searchParams.has('token')) {
+      parsed.searchParams.delete('token');
+      return parsed.toString();
+    }
+    return fileUrl;
+  } catch {
+    return fileUrl;
+  }
 };
 
 /**
  * Extrai materiais (arquivos PDF/slides, links e páginas) das seções de um curso.
- * URLs de `pluginfile.php` recebem `?token=...` para abrir direto no navegador/visualizador.
+ * URLs de `pluginfile.php` são armazenadas SEM `token`; o token é lido do SecureStore
+ * sob demanda ao baixar o arquivo dentro do app (`openMoodleMaterial`).
  */
 export const extractMoodleCourseMaterials = (
-  sections: MoodleCourseSection[],
-  token: string
+  sections: MoodleCourseSection[]
 ): MoodleMaterialTopic[] => {
   const topics: MoodleMaterialTopic[] = [];
   for (const section of sections) {
@@ -867,7 +874,7 @@ export const extractMoodleCourseMaterials = (
               id: `${mod.id}-${content.filename}`,
               name: mod.modname === 'resource' ? mod.name : content.filename,
               kind: 'file',
-              url: attachTokenToPluginFile(content.fileurl, token),
+              url: stripTokenParam(content.fileurl),
               mimeType: content.mimetype,
               sizeBytes: content.filesize,
             });

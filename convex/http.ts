@@ -51,6 +51,24 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const tooLarge = (request: Request) =>
   Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES;
 
+/** Lê o corpo respeitando o limite mesmo sem `Content-Length` (ex.: Transfer-Encoding: chunked). */
+async function readJsonBody<T = unknown>(
+  request: Request
+): Promise<{ ok: true; data: T } | { ok: false; response: Response }> {
+  if (tooLarge(request)) {
+    return { ok: false, response: jsonResponse({ error: 'Payload grande demais' }, 413) };
+  }
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+    return { ok: false, response: jsonResponse({ error: 'Payload grande demais' }, 413) };
+  }
+  try {
+    return { ok: true, data: JSON.parse(raw) as T };
+  } catch {
+    return { ok: false, response: jsonResponse({ error: 'JSON inválido' }, 400) };
+  }
+}
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -76,12 +94,12 @@ http.route({
     if (!isAuthorizedIngest(request, 'MENU')) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
-    if (tooLarge(request)) return jsonResponse({ error: 'Payload grande demais' }, 413);
-
-    const body = await request.json();
+    const parsed = await readJsonBody<{ restaurantKey: string; menu: unknown }>(request);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     const id = await ctx.runMutation(internal.menus.upsertFromPipeline, {
       restaurantKey: body.restaurantKey,
-      menu: body.menu,
+      menu: body.menu as never,
     });
     await ctx.runMutation(internal.health.touchSignal, { source: 'menu' });
 
@@ -101,10 +119,12 @@ http.route({
     if (!isAuthorizedIngest(request, 'CALENDAR')) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
-    if (tooLarge(request)) return jsonResponse({ error: 'Payload grande demais' }, 413);
-
-    const body = await request.json();
-    const id = await ctx.runMutation(internal.academicCalendars.upsertFromPipeline, body);
+    const parsed = await readJsonBody<Record<string, unknown>>(request);
+    if (!parsed.ok) return parsed.response;
+    const id = await ctx.runMutation(
+      internal.academicCalendars.upsertFromPipeline,
+      parsed.data as never
+    );
     await ctx.runMutation(internal.health.touchSignal, { source: 'calendar' });
 
     return jsonResponse({ ok: true, id });
@@ -123,11 +143,10 @@ http.route({
     if (!isAuthorizedIngest(request, 'EVENTS')) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
-    if (tooLarge(request)) return jsonResponse({ error: 'Payload grande demais' }, 413);
-
-    const body = await request.json();
+    const parsed = await readJsonBody<{ events: unknown }>(request);
+    if (!parsed.ok) return parsed.response;
     const result = await ctx.runMutation(internal.events.upsertManyFromPipeline, {
-      events: body.events,
+      events: parsed.data.events as never,
     });
     await ctx.runMutation(internal.health.touchSignal, { source: 'events' });
 
@@ -147,10 +166,12 @@ http.route({
     if (!isAuthorizedIngest(request, 'BUS')) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
-    if (tooLarge(request)) return jsonResponse({ error: 'Payload grande demais' }, 413);
-
-    const network = await request.json();
-    const id = await ctx.runMutation(internal.busNetworks.upsertFromPipeline, { network });
+    const parsed = await readJsonBody<{ linhas: unknown[] }>(request);
+    if (!parsed.ok) return parsed.response;
+    const network = parsed.data;
+    const id = await ctx.runMutation(internal.busNetworks.upsertFromPipeline, {
+      network: network as never,
+    });
     await ctx.runMutation(internal.health.touchSignal, { source: 'onibus' });
 
     return jsonResponse({ ok: true, id, linhas: network.linhas.length });
@@ -176,16 +197,17 @@ http.route({
     if (!isAuthorizedIngest(request, 'CATALOG')) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
-    if (tooLarge(request)) return jsonResponse({ error: 'Payload grande demais' }, 413);
-
+    const parsed = await readJsonBody<Record<string, any>>(request);
+    if (!parsed.ok) return parsed.response;
     // Argumento inválido (tipo errado) é recusado pelo validator da mutation.
-    const body = await request.json().catch(() => null);
+    const body = parsed.data;
     if (!body || typeof body !== 'object') return jsonResponse({ error: 'JSON inválido' }, 400);
     if (body.action === 'status') {
       const state = await ctx.runQuery(internal.courseCatalog.catalogStateFromPipeline, {
         semester: body.semester,
         campus: body.campus,
       });
+      // Sinal da coleta: `status` abre todo envio (mesmo quando o hash não mudou).
       await ctx.runMutation(internal.health.touchSignal, { source: 'catalog' });
       return jsonResponse({ ok: true, state });
     }
@@ -247,9 +269,9 @@ http.route({
     if (!isAuthorizedHeartbeat(request)) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
-    if (tooLarge(request)) return jsonResponse({ error: 'Payload too large' }, 413);
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body !== 'object') return jsonResponse({ error: 'JSON inválido' }, 400);
+    const parsed = await readJsonBody<Record<string, unknown>>(request);
+    if (!parsed.ok) return parsed.response;
+    const body = parsed.data;
     try {
       const id = await ctx.runMutation(internal.health.recordRun, {
         job: body.job as never,

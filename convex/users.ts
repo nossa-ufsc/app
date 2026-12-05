@@ -219,7 +219,11 @@ export const applyProfileUpdate = internalMutation({
   },
   handler: async (ctx, args) => {
     const user = await ctx.db.get(args.userId);
-    if (!user) return fail('NOT_FOUND');
+    if (!user || user.suspendedAt) {
+      if (args.newAvatar) await releaseUpload(ctx, args.newAvatar);
+      if (args.newAvatarThumb) await releaseUpload(ctx, args.newAvatarThumb);
+      return fail(user?.suspendedAt ? 'ACCOUNT_SUSPENDED' : 'NOT_FOUND');
+    }
     const patch: Partial<Doc<'users'>> = {
       ...args.patch,
       ...(args.patch.bio !== undefined ? { bio: args.patch.bio || undefined } : {}),
@@ -340,6 +344,10 @@ export const acceptGuidelines = mutation({
   args: {},
   handler: async (ctx) => {
     const user = await requireCurrentUser(ctx);
+    if (user.acceptedGuidelinesAt) {
+      return { acceptedGuidelinesAt: user.acceptedGuidelinesAt };
+    }
+    await consumeRateLimit(ctx, 'guidelines', user._id);
     const now = Date.now();
     await ctx.db.patch(user._id, {
       acceptedGuidelinesAt: now,

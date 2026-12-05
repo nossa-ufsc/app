@@ -285,6 +285,18 @@ export const insert = internalMutation({
     body: v.string(),
   },
   handler: async (ctx, { replyToId, ...args }) => {
+    const author = await ctx.db.get(args.authorId);
+    if (!author || author.suspendedAt) {
+      return fail(author?.suspendedAt ? 'ACCOUNT_SUSPENDED' : 'NOT_FOUND');
+    }
+    const post = await ctx.db.get(args.postId);
+    if (
+      !post ||
+      !(await canAccessPost(ctx, author, post)) ||
+      (await isBlockedEitherWay(ctx, author._id, post.authorId))
+    ) {
+      return fail('NOT_FOUND');
+    }
     const now = Date.now();
     const commentId = await ctx.db.insert('comments', {
       ...args,
@@ -294,30 +306,27 @@ export const insert = internalMutation({
       updatedAt: now,
     });
     await adjustCommentsCount(ctx, args.postId, 1);
-    const post = await ctx.db.get(args.postId);
-    if (post) {
-      // Push: quem foi respondido e o autor do post (se for a mesma pessoa, só a resposta).
-      const repliedTo = replyToId ? await ctx.db.get(replyToId) : null;
-      if (repliedTo) {
-        await notify(ctx, {
-          recipientId: repliedTo.authorId,
-          kind: 'comment_reply',
-          targetKey: repliedTo._id,
-          actorId: args.authorId,
-          postId: post._id,
-          commentId,
-        });
-      }
-      if (post.authorId !== repliedTo?.authorId) {
-        await notify(ctx, {
-          recipientId: post.authorId,
-          kind: 'post_comment',
-          targetKey: post._id,
-          actorId: args.authorId,
-          postId: post._id,
-          commentId,
-        });
-      }
+    // Push: quem foi respondido e o autor do post (se for a mesma pessoa, só a resposta).
+    const repliedTo = replyToId ? await ctx.db.get(replyToId) : null;
+    if (repliedTo) {
+      await notify(ctx, {
+        recipientId: repliedTo.authorId,
+        kind: 'comment_reply',
+        targetKey: repliedTo._id,
+        actorId: args.authorId,
+        postId: post._id,
+        commentId,
+      });
+    }
+    if (post.authorId !== repliedTo?.authorId) {
+      await notify(ctx, {
+        recipientId: post.authorId,
+        kind: 'post_comment',
+        targetKey: post._id,
+        actorId: args.authorId,
+        postId: post._id,
+        commentId,
+      });
     }
     return commentId;
   },
@@ -352,8 +361,14 @@ export const toggleVote = mutation({
     const user = await requireCurrentUser(ctx);
     await consumeRateLimit(ctx, 'vote', user._id);
     const comment = await ctx.db.get(args.commentId);
-    if (!comment || comment.status !== 'active') fail('NOT_FOUND');
-    await requirePostAccess(ctx, user, comment!.postId);
+    if (!comment || comment.status !== 'active') return fail('NOT_FOUND');
+    const post = await requirePostAccess(ctx, user, comment.postId);
+    if (
+      (await isBlockedEitherWay(ctx, user._id, comment.authorId)) ||
+      (await isBlockedEitherWay(ctx, user._id, post.authorId))
+    ) {
+      return fail('NOT_FOUND');
+    }
 
     const existing = await ctx.db
       .query('votes')

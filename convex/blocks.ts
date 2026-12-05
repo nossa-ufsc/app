@@ -1,8 +1,17 @@
 import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
 import { getCurrentUser, requireCurrentUser } from './lib/auth';
-import { LIMITS } from './lib/community';
+import { fail, LIMITS } from './lib/community';
 import { consumeRateLimit } from './lib/rateLimit';
+
+const USER_REPORT_REASONS = new Set([
+  'community_guidelines',
+  'harassment',
+  'sexual',
+  'political',
+  'spam',
+  'other',
+]);
 
 export const listBlockedIds = query({
   args: {},
@@ -85,6 +94,10 @@ export const reportUser = mutation({
     if (user._id === args.targetUserId) {
       throw new Error('Você não pode denunciar a si mesmo.');
     }
+    const target = await ctx.db.get(args.targetUserId);
+    if (!target || target.suspendedAt) return fail('NOT_FOUND');
+    const normalizedReason = args.reason.trim().toLowerCase();
+    const reason = USER_REPORT_REASONS.has(normalizedReason) ? normalizedReason : 'other';
 
     const existing = await ctx.db
       .query('reports')
@@ -102,7 +115,7 @@ export const reportUser = mutation({
       reporterId: user._id,
       targetType: 'user',
       targetId: args.targetUserId,
-      reason: args.reason.trim().slice(0, 60),
+      reason,
       details: args.details?.trim().slice(0, LIMITS.reportDetailsMax) || undefined,
       createdAt: Date.now(),
     });

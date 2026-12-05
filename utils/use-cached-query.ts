@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from 'react';
-import { MMKV } from 'react-native-mmkv';
 import { useConvexAuth, useQuery } from 'convex/react';
 import {
   getFunctionName,
@@ -7,8 +6,9 @@ import {
   type FunctionReference,
   type FunctionReturnType,
 } from 'convex/server';
+import { createEncryptedMMKV } from './encrypted-mmkv';
 
-const snapshots = new MMKV({ id: 'query-snapshots' });
+const snapshots = createEncryptedMMKV('query-snapshots');
 
 /**
  * `useQuery` de uma query que precisa de login, guardando a última resposta no

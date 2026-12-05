@@ -777,6 +777,25 @@ export const insert = internalMutation({
     linkPreview: v.optional(linkPreviewValidator),
   },
   handler: async (ctx, args) => {
+    const author = await ctx.db.get(args.authorId);
+    const discard = async () => {
+      await Promise.all(
+        attachmentStorageIds(args.attachments).map((storageId) => releaseUpload(ctx, storageId))
+      );
+    };
+    if (!author || author.suspendedAt) {
+      await discard();
+      return fail(author?.suspendedAt ? 'ACCOUNT_SUSPENDED' : 'NOT_FOUND');
+    }
+    if (
+      args.scope === 'subject' &&
+      (!args.subjectCode ||
+        args.semester === undefined ||
+        !(await getEnrollment(ctx, args.authorId, args.subjectCode, args.semester)))
+    ) {
+      await discard();
+      return fail('NOT_ENROLLED');
+    }
     const now = Date.now();
     const { attachments, ...fields } = args;
     const postId = await ctx.db.insert('posts', {
@@ -1217,6 +1236,7 @@ export const toggleVote = mutation({
     const user = await requireCurrentUser(ctx);
     await consumeRateLimit(ctx, 'vote', user._id);
     const post = await requirePostAccess(ctx, user, args.postId);
+    if (await isBlockedEitherWay(ctx, user._id, post.authorId)) return fail('NOT_FOUND');
 
     const existing = await ctx.db
       .query('votes')
@@ -1271,7 +1291,8 @@ export const toggleSave = mutation({
       await ctx.db.delete(existing._id);
       return { saved: false };
     }
-    await requirePostAccess(ctx, user, args.postId, 'read');
+    const post = await requirePostAccess(ctx, user, args.postId, 'read');
+    if (await isBlockedEitherWay(ctx, user._id, post.authorId)) return fail('NOT_FOUND');
     await ctx.db.insert('savedPosts', {
       userId: user._id,
       postId: args.postId,

@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -50,6 +50,8 @@ import {
   type MoodleGradeItem,
 } from '@/features/moodle/api/moodle-client';
 import { moodleGroupName } from '@/features/moodle/utils/display-names';
+import { openMoodleMaterial } from '@/features/moodle/utils/open-moodle-material';
+import { openExternalUrl } from '@/utils/open-external-url';
 import { useMoodleStore, type MoodleSubjectGrades } from '@/features/moodle/hooks/use-moodle-store';
 import {
   syncMoodleOverview,
@@ -561,7 +563,7 @@ const SubjectHeader = ({
                 chevron
                 onPress={() => {
                   Haptics.selectionAsync();
-                  Linking.openURL(
+                  openExternalUrl(
                     `${MOODLE_URLS.base}/course/view.php?id=${courseLink.courseId}`
                   ).catch(() => {});
                 }}
@@ -893,7 +895,7 @@ const ActivitiesSection = ({
 
   const openMoodleActivity = (url: string) => {
     Haptics.selectionAsync();
-    Linking.openURL(url).catch(() => {});
+    openExternalUrl(url).catch(() => {});
   };
 
   return (
@@ -1313,7 +1315,7 @@ const MaterialsSection = ({ subject }: { subject: Subject }) => {
             chevron
             onPress={() => {
               Haptics.selectionAsync();
-              Linking.openURL(item.url).catch(() => {});
+              openMoodleMaterial(item).catch(() => {});
             }}
           />
         ))}
