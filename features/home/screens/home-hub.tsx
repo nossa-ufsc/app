@@ -28,9 +28,8 @@ import type { FeedPost } from '@/features/community/components/post-card';
 import type { Event, EventCategoryFilter } from '@/types';
 import { ClassList, useClassList } from '../components/class-list';
 import { SectionHeader } from '@/ui/section-header';
-import { TabHeader } from '@/ui/tab-header';
 import { SkeletonBlock as Bar, SkeletonPulse } from '@/ui/skeleton';
-import { HomeScroll, ProfileButton, haptic, openMenu } from '../components/home-ui';
+import { HomeScroll, haptic, openMenu } from '../components/home-ui';
 import { capitalize, noOrphan, tabular, useNow, useRuToday } from '../hooks/use-home-today';
 
 // Uma curva e uma duração para tudo que entra; seções com 50 ms de defasagem.
@@ -55,7 +54,6 @@ const GAP = 12;
 export const HomeHub = () => {
   const now = useNow();
   const campus = useEnvironmentStore((s) => s.campus);
-  const weekday = capitalize(now.toLocaleDateString(getDateLocale(), { weekday: 'long' }));
   const subtitle = [
     now.toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long' }),
     campus ? CAMPUS_LABELS[campus] : null,
@@ -65,11 +63,17 @@ export const HomeHub = () => {
 
   return (
     <HomeScroll>
-      <Animated.View entering={enter(0)}>
-        <TabHeader title={weekday} subtitle={subtitle} right={<ProfileButton size={36} />} />
-      </Animated.View>
+      {subtitle ? (
+        <Animated.View entering={enter(0)}>
+          <Text
+            numberOfLines={1}
+            className="px-5 pt-0.5 text-[15px] leading-5 text-muted-foreground">
+            {subtitle}
+          </Text>
+        </Animated.View>
+      ) : null}
 
-      <View className="mt-8 gap-10">
+      <View className="mt-6 gap-10">
         <Animated.View entering={enter(1)}>
           <Classes now={now} />
         </Animated.View>

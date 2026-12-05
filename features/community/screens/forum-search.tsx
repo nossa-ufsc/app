@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { useConvexAuth, usePaginatedQuery } from 'convex/react';
 import { useTranslation } from 'react-i18next';
 
@@ -59,23 +58,18 @@ export const ForumSearchScreen = () => {
 
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen options={{ title: t('community.search.title') }} />
-      {/* Campo de busca fora do FlatList para não perder foco nem remontar a cada página. */}
-      <View className="px-4 pt-2 pb-3">
-        <View className="h-11 flex-row items-center gap-2 rounded-xl bg-gray-500/10 px-3">
-          <Ionicons name="search" size={17} color={colors.grey} />
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            autoFocus
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-            placeholder={t('community.search.placeholder')}
-            placeholderTextColor={colors.grey}
-            className="flex-1 text-[17px] text-foreground"
-          />
-        </View>
-      </View>
+      <Stack.Screen
+        options={{
+          title: t('community.search.title'),
+          headerSearchBarOptions: {
+            placeholder: t('community.search.placeholder'),
+            autoFocus: true,
+            hideWhenScrolling: false,
+            onChangeText: (event) => setText(event.nativeEvent.text),
+            onCancelButtonPress: () => setText(''),
+          },
+        }}
+      />
       <FlatList
         {...LIST_PERF_PROPS}
         data={list}
@@ -85,7 +79,7 @@ export const ForumSearchScreen = () => {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pt-1 pb-32"
+        contentContainerClassName="px-4 pt-2 pb-32"
         onEndReachedThreshold={0.5}
         onEndReached={handleLoadMore}
         ListEmptyComponent={

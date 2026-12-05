@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useTranslation } from 'react-i18next';
-import { SettingsAction, TabHeader, TabHeaderAction, TabScreen } from '@/ui/tab-header';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
 import type { Event } from '@/types';
@@ -18,7 +16,6 @@ import { sortEventsForList, type EventCategoryFilter as Filter } from '../utils/
 const keyExtractor = (item: Event) => item.id;
 
 export const EventsHome = () => {
-  const { t } = useTranslation();
   const { colors } = useColorScheme();
   // Filtro não persiste de propósito: começa em "Todos" a cada visita à aba.
   const [category, setCategory] = useState<Filter>('all');
@@ -79,58 +76,50 @@ export const EventsHome = () => {
     [categories, category]
   );
 
-  return (
-    <TabScreen
-      header={
-        <TabHeader
-          title={t('tabs.events')}
-          right={
-            <>
-              <TabHeaderAction
-                icon="add"
-                size={30}
-                label={t('events.newEvent')}
-                onPress={handleAddPress}
-              />
-              <SettingsAction />
-            </>
-          }
-        />
-      }>
-      {isLoading && categories.length === 0 ? (
-        <EventsLoadingState />
-      ) : !isLoading && visible.length === 0 && category === 'all' ? (
+  if (isLoading && categories.length === 0) {
+    return <EventsLoadingState />;
+  }
+
+  if (!isLoading && visible.length === 0 && category === 'all') {
+    return (
+      <ScrollView
+        className="flex-1 bg-background"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerClassName="flex-1 justify-center">
         <EventsEmptyState onAdd={handleAddPress} />
-      ) : (
-        <FlatList
-          {...LIST_PERF_PROPS}
-          data={visible}
-          contentInsetAdjustmentBehavior="automatic"
-          keyExtractor={keyExtractor}
-          ListHeaderComponent={header}
-          renderItem={renderItem}
-          contentContainerClassName="gap-3 p-4 pb-28"
-          showsVerticalScrollIndicator={false}
-          refreshing={false}
-          onRefresh={refetch}
-          onEndReachedThreshold={0.5}
-          onEndReached={handleLoadMore}
-          ListEmptyComponent={
-            isLoading ? (
-              <View className="h-32 items-center justify-center">
-                <ActivityIndicator color={colors.grey} />
-              </View>
-            ) : undefined
-          }
-          ListFooterComponent={
-            status === 'LoadingMore' ? (
-              <View className="h-16 items-center justify-center">
-                <ActivityIndicator color={colors.grey} />
-              </View>
-            ) : undefined
-          }
-        />
-      )}
-    </TabScreen>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <FlatList
+      {...LIST_PERF_PROPS}
+      className="flex-1 bg-background"
+      data={visible}
+      contentInsetAdjustmentBehavior="automatic"
+      keyExtractor={keyExtractor}
+      ListHeaderComponent={header}
+      renderItem={renderItem}
+      contentContainerClassName="gap-3 p-4 pb-28"
+      showsVerticalScrollIndicator={false}
+      refreshing={false}
+      onRefresh={refetch}
+      onEndReachedThreshold={0.5}
+      onEndReached={handleLoadMore}
+      ListEmptyComponent={
+        isLoading ? (
+          <View className="h-32 items-center justify-center">
+            <ActivityIndicator color={colors.grey} />
+          </View>
+        ) : undefined
+      }
+      ListFooterComponent={
+        status === 'LoadingMore' ? (
+          <View className="h-16 items-center justify-center">
+            <ActivityIndicator color={colors.grey} />
+          </View>
+        ) : undefined
+      }
+    />
   );
 };

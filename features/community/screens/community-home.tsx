@@ -45,8 +45,6 @@ import {
 import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import { useCommunitySessionMissing } from '@/utils/convex-auth';
 import { CommunitySessionExpired } from '../components/community-session-expired';
-import { CommunityTabHeader } from '../components/community-tab-header';
-import { TabScreen } from '@/ui/tab-header';
 
 const PAGE_SIZE = 15;
 
@@ -509,28 +507,26 @@ export const CommunityHome = () => {
   );
 
   return (
-    <TabScreen
-      header={<CommunityTabHeader inSubjects={subjectsScope} canPost={canPost} flair={flair} />}>
-      <FlatList
-        {...LIST_PERF_PROPS}
-        data={list}
-        keyExtractor={keyExtractor}
-        renderItem={renderItem}
-        ItemSeparatorComponent={PostSeparator}
-        ListHeaderComponent={header}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="px-4 pt-2 pb-32"
-        onEndReachedThreshold={0.5}
-        onEndReached={handleLoadMore}
-        ListEmptyComponent={empty}
-        ListFooterComponent={
-          feed.status === 'LoadingMore' ? (
-            <View className="h-16 items-center justify-center">
-              <ActivityIndicator color={colors.grey} />
-            </View>
-          ) : undefined
-        }
-      />
-    </TabScreen>
+    <FlatList
+      {...LIST_PERF_PROPS}
+      className="flex-1 bg-background"
+      data={list}
+      keyExtractor={keyExtractor}
+      renderItem={renderItem}
+      ItemSeparatorComponent={PostSeparator}
+      ListHeaderComponent={header}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerClassName="px-4 pt-2 pb-32"
+      onEndReachedThreshold={0.5}
+      onEndReached={handleLoadMore}
+      ListEmptyComponent={empty}
+      ListFooterComponent={
+        feed.status === 'LoadingMore' ? (
+          <View className="h-16 items-center justify-center">
+            <ActivityIndicator color={colors.grey} />
+          </View>
+        ) : undefined
+      }
+    />
   );
 };

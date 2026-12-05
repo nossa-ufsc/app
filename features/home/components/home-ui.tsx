@@ -43,7 +43,7 @@ export const openMenu = () => {
 };
 
 export const HomeScroll = ({ children }: { children: React.ReactNode }) => (
-  <StyledSafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-background">
+  <StyledSafeAreaView edges={['left', 'right']} className="flex-1 bg-background">
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
