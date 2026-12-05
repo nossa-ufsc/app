@@ -520,26 +520,27 @@ export const listPendingForModeration = internalQuery({
   handler: async (ctx) => {
     const rows = await ctx.db
       .query('events')
-      .withIndex('by_status_created', (q) => q.eq('status', 'pending'))
+      // Só os sem externalId: espelhados pendentes acumulados não escondem os do app.
+      .withIndex('by_status_external_created', (q) =>
+        q.eq('status', 'pending').eq('externalId', undefined)
+      )
       .take(200);
     return await Promise.all(
-      rows
-        .filter((doc) => !doc.externalId)
-        .map(async (doc) => ({
-          id: doc._id,
-          name: doc.name,
-          startDate: doc.startDate,
-          endDate: doc.endDate,
-          location: doc.location,
-          campus: doc.campus,
-          category: doc.category ?? null,
-          description: doc.description ?? null,
-          imageUrl: doc.imageStorageId ? await ctx.storage.getUrl(doc.imageStorageId) : null,
-          createdBy: doc.createdBy.name,
-          createdByUserId: doc.createdByUserId ?? null,
-          ticketUrl: doc.ticketUrl ?? null,
-          createdAt: new Date(doc.createdAt).toISOString(),
-        }))
+      rows.map(async (doc) => ({
+        id: doc._id,
+        name: doc.name,
+        startDate: doc.startDate,
+        endDate: doc.endDate,
+        location: doc.location,
+        campus: doc.campus,
+        category: doc.category ?? null,
+        description: doc.description ?? null,
+        imageUrl: doc.imageStorageId ? await ctx.storage.getUrl(doc.imageStorageId) : null,
+        createdBy: doc.createdBy.name,
+        createdByUserId: doc.createdByUserId ?? null,
+        ticketUrl: doc.ticketUrl ?? null,
+        createdAt: new Date(doc.createdAt).toISOString(),
+      }))
     );
   },
 });

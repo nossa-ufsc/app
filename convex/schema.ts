@@ -179,6 +179,7 @@ export default defineSchema({
     .index('by_campus_status_end', ['campus', 'status', 'endDate'])
     .index('by_campus_status_category_end', ['campus', 'status', 'category', 'endDate'])
     .index('by_status_created', ['status', 'createdAt'])
+    .index('by_status_external_created', ['status', 'externalId', 'createdAt'])
     .index('by_creator', ['createdByUserId', 'createdAt'])
     .index('by_external_id', ['externalId']),
 
@@ -402,6 +403,7 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index('by_target', ['targetType', 'targetId'])
+    .index('by_type_created', ['targetType', 'createdAt'])
     .index('by_reporter_target', ['reporterId', 'targetType', 'targetId']),
 
   blocks: defineTable({
@@ -682,4 +684,36 @@ export default defineSchema({
     postIds: v.array(v.id('posts')),
     updatedAt: v.number(),
   }).index('by_campus', ['campus']),
+
+  /**
+   * Monitoramento dos pipelines (ver `health.ts`). Um aviso por execução dos jobs do VPS,
+   * mandado pelo wrapper do cron mesmo quando o job quebra; podado depois de 60 dias.
+   */
+  pipelineRuns: defineTable({
+    job: v.string(),
+    startedAt: v.number(),
+    finishedAt: v.number(),
+    exitCode: v.number(),
+    /** Itens que falharam (no cardápio, os RUs: linhas `FALHA <campus>`). */
+    failedItems: v.array(v.string()),
+    /** Fim do log, já sem credenciais. */
+    tail: v.string(),
+  }).index('by_job_started', ['job', 'startedAt']),
+
+  /** Última chamada de cada rota de ingestão (o ônibus só dá sinal por aqui). */
+  pipelineSignals: defineTable({
+    source: v.string(),
+    lastSeenAt: v.number(),
+  }).index('by_source', ['source']),
+
+  /** Problemas abertos e resolvidos: o alerta sai uma vez ao abrir e outra ao fechar. */
+  healthAlerts: defineTable({
+    key: v.string(),
+    severity: v.union(v.literal('error'), v.literal('warning')),
+    message: v.string(),
+    openedAt: v.number(),
+    lastSeenAt: v.number(),
+    notifiedAt: v.number(),
+    resolvedAt: v.optional(v.number()),
+  }).index('by_resolved', ['resolvedAt']),
 });

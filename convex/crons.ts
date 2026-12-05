@@ -60,4 +60,20 @@ crons.weekly(
   {}
 );
 
+// Monitoramento dos pipelines (health.ts): 14:30 e 18:30 em Brasília, depois da tolerância
+// do cardápio (11:07 + retentativas) e do ônibus. Alerta no ntfy só no prod (NTFY_TOPIC).
+crons.daily(
+  'pipeline health check (14:30 BRT)',
+  { hourUTC: 17, minuteUTC: 30 },
+  internal.health.check,
+  {}
+);
+crons.daily(
+  'pipeline health check (18:30 BRT)',
+  { hourUTC: 21, minuteUTC: 30 },
+  internal.health.check,
+  {}
+);
+crons.daily('prune pipeline runs', { hourUTC: 8, minuteUTC: 45 }, internal.health.pruneOld, {});
+
 export default crons;

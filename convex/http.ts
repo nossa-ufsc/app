@@ -29,9 +29,22 @@ function isAuthorizedIngest(request: Request, route: IngestRoute): boolean {
   return hasBearer(request, process.env[`INGEST_${route}_KEY`] ?? process.env.INGEST_API_KEY);
 }
 
-/** Moderação: token próprio (ADMIN_API_KEY), separado das chaves dos pipelines. */
+/** Moderação da comunidade: token próprio (ADMIN_API_KEY), separado das chaves dos pipelines. */
 function isAuthorizedAdmin(request: Request): boolean {
   return hasBearer(request, process.env.ADMIN_API_KEY);
+}
+
+/**
+ * Operação (rotina semanal): status dos pipelines e moderação de eventos. Token separado
+ * (ADMIN_OPS_KEY) para que quem só monitora não consiga ocultar posts nem suspender contas.
+ */
+function isAuthorizedOps(request: Request): boolean {
+  return hasBearer(request, process.env.ADMIN_OPS_KEY) || isAuthorizedAdmin(request);
+}
+
+/** Aviso de execução dos jobs do VPS: chave própria, não publica nada no app. */
+function isAuthorizedHeartbeat(request: Request): boolean {
+  return hasBearer(request, process.env.INGEST_HEARTBEAT_KEY);
 }
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -70,6 +83,7 @@ http.route({
       restaurantKey: body.restaurantKey,
       menu: body.menu,
     });
+    await ctx.runMutation(internal.health.touchSignal, { source: 'menu' });
 
     return jsonResponse({ ok: true, id });
   }),
@@ -91,6 +105,7 @@ http.route({
 
     const body = await request.json();
     const id = await ctx.runMutation(internal.academicCalendars.upsertFromPipeline, body);
+    await ctx.runMutation(internal.health.touchSignal, { source: 'calendar' });
 
     return jsonResponse({ ok: true, id });
   }),
@@ -114,6 +129,7 @@ http.route({
     const result = await ctx.runMutation(internal.events.upsertManyFromPipeline, {
       events: body.events,
     });
+    await ctx.runMutation(internal.health.touchSignal, { source: 'events' });
 
     return jsonResponse({ ok: true, ...result });
   }),
@@ -135,6 +151,7 @@ http.route({
 
     const network = await request.json();
     const id = await ctx.runMutation(internal.busNetworks.upsertFromPipeline, { network });
+    await ctx.runMutation(internal.health.touchSignal, { source: 'onibus' });
 
     return jsonResponse({ ok: true, id, linhas: network.linhas.length });
   }),
@@ -169,6 +186,7 @@ http.route({
         semester: body.semester,
         campus: body.campus,
       });
+      await ctx.runMutation(internal.health.touchSignal, { source: 'catalog' });
       return jsonResponse({ ok: true, state });
     }
     if (body.action === 'begin') {
@@ -218,6 +236,52 @@ http.route({
 });
 
 /**
+ * Execução de um job do VPS (wrapper /opt/monitor/heartbeat-run.sh no cron):
+ * POST /ingest/pipeline-run
+ * Body: { job, startedAt, finishedAt (ms), exitCode, failedItems: string[], tail }
+ */
+http.route({
+  path: '/ingest/pipeline-run',
+  method: 'POST',
+  handler: httpAction(async (ctx, request) => {
+    if (!isAuthorizedHeartbeat(request)) {
+      return jsonResponse({ error: 'Unauthorized' }, 401);
+    }
+    if (tooLarge(request)) return jsonResponse({ error: 'Payload too large' }, 413);
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body || typeof body !== 'object') return jsonResponse({ error: 'JSON inválido' }, 400);
+    try {
+      const id = await ctx.runMutation(internal.health.recordRun, {
+        job: body.job as never,
+        startedAt: body.startedAt as never,
+        finishedAt: body.finishedAt as never,
+        exitCode: body.exitCode as never,
+        failedItems: (body.failedItems ?? []) as never,
+        tail: String(body.tail ?? '').slice(-20000),
+      });
+      return jsonResponse({ ok: true, id });
+    } catch (error) {
+      return jsonResponse({ error: error instanceof Error ? error.message : 'inválido' }, 400);
+    }
+  }),
+});
+
+/**
+ * Status dos pipelines, cardápios, catálogo e filas (só contagens), para a rotina semanal:
+ * POST /admin/status  (ADMIN_OPS_KEY)
+ */
+http.route({
+  path: '/admin/status',
+  method: 'POST',
+  handler: httpAction(async (ctx, request) => {
+    if (!isAuthorizedOps(request)) {
+      return jsonResponse({ error: 'Unauthorized' }, 401);
+    }
+    return jsonResponse({ ok: true, ...(await ctx.runQuery(internal.health.statusReport, {})) });
+  }),
+});
+
+/**
  * Moderação dos eventos criados no app novo (os espelhados do Supabase são
  * moderados lá, na events-admin):
  * POST /admin/events
@@ -227,7 +291,7 @@ http.route({
   path: '/admin/events',
   method: 'POST',
   handler: httpAction(async (ctx, request) => {
-    if (!isAuthorizedAdmin(request)) {
+    if (!isAuthorizedOps(request)) {
       return jsonResponse({ error: 'Unauthorized' }, 401);
     }
 
