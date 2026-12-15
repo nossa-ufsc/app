@@ -15,10 +15,8 @@ import { Text } from '@/ui/text';
 import { useBrand } from '@/theme/brand';
 import { isConvexConfigured } from '@/utils/convex';
 import { useColorScheme } from '@/utils/use-color-scheme';
-import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { cn } from '@/utils/cn';
-import { CAMPUS_LABELS } from '@/features/settings/utils/const';
 import { useEventsPreview } from '@/features/events/hooks/use-events';
 import { EVENT_CATEGORY_ORDER } from '@/features/events/utils/event-category-meta';
 import { eventImageSource } from '@/features/events/utils/event-image';
@@ -53,37 +51,20 @@ const GAP = 12;
  */
 export const HomeHub = () => {
   const now = useNow();
-  const campus = useEnvironmentStore((s) => s.campus);
-  const subtitle = [
-    now.toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long' }),
-    campus ? CAMPUS_LABELS[campus] : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
   return (
     <HomeScroll>
-      {subtitle ? (
+      <View className="mt-3 gap-10">
         <Animated.View entering={enter(0)}>
-          <Text
-            numberOfLines={1}
-            className="px-5 pt-0.5 text-[15px] leading-5 text-muted-foreground">
-            {subtitle}
-          </Text>
-        </Animated.View>
-      ) : null}
-
-      <View className="mt-6 gap-10">
-        <Animated.View entering={enter(1)}>
           <Classes now={now} />
         </Animated.View>
-        <Animated.View entering={enter(2)}>
+        <Animated.View entering={enter(1)}>
           <RuFeature now={now} />
         </Animated.View>
-        <Animated.View entering={enter(3)}>
+        <Animated.View entering={enter(2)}>
           <EventCarousel />
         </Animated.View>
-        <Animated.View entering={enter(4)}>
+        <Animated.View entering={enter(3)}>
           <Trending />
         </Animated.View>
       </View>
