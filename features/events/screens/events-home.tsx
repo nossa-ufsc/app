@@ -3,6 +3,7 @@ import { ActivityIndicator, FlatList, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useColorScheme } from '@/utils/use-color-scheme';
+import { cn } from '@/utils/cn';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
 import type { Event } from '@/types';
 import { EVENTS_PAGE_SIZE, usePaginatedEvents } from '../hooks/use-events';
@@ -10,7 +11,7 @@ import { useSyncSavedEvents } from '../hooks/use-sync-saved-events';
 import { EventCard } from '../components/event-card';
 import { EventCategoryFilter } from '../components/event-category-filter';
 import { EventsLoadingState } from '../components/events-loading-state';
-import { EventsEmptyState } from '../components/events-empty-state';
+import { EventsCategoryEmptyState, EventsEmptyState } from '../components/events-empty-state';
 import { sortEventsForList, type EventCategoryFilter as Filter } from '../utils/event-list';
 
 const keyExtractor = (item: Event) => item.id;
@@ -91,6 +92,9 @@ export const EventsHome = () => {
     );
   }
 
+  // Centraliza o vazio do filtro no espaço que sobra abaixo dos chips.
+  const showCategoryEmpty = !isLoading && visible.length === 0 && category !== 'all';
+
   return (
     <FlatList
       {...LIST_PERF_PROPS}
@@ -100,7 +104,7 @@ export const EventsHome = () => {
       keyExtractor={keyExtractor}
       ListHeaderComponent={header}
       renderItem={renderItem}
-      contentContainerClassName="gap-3 p-4 pb-28"
+      contentContainerClassName={cn('gap-3 p-4 pb-28', showCategoryEmpty && 'grow')}
       showsVerticalScrollIndicator={false}
       refreshing={false}
       onRefresh={refetch}
@@ -111,6 +115,8 @@ export const EventsHome = () => {
           <View className="h-32 items-center justify-center">
             <ActivityIndicator color={colors.grey} />
           </View>
+        ) : category !== 'all' ? (
+          <EventsCategoryEmptyState category={category} onShowAll={() => setCategory('all')} />
         ) : undefined
       }
       ListFooterComponent={
