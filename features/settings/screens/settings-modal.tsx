@@ -33,9 +33,12 @@ import { api } from '@/convex/_generated/api';
 import { isConvexConfigured } from '@/utils/convex';
 import { cn } from '@/utils/cn';
 import { useNotificationPermission } from '@/utils/use-notification-permission';
+import * as WebBrowser from 'expo-web-browser';
 
 const GITHUB_REPO_URL = 'https://github.com/nossa-ufsc/app';
 const GITHUB_ISSUES_URL = 'https://github.com/nossa-ufsc/app/issues/new/choose';
+const PRIVACY_POLICY_URL = 'https://nossa-ufsc.github.io/app/privacidade/';
+const TERMS_URL = 'https://nossa-ufsc.github.io/app/termos/';
 
 export const SettingsModal = () => {
   const { t } = useTranslation();
@@ -478,6 +481,35 @@ export const SettingsModal = () => {
                 <MaterialCommunityIcons name="email" size={24} color="white" />
               </View>
               <Text variant="body">{t('settings.contact')}</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
+          </TouchableOpacity>
+        </View>
+
+        <Text variant="footnote" className="mb-2 px-2 text-gray-500">
+          {t('settings.sections.legal')}
+        </Text>
+        <View className="mb-6 rounded-lg bg-card">
+          <TouchableOpacity
+            onPress={() => WebBrowser.openBrowserAsync(PRIVACY_POLICY_URL)}
+            className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
+            <View className="flex-row items-center gap-3">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-blue-600 shadow-xs">
+                <MaterialCommunityIcons name="shield-lock" size={22} color="white" />
+              </View>
+              <Text variant="body">{t('settings.privacyPolicy')}</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => WebBrowser.openBrowserAsync(TERMS_URL)}
+            className="flex-row items-center justify-between px-4 py-3">
+            <View className="flex-row items-center gap-3">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-gray-500 shadow-xs">
+                <MaterialCommunityIcons name="file-document" size={22} color="white" />
+              </View>
+              <Text variant="body">{t('settings.termsOfUse')}</Text>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
           </TouchableOpacity>

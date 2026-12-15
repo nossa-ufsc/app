@@ -300,7 +300,8 @@
       "notifications": "Notificaciones",
       "user": "Usuario",
       "community": "Comunidad",
-      "account": "Cuenta"
+      "account": "Cuenta",
+      "legal": "Privacidad y términos"
     },
     "semester": "Semestre",
     "campus": "Campus",
@@ -310,6 +311,8 @@
     "manageSchedule": "Gestionar Horario",
     "logout": "Cerrar sesión",
     "contact": "Contactar",
+    "privacyPolicy": "Política de privacidad",
+    "termsOfUse": "Términos de uso",
     "language": "Idioma",
     "languageOptions": {
       "system": "Automático",
