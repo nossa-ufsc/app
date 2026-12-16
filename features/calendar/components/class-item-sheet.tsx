@@ -54,7 +54,7 @@ export const ClassItemSheet = ({ item, onClose }: ClassItemSheetProps) => {
         <Pressable
           onPress={() => {
             onClose?.();
-            router.push(`/(app)/(tabs)/(home)/subject/${item.subject.id}`);
+            router.push({ pathname: '/subject/[id]', params: { id: item.subject.id } });
           }}
           style={({ pressed }) => ({
             opacity: pressed ? 0.6 : 1,

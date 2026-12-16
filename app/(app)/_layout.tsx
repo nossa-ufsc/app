@@ -1,6 +1,8 @@
 import { Redirect, Stack } from 'expo-router';
+import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ThemeToggle } from '@/ui/theme-toggle';
+import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { useSyncAcademicCalendar } from '@/features/calendar/hooks/use-sync-academic-calendar';
 import { useWidgetSync } from '@/features/widgets/use-widget-sync';
@@ -15,6 +17,7 @@ import { useMyAttendanceSync } from '@/features/events/hooks/use-event-attendanc
 export default function AppLayout() {
   const isAuthenticated = useEnvironmentStore((state) => state.isAuthenticated);
   const { t } = useTranslation();
+  const { colors } = useColorScheme();
   useHomeCampusSync();
   useMyAttendanceSync();
   useSyncAcademicCalendar();
@@ -24,6 +27,22 @@ export default function AppLayout() {
   useMoodleSync();
   const pushAnimation = useStackAnimation('ios_from_right'); // for android
   const modalAnimation = useStackAnimation('fade_from_bottom'); // for android
+
+  // iOS: header transparente para o sistema desfocar o conteúdo que rola por
+  // baixo (scroll edge effect no iOS 26, material blur antes disso).
+  const blurredHeader =
+    Platform.OS === 'ios'
+      ? {
+          headerTransparent: true,
+          headerBlurEffect:
+            Number(Platform.Version) >= 26 ? undefined : ('systemChromeMaterial' as const),
+        }
+      : { headerStyle: { backgroundColor: colors.background } };
+  const subjectScreenOptions = {
+    headerBackButtonDisplayMode: 'minimal' as const,
+    headerShadowVisible: false,
+    ...blurredHeader,
+  };
 
   if (!isAuthenticated) {
     return <Redirect href="/onboarding" />;
@@ -36,6 +55,15 @@ export default function AppLayout() {
         {/* O título não aparece (sem header), mas vira o rótulo do botão voltar
           das telas empilhadas: sem ele o VoiceOver lê "(tabs)". */}
         <Stack.Screen name="(tabs)" options={{ ...TABS_OPTIONS, title: t('common.back') }} />
+        <Stack.Screen name="subject/[id]" options={{ ...subjectScreenOptions, title: '' }} />
+        <Stack.Screen
+          name="absences/[id]"
+          options={{ ...subjectScreenOptions, title: t('absences.title') }}
+        />
+        <Stack.Screen
+          name="grades/[id]"
+          options={{ ...subjectScreenOptions, title: t('grades.title') }}
+        />
         <Stack.Screen
           name="modal"
           options={{
