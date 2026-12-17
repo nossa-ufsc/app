@@ -175,3 +175,43 @@ footer {
     columns: 1;
   }
 }
+
+.platforms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 28px 0;
+}
+
+.platform {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.platform strong {
+  font-size: 19px;
+}
+
+.platform span {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.platform .cta {
+  margin-top: auto;
+  padding-top: 12px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .platforms {
+    grid-template-columns: 1fr;
+  }
+}
