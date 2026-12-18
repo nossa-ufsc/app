@@ -91,6 +91,10 @@
     },
     "sortLabel": "Ordenar posts",
     "allFlairs": "Todo",
+    "filterMenu": "Ordenar y filtrar",
+    "filterRoom": "Filtrar por sala",
+    "allRooms": "Todas las salas",
+    "emptyRoom": "Nadie ha publicado en esta sala todavía.",
     "sort": {
       "hot": "Destacados",
       "new": "Recientes",

@@ -19,15 +19,18 @@ interface FeedState {
   scope: FeedScope;
   sort: FeedSort;
   flair: string | undefined;
+  /** Código da matéria que filtra "Minhas turmas" (uma sala só). */
+  room: string | undefined;
   setScope: (scope: FeedScope) => void;
   setSort: (sort: FeedSort) => void;
   setFlair: (flair: string | undefined) => void;
+  setRoom: (room: string | undefined) => void;
 }
 
 /**
  * Filtros do feed da Comunidade. Fica fora da tela porque o `+` do header (no layout)
- * abre o novo post no contexto que a pessoa está vendo. Só o escopo sobrevive entre
- * aberturas do app; categoria e ordenação voltam ao padrão.
+ * abre o novo post no contexto que a pessoa está vendo. O escopo e a sala filtrada
+ * sobrevivem entre aberturas do app; categoria e ordenação voltam ao padrão.
  */
 export const useCommunityFeedStore = create<FeedState>()(
   persist(
@@ -35,6 +38,7 @@ export const useCommunityFeedStore = create<FeedState>()(
       scope: 'campus',
       sort: 'hot',
       flair: undefined,
+      room: undefined,
       setScope: (scope) => {
         if (scope === get().scope) return;
         const sort = get().sort;
@@ -43,6 +47,7 @@ export const useCommunityFeedStore = create<FeedState>()(
       },
       setSort: (sort) => set({ sort }),
       setFlair: (flair) => set({ flair }),
+      setRoom: (room) => set({ room }),
     }),
     {
       name: 'community-feed',
@@ -51,7 +56,7 @@ export const useCommunityFeedStore = create<FeedState>()(
         setItem: (name, value) => storage.set(name, value),
         removeItem: (name) => storage.delete(name),
       })),
-      partialize: (state) => ({ scope: state.scope }),
+      partialize: (state) => ({ scope: state.scope, room: state.room }),
     }
   )
 );

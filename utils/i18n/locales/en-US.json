@@ -91,6 +91,10 @@
     },
     "sortLabel": "Sort posts",
     "allFlairs": "All",
+    "filterMenu": "Sort and filter",
+    "filterRoom": "Filter by room",
+    "allRooms": "All rooms",
+    "emptyRoom": "Nobody has posted in this room yet.",
     "sort": {
       "hot": "Hot",
       "new": "New",

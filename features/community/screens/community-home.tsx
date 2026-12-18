@@ -1,20 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  Text as RNText,
-  ScrollView,
-  View,
-} from 'react-native';
-import Animated, {
-  Easing,
-  Extrapolation,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -25,14 +10,13 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/convex/_generated/api';
 import { Text } from '@/ui/text';
 import { Button } from '@/ui/button';
-import { SegmentedControl } from '@/ui/segmented-control';
+import { EmptyState } from '@/ui/empty-state';
+import { TextTabs } from '@/ui/text-tabs';
 import { useBrand } from '@/theme/brand';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { getActiveSubjects } from '@/utils/subjects';
-import { cn } from '@/utils/cn';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
-import { isReduceMotionEnabled } from '@/utils/reduce-motion';
 import { PostCard, PostSeparator, type FeedPost } from '../components/post-card';
 import { PostFeedSkeleton } from '../components/post-skeleton';
 import { GENERAL_FLAIRS, SUBJECT_FLAIRS } from '../utils/community';
@@ -50,170 +34,39 @@ const PAGE_SIZE = 15;
 
 const keyExtractor = (post: FeedPost) => post._id;
 
-/** Categoria na faixa rolável do fórum do campus. */
-const FlairChip = ({
+/** Filtro ligado no feed: pílula pequena no azul da marca, que sai ao tocar. */
+const FilterChip = ({
   label,
-  selected,
-  onPress,
+  clearLabel,
+  onClear,
 }: {
   label: string;
-  selected: boolean;
-  onPress: () => void;
+  clearLabel: string;
+  onClear: () => void;
 }) => {
   const brand = useBrand();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className={cn(
-        'h-8 flex-row items-center rounded-full px-3.5 active:opacity-70',
-        !selected && 'bg-card'
-      )}
-      style={[{ borderCurve: 'continuous' }, selected ? { backgroundColor: brand.tint } : null]}>
+      accessibilityLabel={`${clearLabel}: ${label}`}
+      hitSlop={6}
+      onPress={onClear}
+      className="h-7 max-w-full flex-row items-center gap-1 rounded-full pr-2 pl-3 active:opacity-60"
+      style={{ borderCurve: 'continuous', backgroundColor: brand.tint }}>
       <Text
-        className={cn('text-[15px]', selected ? 'font-semibold' : 'text-foreground')}
-        style={selected ? { color: brand.ink } : undefined}>
+        className="shrink text-[13px] font-medium"
+        style={{ color: brand.ink }}
+        numberOfLines={1}>
         {label}
       </Text>
+      <Ionicons name="close" size={14} color={brand.ink} />
     </Pressable>
-  );
-};
-
-/** Atalho para uma sala na faixa rolável de "Minhas turmas". */
-const RoomChip = ({
-  label,
-  onPress,
-  accessibilityHint,
-  chevronColor,
-}: {
-  label: string;
-  onPress: () => void;
-  accessibilityHint?: string;
-  chevronColor: string;
-}) => (
-  <Pressable
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    accessibilityHint={accessibilityHint}
-    onPress={onPress}
-    className="h-8 flex-row items-center gap-1 rounded-full bg-card px-3.5 active:opacity-70"
-    style={{ borderCurve: 'continuous' }}>
-    <Text className="text-[15px] text-foreground" numberOfLines={1}>
-      {label}
-    </Text>
-    <Ionicons name="chevron-forward" size={13} color={chevronColor} />
-  </Pressable>
-);
-
-const PILLS_EASING = Easing.bezier(0.22, 1, 0.36, 1);
-const PILLS_SHIFT = 24;
-
-/**
- * Alterna entre a faixa de categorias do campus e a faixa de salas no mesmo espaço
- * fixo (`h-8`), com deslize direcional sincronizado ao SegmentedControl e sem mexer
- * na altura do header.
- */
-const PillsDeck = ({
-  showRooms,
-  subjects,
-  chevronColor,
-  flair,
-  onPickFlair,
-}: {
-  showRooms: boolean;
-  subjects: ReturnType<typeof getActiveSubjects>;
-  chevronColor: string;
-  flair: string | undefined;
-  onPickFlair: (next: string | undefined) => void;
-}) => {
-  const { t } = useTranslation();
-  const progress = useSharedValue(showRooms ? 1 : 0);
-
-  useEffect(() => {
-    const target = showRooms ? 1 : 0;
-    if (isReduceMotionEnabled()) {
-      progress.value = target;
-      return;
-    }
-    progress.value = withTiming(target, { duration: 240, easing: PILLS_EASING });
-  }, [progress, showRooms]);
-
-  const flairsStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.55], [1, 0], Extrapolation.CLAMP),
-    transform: [
-      { translateX: interpolate(progress.value, [0, 1], [0, -PILLS_SHIFT]) },
-      { scale: interpolate(progress.value, [0, 1], [1, 0.97]) },
-    ],
-  }));
-
-  const roomsStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0.45, 1], [0, 1], Extrapolation.CLAMP),
-    transform: [
-      { translateX: interpolate(progress.value, [0, 1], [PILLS_SHIFT, 0]) },
-      { scale: interpolate(progress.value, [0, 1], [0.97, 1]) },
-    ],
-  }));
-
-  return (
-    <View className="relative -mx-4 mt-3 h-8 overflow-hidden">
-      <Animated.View
-        style={flairsStyle}
-        className="absolute inset-0"
-        pointerEvents={showRooms ? 'none' : 'auto'}
-        accessibilityElementsHidden={showRooms}
-        importantForAccessibility={showRooms ? 'no-hide-descendants' : 'auto'}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 px-4">
-          <FlairChip
-            label={t('community.allFlairs')}
-            selected={!flair}
-            onPress={() => onPickFlair(undefined)}
-          />
-          {GENERAL_FLAIRS.map((key) => (
-            <FlairChip
-              key={key}
-              label={t(`community.flairs.${key}`)}
-              selected={flair === key}
-              onPress={() => onPickFlair(key)}
-            />
-          ))}
-        </ScrollView>
-      </Animated.View>
-
-      <Animated.View
-        style={roomsStyle}
-        className="absolute inset-0"
-        pointerEvents={showRooms ? 'auto' : 'none'}
-        accessibilityElementsHidden={!showRooms}
-        importantForAccessibility={showRooms ? 'auto' : 'no-hide-descendants'}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 px-4">
-          {subjects.map((subject) => (
-            <RoomChip
-              key={subject.id}
-              label={subject.name}
-              chevronColor={chevronColor}
-              accessibilityHint={subject.code}
-              onPress={() => {
-                Haptics.selectionAsync();
-                router.push({ pathname: '/room/[id]', params: { id: subject.id } });
-              }}
-            />
-          ))}
-        </ScrollView>
-      </Animated.View>
-    </View>
   );
 };
 
 /**
  * Comunidade: fórum do campus ou o feed de todas as salas da pessoa ("Minhas turmas"),
- * com as categorias à mostra logo abaixo. Busca e salvos ficam no header.
+ * com ordem, categoria e atalho das salas num único menu. Busca e salvos ficam no header.
  */
 export const CommunityHome = () => {
   const { t } = useTranslation();
@@ -231,9 +84,17 @@ export const CommunityHome = () => {
   const setScope = useCommunityFeedStore((state) => state.setScope);
   const setSort = useCommunityFeedStore((state) => state.setSort);
   const setFlair = useCommunityFeedStore((state) => state.setFlair);
+  const storedRoom = useCommunityFeedStore((state) => state.room);
+  const setRoom = useCommunityFeedStore((state) => state.setRoom);
   // Sem matérias não há "Minhas turmas": fica no campus mesmo com o escopo salvo.
   const scope: FeedScope = hasSubjects ? storedScope : 'campus';
   const subjectsScope = scope === 'subjects';
+  // Sala filtrada em "Minhas turmas"; se a matéria saiu da grade, o filtro deixa de valer.
+  const roomSubject = subjectsScope
+    ? activeSubjects.find((subject) => subject.code === storedRoom)
+    : undefined;
+  const room = roomSubject?.code;
+  const feedCodes = useMemo(() => (room ? [room] : subjectCodes), [room, subjectCodes]);
   // Saiu de todas as matérias: volta o escopo salvo para o campus (e com ele a categoria e
   // a ordenação, que não valem nos dois).
   useEffect(() => {
@@ -263,7 +124,7 @@ export const CommunityHome = () => {
   const mine = usePaginatedQuery(
     api.posts.listMySubjects,
     isAuthenticated && subjectsScope
-      ? { subjectCodes, sort: sort === 'top' ? 'new' : sort, flair, compact: true }
+      ? { subjectCodes: feedCodes, sort: sort === 'top' ? 'new' : sort, flair, compact: true }
       : 'skip',
     { initialNumItems: PAGE_SIZE }
   );
@@ -288,7 +149,7 @@ export const CommunityHome = () => {
     loadMore: feed.loadMore,
     visibleCount: list.length,
     pageSize: PAGE_SIZE,
-    resetKey: `${scope}:${sort}:${flair ?? ''}:${viewingCampus ?? ''}:${subjectCodes.join(',')}`,
+    resetKey: `${scope}:${sort}:${flair ?? ''}:${viewingCampus ?? ''}:${feedCodes.join(',')}`,
   });
 
   const handleLoadMore = useCallback(() => {
@@ -316,95 +177,86 @@ export const CommunityHome = () => {
     [flair, setFlair]
   );
 
+  const pickRoom = useCallback(
+    (next: string | undefined) => {
+      if (next === room) return;
+      Haptics.selectionAsync();
+      setRoom(next);
+    },
+    [room, setRoom]
+  );
+
+  const clearFilters = useCallback(() => {
+    Haptics.selectionAsync();
+    setFlair(undefined);
+    if (subjectsScope) setRoom(undefined);
+  }, [setFlair, setRoom, subjectsScope]);
+
   const createPost = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({
       pathname: '/new-post',
       params: {
         scope: subjectsScope ? 'subject' : 'general',
+        ...(room ? { subjectCode: room } : {}),
         ...(flair ? { flair } : {}),
       },
     });
-  }, [flair, subjectsScope]);
+  }, [flair, room, subjectsScope]);
 
   const flairs: readonly string[] = subjectsScope ? SUBJECT_FLAIRS : GENERAL_FLAIRS;
   const sorts = SCOPE_SORTS[scope];
   const campusLabel = viewingCampus ? CAMPUS_LABELS[viewingCampus] : t('community.scope.campus');
 
+  const filtered = !!flair || !!room;
+
   const header = useMemo(
     () => (
       <View className="pb-4">
-        {hasSubjects ? (
-          <SegmentedControl
-            accessibilityLabel={t('community.scope.label')}
-            options={[
-              { value: 'campus', label: campusLabel },
-              { value: 'subjects', label: t('community.scope.subjects') },
-            ]}
-            value={scope}
-            onChange={changeScope}
-          />
-        ) : null}
-
-        {hasSubjects ? (
-          <PillsDeck
-            showRooms={subjectsScope}
-            subjects={activeSubjects}
-            chevronColor={colors.grey}
-            flair={flair}
-            onPickFlair={pickFlair}
-          />
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            className="-mx-4"
-            contentContainerClassName="gap-2 px-4">
-            <FlairChip
-              label={t('community.allFlairs')}
-              selected={!flair}
-              onPress={() => pickFlair(undefined)}
+        <View className="flex-row items-center gap-3">
+          {hasSubjects ? (
+            <TextTabs
+              className="flex-1"
+              accessibilityLabel={t('community.scope.label')}
+              options={[
+                { value: 'campus', label: campusLabel },
+                { value: 'subjects', label: t('community.scope.subjects') },
+              ]}
+              value={scope}
+              onChange={changeScope}
             />
-            {GENERAL_FLAIRS.map((key) => (
-              <FlairChip
-                key={key}
-                label={t(`community.flairs.${key}`)}
-                selected={flair === key}
-                onPress={() => pickFlair(key)}
-              />
-            ))}
-          </ScrollView>
-        )}
+          ) : (
+            <Text className="flex-1 px-1 text-[17px] font-semibold" numberOfLines={1}>
+              {campusLabel}
+            </Text>
+          )}
 
-        <View
-          className={cn('flex-row items-center px-1', (hasSubjects || !subjectsScope) && 'mt-4')}>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger>
               <Pressable
-                accessibilityLabel={t('community.sortLabel')}
-                hitSlop={10}
-                className="flex-row items-center gap-1">
-                <RNText className="text-[15px] font-semibold text-foreground">
-                  {t(`community.sort.${sort}`)}
-                  {subjectsScope && flair ? (
-                    <RNText className="font-normal text-muted-foreground">
-                      {` · ${t(`community.flairs.${flair}`)}`}
-                    </RNText>
-                  ) : null}
-                </RNText>
-                <Ionicons name="chevron-down" size={13} color={colors.grey} />
+                accessibilityRole="button"
+                accessibilityLabel={t('community.filterMenu')}
+                hitSlop={6}
+                className="h-9 w-9 items-center justify-center rounded-full bg-card active:opacity-70">
+                <Ionicons
+                  name="options-outline"
+                  size={19}
+                  color={filtered ? colors.primary : colors.foreground}
+                />
               </Pressable>
             </DropdownMenu.Trigger>
             <DropdownMenu.Content>
-              {sorts.map((key: FeedSort) => (
-                <DropdownMenu.CheckboxItem
-                  key={key}
-                  value={sort === key}
-                  onValueChange={() => setSort(key)}>
-                  <DropdownMenu.ItemTitle>{t(`community.sort.${key}`)}</DropdownMenu.ItemTitle>
-                </DropdownMenu.CheckboxItem>
-              ))}
-              {subjectsScope ? (
+              <DropdownMenu.Group>
+                {sorts.map((key: FeedSort) => (
+                  <DropdownMenu.CheckboxItem
+                    key={key}
+                    value={sort === key}
+                    onValueChange={() => setSort(key)}>
+                    <DropdownMenu.ItemTitle>{t(`community.sort.${key}`)}</DropdownMenu.ItemTitle>
+                  </DropdownMenu.CheckboxItem>
+                ))}
+              </DropdownMenu.Group>
+              <DropdownMenu.Group>
                 <DropdownMenu.Sub>
                   <DropdownMenu.SubTrigger key="flair">
                     <DropdownMenu.ItemTitle>{t('community.filter')}</DropdownMenu.ItemTitle>
@@ -422,20 +274,52 @@ export const CommunityHome = () => {
                     ))}
                   </DropdownMenu.SubContent>
                 </DropdownMenu.Sub>
-              ) : null}
+                {subjectsScope ? (
+                  <DropdownMenu.Sub>
+                    <DropdownMenu.SubTrigger key="rooms">
+                      <DropdownMenu.ItemTitle>{t('community.filterRoom')}</DropdownMenu.ItemTitle>
+                    </DropdownMenu.SubTrigger>
+                    <DropdownMenu.SubContent>
+                      <DropdownMenu.CheckboxItem
+                        key="all"
+                        value={!room}
+                        onValueChange={() => pickRoom(undefined)}>
+                        <DropdownMenu.ItemTitle>{t('community.allRooms')}</DropdownMenu.ItemTitle>
+                      </DropdownMenu.CheckboxItem>
+                      {activeSubjects.map((subject) => (
+                        <DropdownMenu.CheckboxItem
+                          key={subject.id}
+                          value={room === subject.code}
+                          onValueChange={() => pickRoom(subject.code)}>
+                          <DropdownMenu.ItemTitle>{subject.name}</DropdownMenu.ItemTitle>
+                        </DropdownMenu.CheckboxItem>
+                      ))}
+                    </DropdownMenu.SubContent>
+                  </DropdownMenu.Sub>
+                ) : null}
+              </DropdownMenu.Group>
             </DropdownMenu.Content>
           </DropdownMenu.Root>
-          {subjectsScope && flair ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('community.emptyFlair.clear')}
-              hitSlop={10}
-              onPress={() => pickFlair(undefined)}
-              className="ml-auto active:opacity-50">
-              <Ionicons name="close-circle" size={18} color={colors.grey} />
-            </Pressable>
-          ) : null}
         </View>
+
+        {filtered ? (
+          <View className="mt-3 flex-row flex-wrap items-center gap-2">
+            {roomSubject ? (
+              <FilterChip
+                label={roomSubject.name}
+                clearLabel={t('community.emptyFlair.clear')}
+                onClear={() => pickRoom(undefined)}
+              />
+            ) : null}
+            {flair ? (
+              <FilterChip
+                label={t(`community.flairs.${flair}`)}
+                clearLabel={t('community.emptyFlair.clear')}
+                onClear={() => pickFlair(undefined)}
+              />
+            ) : null}
+          </View>
+        ) : null}
 
         {readOnlyCampus && !subjectsScope ? (
           <Text className="mt-3 px-1 text-[15px] leading-5 text-muted-foreground">
@@ -451,13 +335,18 @@ export const CommunityHome = () => {
       activeSubjects,
       campusLabel,
       changeScope,
-      colors.grey,
+      colors.foreground,
+      colors.primary,
+      filtered,
       flair,
       flairs,
       hasSubjects,
       homeCampus,
       pickFlair,
+      pickRoom,
       readOnlyCampus,
+      room,
+      roomSubject,
       scope,
       setSort,
       sort,
@@ -472,20 +361,20 @@ export const CommunityHome = () => {
     <CommunitySessionExpired />
   ) : isLoading ? (
     <PostFeedSkeleton />
-  ) : flair ? (
-    <View
-      className="items-center rounded-2xl bg-card px-6 py-8"
-      style={{ borderCurve: 'continuous' }}>
-      <Text className="text-center text-[17px] font-medium">
-        {t('community.emptyFlair.title', { flair: t(`community.flairs.${flair}`) })}
-      </Text>
-      <Text className="mt-1 text-center text-[15px] leading-5 text-muted-foreground">
-        {subjectsScope
-          ? t('community.emptyFlair.subtitleSubjects')
-          : t('community.emptyFlair.subtitleCampus')}
-      </Text>
+  ) : filtered ? (
+    <EmptyState
+      title={t('community.emptyFlair.title', {
+        flair: flair ? t(`community.flairs.${flair}`) : roomSubject?.name,
+      })}
+      subtitle={
+        !flair
+          ? t('community.emptyRoom')
+          : subjectsScope
+            ? t('community.emptyFlair.subtitleSubjects')
+            : t('community.emptyFlair.subtitleCampus')
+      }>
       <View className="mt-5 flex-row gap-3">
-        <Button variant="tonal" size="md" onPress={() => pickFlair(undefined)}>
+        <Button variant="tonal" size="md" onPress={clearFilters}>
           {t('community.emptyFlair.clear')}
         </Button>
         {canPost ? (
@@ -494,16 +383,14 @@ export const CommunityHome = () => {
           </Button>
         ) : null}
       </View>
-    </View>
+    </EmptyState>
   ) : (
-    <View className="rounded-2xl bg-card px-4 py-3.5" style={{ borderCurve: 'continuous' }}>
-      <Text className="text-[17px]">
-        {subjectsScope ? t('community.emptySubjects.title') : t('community.emptyTitle')}
-      </Text>
-      <Text className="mt-0.5 text-[15px] text-muted-foreground">
-        {subjectsScope ? t('community.emptySubjects.subtitle') : t('community.emptySubtitle')}
-      </Text>
-    </View>
+    <EmptyState
+      title={subjectsScope ? t('community.emptySubjects.title') : t('community.emptyTitle')}
+      subtitle={
+        subjectsScope ? t('community.emptySubjects.subtitle') : t('community.emptySubtitle')
+      }
+    />
   );
 
   return (
@@ -516,7 +403,8 @@ export const CommunityHome = () => {
       ItemSeparatorComponent={PostSeparator}
       ListHeaderComponent={header}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerClassName="px-4 pt-2 pb-32"
+      // `grow`: o estado vazio ocupa o resto da tela e fica no meio dele.
+      contentContainerClassName="grow px-4 pt-2 pb-32"
       onEndReachedThreshold={0.5}
       onEndReached={handleLoadMore}
       ListEmptyComponent={empty}

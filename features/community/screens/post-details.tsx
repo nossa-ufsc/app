@@ -543,7 +543,17 @@ const PostDetailsHeader = memo(function PostDetailsHeader({
   return (
     <View className="pb-2">
       <View className="flex-row items-center gap-2">
-        {post.subjectCode ? <SubjectCode code={post.subjectCode} /> : null}
+        {post.subjectCode ? (
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={10}
+            onPress={() =>
+              router.push({ pathname: '/room/[id]', params: { id: post.subjectCode! } })
+            }
+            className="active:opacity-50">
+            <SubjectCode code={post.subjectCode} />
+          </Pressable>
+        ) : null}
         <Text className="text-[13px] text-muted-foreground">
           {t(`community.flairs.${post.flair}`)} · {timeAgo(t, post.createdAt)}
         </Text>

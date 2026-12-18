@@ -20,8 +20,14 @@ export default function CommunityLayout() {
   const hasSubjects = useEnvironmentStore(
     (state) => getActiveSubjects(state.subjects ?? []).length > 0
   );
+  // Sala filtrada no feed, se a matéria ainda está na grade: o novo post já abre nela.
+  const storedRoom = useCommunityFeedStore((state) => state.room);
+  const roomInSchedule = useEnvironmentStore((state) =>
+    getActiveSubjects(state.subjects ?? []).some((s) => s.code === storedRoom)
+  );
   const flair = useCommunityFeedStore((state) => state.flair);
   const inSubjects = subjectsScope && hasSubjects;
+  const room = inSubjects && roomInSchedule ? storedRoom : undefined;
   // Vendo o fórum de outro campus não dá para postar nele: some o botão de novo post
   // (nas turmas continua: o post vai para a sala).
   const canPostInCampus = useEnvironmentStore(
@@ -29,12 +35,16 @@ export default function CommunityLayout() {
   );
   const canPost = inSubjects || canPostInCampus;
 
-  // Abre no contexto do feed: sala (a primeira matéria, trocável lá) e categoria filtrada.
+  // Abre no contexto do feed: sala (a filtrada, ou a primeira matéria; trocável lá) e categoria.
   const newPost = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     router.push({
       pathname: '/new-post',
-      params: { scope: inSubjects ? 'subject' : 'general', ...(flair ? { flair } : {}) },
+      params: {
+        scope: inSubjects ? 'subject' : 'general',
+        ...(room ? { subjectCode: room } : {}),
+        ...(flair ? { flair } : {}),
+      },
     });
   };
   const openSearch = () => {
