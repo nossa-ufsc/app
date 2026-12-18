@@ -12,8 +12,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   TextInput,
@@ -27,6 +25,7 @@ import * as Haptics from 'expo-haptics';
 import * as DropdownMenu from 'zeego/dropdown-menu';
 import { useAction, useMutation, usePaginatedQuery, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { usePostHog } from 'posthog-react-native';
@@ -55,6 +54,9 @@ import { LinkifiedText, LinkPreviewCard } from '../components/linkified-text';
 import { PostBody } from '../components/post-markdown';
 import { useGuidelinesGate } from '../hooks/use-guidelines-gate';
 import { isReduceMotionEnabled } from '@/utils/reduce-motion';
+
+/** Respiro embaixo do campo de comentário com o teclado aberto. */
+const COMPOSER_BOTTOM_GAP = 8;
 
 type RootComment = FunctionReturnType<typeof api.comments.listRootPaginated>['page'][number];
 
@@ -690,7 +692,7 @@ const CommentComposer = memo(function CommentComposer({
   return (
     <View
       className="border-t border-border bg-background px-4 pt-2"
-      style={{ paddingBottom: Math.max(bottom, 8) }}>
+      style={{ paddingBottom: Math.max(bottom, COMPOSER_BOTTOM_GAP) }}>
       {problem ? (
         <Text className="mb-2 text-[13px] leading-[18px] text-destructive">{problem}</Text>
       ) : null}
@@ -1019,10 +1021,14 @@ export const PostDetailsScreen = () => {
 
   return (
     <ReadOnlyPostContext.Provider value={post.canParticipate === false}>
+      {/* Teclado medido no nativo, quadro a quadro, no iOS e no Android edge-to-edge (onde a
+          janela não encolhe). O campo já reserva a área segura embaixo; com o teclado aberto
+          ela fica atrás dele, então sai da conta para o campo encostar no teclado. */}
       <KeyboardAvoidingView
-        className="flex-1 bg-background"
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={100}>
+        style={{ flex: 1, backgroundColor: colors.background }}
+        behavior="padding"
+        automaticOffset
+        keyboardVerticalOffset={-Math.max(insets.bottom - COMPOSER_BOTTOM_GAP, 0)}>
         <Stack.Screen
           options={{
             title: '',
@@ -1109,6 +1115,7 @@ export const PostDetailsScreen = () => {
           contentInsetAdjustmentBehavior="automatic"
           contentContainerClassName="px-4 pt-2 pb-6"
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
         />
 
         {post.canParticipate === false ? (
