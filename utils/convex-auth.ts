@@ -29,10 +29,16 @@ export interface ConvexAuthSession {
 interface ConvexAuthState {
   session: ConvexAuthSession | null;
   hydrated: boolean;
+  /**
+   * A leitura do Keychain falhou (aparelho bloqueado, Keychain lento): ainda não dá para
+   * dizer que não há sessão, então o login segue "carregando" até uma leitura responder.
+   */
+  readFailed: boolean;
   /** Recria o `fetchAccessToken`: o provider só chama `setAuth` de novo se ele mudar. */
   retryNonce: number;
   setSession: (session: ConvexAuthSession | null) => void;
   setHydrated: (hydrated: boolean) => void;
+  setReadFailed: (readFailed: boolean) => void;
   bumpRetry: () => void;
 }
 
@@ -47,9 +53,11 @@ function createAuthStore() {
   return create<ConvexAuthState>((set) => ({
     session: null,
     hydrated: false,
+    readFailed: false,
     retryNonce: 0,
     setSession: (session) => set({ session }),
     setHydrated: (hydrated) => set({ hydrated }),
+    setReadFailed: (readFailed) => set({ readFailed }),
     bumpRetry: () => set((state) => ({ retryNonce: state.retryNonce + 1 })),
   }));
 }
@@ -121,19 +129,141 @@ const REFRESH_WAIT_MS = REFRESH_REQUEST_TIMEOUT_MS + 5_000;
 // Conta de dev/revisão (`loginDemoReviewer`) e o mock offline do login de visitante.
 const DEV_ENROLLMENTS = new Set(['demo-reviewer', '20240001']);
 
+/**
+ * O app acorda em segundo plano com o aparelho bloqueado (sync do Moodle, push). Com a
+ * proteção padrão (`WHEN_UNLOCKED`) o Keychain recusa ler e gravar nessa hora, e a sessão
+ * parecia ter sumido. Itens antigos seguem legíveis e mudam de proteção na próxima gravação.
+ */
+const SESSION_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+};
+
+/** Muda a cada login/logout: uma leitura do Keychain que termina depois é descartada. */
+let sessionEpoch = 0;
+
+/** A última gravação falhou: o Keychain está atrás da memória até `flushPendingPersist`. */
+let persistPending = false;
+
 async function persistSession(session: ConvexAuthSession | null) {
   try {
     const op = session
-      ? SecureStore.setItemAsync(CONVEX_SESSION_KEY, JSON.stringify(session))
-      : SecureStore.deleteItemAsync(CONVEX_SESSION_KEY);
+      ? SecureStore.setItemAsync(CONVEX_SESSION_KEY, JSON.stringify(session), SESSION_STORE_OPTIONS)
+      : SecureStore.deleteItemAsync(CONVEX_SESSION_KEY, SESSION_STORE_OPTIONS);
     await withTimeout(op, KEYCHAIN_TIMEOUT_MS, 'SecureStore write');
+    persistPending = false;
   } catch (error) {
+    persistPending = true;
     console.error('Error persisting Convex session:', error);
   }
 }
 
+/** Regrava a sessão em memória quando o app volta: o refresh token já girou no servidor. */
+function flushPendingPersist() {
+  // Com a leitura ainda pendente, `null` em memória não quer dizer "sem sessão".
+  if (!persistPending || useConvexAuthStore.getState().readFailed) return;
+  persistSession(useConvexAuthStore.getState().session).catch(() => {});
+}
+
+/**
+ * Carrega a sessão guardada no Keychain. Devolve `false` quando a leitura falhou, o que é
+ * diferente de não haver sessão: o item pode estar lá e só não dar para ler agora.
+ */
+async function loadStoredSession(): Promise<boolean> {
+  const epoch = sessionEpoch;
+  let raw: string | null;
+  try {
+    raw = await withTimeout(
+      SecureStore.getItemAsync(CONVEX_SESSION_KEY, SESSION_STORE_OPTIONS),
+      KEYCHAIN_TIMEOUT_MS,
+      'SecureStore read'
+    );
+  } catch (error) {
+    console.warn('[convex-auth] keychain não respondeu:', error);
+    return false;
+  }
+  // Entrou ou saiu da conta durante a leitura: o valor lido já não vale (não ressuscita logout).
+  if (epoch !== sessionEpoch) return true;
+  if (raw && !useConvexAuthStore.getState().session) {
+    try {
+      const parsed = JSON.parse(raw) as ConvexAuthSession;
+      if (parsed?.jwt && parsed?.refreshToken && typeof parsed?.expiresAt === 'number') {
+        useConvexAuthStore.getState().setSession(parsed);
+        // Regrava já: itens antigos (`WHEN_UNLOCKED`) passam para a proteção nova sem
+        // esperar a próxima renovação.
+        persistSession(parsed).catch(() => {});
+      }
+    } catch (error) {
+      console.error('Error parsing stored Convex session:', error);
+    }
+  }
+  return true;
+}
+
+/**
+ * Tentativas com o app aberto antes de desistir e mostrar o "reconectar" (Keychain quebrado
+ * de vez). Em segundo plano não conta nem agenda: o aparelho pode estar bloqueado, e a
+ * volta ao primeiro plano tenta de novo.
+ */
+const READ_RETRY_MAX_ATTEMPTS = 5;
+let readRetryAttempt = 0;
+let readRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let readRetryInFlight = false;
+
+function stopStoredSessionRetry() {
+  sessionEpoch += 1;
+  if (readRetryTimer) clearTimeout(readRetryTimer);
+  readRetryTimer = null;
+  readRetryAttempt = 0;
+  useConvexAuthStore.getState().setReadFailed(false);
+}
+
+function scheduleStoredSessionRetry() {
+  if (readRetryTimer) clearTimeout(readRetryTimer);
+  readRetryTimer = null;
+  if (AppState.currentState !== 'active') return;
+  if (readRetryAttempt >= READ_RETRY_MAX_ATTEMPTS) {
+    stopStoredSessionRetry();
+    return;
+  }
+  const delay = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** readRetryAttempt);
+  readRetryAttempt += 1;
+  readRetryTimer = setTimeout(retryStoredSessionRead, delay);
+}
+
+async function retryStoredSessionRead() {
+  if (!useConvexAuthStore.getState().readFailed || readRetryInFlight) return;
+  if (readRetryTimer) clearTimeout(readRetryTimer);
+  readRetryTimer = null;
+  if (useConvexAuthStore.getState().session || !useEnvironmentStore.getState().isAuthenticated) {
+    stopStoredSessionRetry();
+    return;
+  }
+  readRetryInFlight = true;
+  try {
+    const loaded = await loadStoredSession();
+    // Entrou ou saiu da conta durante a leitura: quem fez isso já limpou o estado.
+    if (!useConvexAuthStore.getState().readFailed) return;
+    if (!loaded) {
+      scheduleStoredSessionRetry();
+      return;
+    }
+    stopStoredSessionRetry();
+    if (!useConvexAuthStore.getState().session) await recoverDevSession();
+  } finally {
+    readRetryInFlight = false;
+  }
+}
+
+/** App de volta ao primeiro plano: aparelho desbloqueado, o Keychain volta a responder. */
+function retryStoredSessionOnForeground() {
+  if (!useConvexAuthStore.getState().readFailed) return;
+  readRetryAttempt = 0;
+  retryStoredSessionRead().catch(() => {});
+}
+
 export async function setConvexSession(session: ConvexAuthSession | null) {
   resetAuthRetry();
+  stopStoredSessionRetry();
   if (session) {
     // Acorda um WebSocket que ficou em backoff, travado em `connecting` ou half-open
     // durante o onboarding/login antes de o provider enviar o `Authenticate`.
@@ -166,6 +296,7 @@ export async function clearConvexSession() {
     }
   }
 
+  stopStoredSessionRetry();
   useConvexAuthStore.getState().setSession(null);
   await persistSession(null);
   clearCachedQueries();
@@ -235,7 +366,7 @@ function hydrateSessionOnce(): Promise<void> {
       if (!useEnvironmentStore.getState().isAuthenticated) {
         if (!useConvexAuthStore.getState().session) {
           await withTimeout(
-            SecureStore.deleteItemAsync(CONVEX_SESSION_KEY),
+            SecureStore.deleteItemAsync(CONVEX_SESSION_KEY, SESSION_STORE_OPTIONS),
             KEYCHAIN_TIMEOUT_MS,
             'SecureStore delete'
           ).catch(() => {});
@@ -243,19 +374,12 @@ function hydrateSessionOnce(): Promise<void> {
         return;
       }
 
-      const raw = await withTimeout(
-        SecureStore.getItemAsync(CONVEX_SESSION_KEY),
-        KEYCHAIN_TIMEOUT_MS,
-        'SecureStore read'
-      ).catch((error) => {
-        console.warn('[convex-auth] keychain não respondeu:', error);
-        return null;
-      });
-      if (raw && !useConvexAuthStore.getState().session) {
-        const parsed = JSON.parse(raw) as ConvexAuthSession;
-        if (parsed?.jwt && parsed?.refreshToken && typeof parsed?.expiresAt === 'number') {
-          useConvexAuthStore.getState().setSession(parsed);
-        }
+      const loaded = await loadStoredSession();
+      if (!loaded && !useConvexAuthStore.getState().session) {
+        // Não libera o "reconectar": tenta de novo sozinho e quando o app voltar.
+        useConvexAuthStore.getState().setReadFailed(true);
+        scheduleStoredSessionRetry();
+        return;
       }
 
       if (!useConvexAuthStore.getState().session) {
@@ -318,6 +442,7 @@ async function refreshSessionDeduped(refreshToken: string): Promise<ConvexAuthSe
 export function useConvexCustomAuth() {
   const session = useConvexAuthStore((state) => state.session);
   const hydrated = useConvexAuthStore((state) => state.hydrated);
+  const readFailed = useConvexAuthStore((state) => state.readFailed);
   const retryNonce = useConvexAuthStore((state) => state.retryNonce);
 
   useEffect(() => {
@@ -342,6 +467,8 @@ export function useConvexCustomAuth() {
           forceIfIdleMs: awayMs >= 10_000 ? 15_000 : undefined,
           forceIfConnectingMs: 2_500,
         });
+        retryStoredSessionOnForeground();
+        flushPendingPersist();
         retryAuthOnTrigger();
       }
     });
@@ -391,18 +518,19 @@ export function useConvexCustomAuth() {
 
   return useMemo(
     () => ({
-      isLoading: !hydrated,
+      isLoading: !hydrated || readFailed,
       isAuthenticated: Boolean(session?.jwt),
       fetchAccessToken,
     }),
-    [hydrated, session?.jwt, fetchAccessToken]
+    [hydrated, readFailed, session?.jwt, fetchAccessToken]
   );
 }
 
 /** Logado no app, mas sem sessão da comunidade (refresh vencido/revogado, keychain perdido). */
 export function useCommunitySessionMissing() {
   const hydrated = useConvexAuthStore((state) => state.hydrated);
+  const readFailed = useConvexAuthStore((state) => state.readFailed);
   const hasSession = useConvexAuthStore((state) => Boolean(state.session));
   const appAuthenticated = useEnvironmentStore((state) => state.isAuthenticated);
-  return isConvexConfigured && hydrated && appAuthenticated && !hasSession;
+  return isConvexConfigured && hydrated && !readFailed && appAuthenticated && !hasSession;
 }

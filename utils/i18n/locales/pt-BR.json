@@ -109,7 +109,7 @@
     "otherCampusNotice": "Você está vendo o fórum de {{campus}}. Dá pra ler, mas só dá pra postar e comentar no de {{home}}.",
     "sessionExpired": {
       "title": "Reconecte sua conta",
-      "message": "Sua sessão com o idUFSC expirou. Entre de novo para continuar usando a comunidade e seu perfil.",
+      "message": "Sua sessão no app expirou. Entre de novo com o idUFSC para continuar usando a comunidade e seu perfil.",
       "action": "Reconectar com idUFSC"
     },
     "upvote": "Apoiar",

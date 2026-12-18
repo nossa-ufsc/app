@@ -101,7 +101,7 @@
     "otherCampusNotice": "You're viewing the {{campus}} forum. You can read it, but you can only post and comment in {{home}}.",
     "sessionExpired": {
       "title": "Reconnect your account",
-      "message": "Your idUFSC session expired. Sign in again to keep using the community and your profile.",
+      "message": "Your session in the app expired. Sign in again with idUFSC to keep using the community and your profile.",
       "action": "Reconnect with idUFSC"
     },
     "upvote": "Upvote",
