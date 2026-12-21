@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
@@ -236,3 +237,31 @@ const persistedLanguage = useEnvironmentStore.getState().language;
 if (persistedLanguage) {
   i18n.changeLanguage(persistedLanguage);
 }
+
+// O store abriu vazio porque o keychain não respondeu: relê o que estava em disco.
+// Com MMKV a releitura é síncrona: quem ouvir depois já vê o estado real.
+persistedEnvironmentStorage.onLateOpen(() => {
+  Promise.resolve(useEnvironmentStore.persist.rehydrate()).catch(() => {});
+  const language = useEnvironmentStore.getState().language;
+  if (language) i18n.changeLanguage(language);
+});
+
+/** Falso enquanto o store deste aparelho não abriu: o estado em memória ainda não é o real. */
+export const isEnvironmentStorageOpen = () => persistedEnvironmentStorage.isOpen();
+
+/** Resolve quando o store abrir, já com o estado relido do disco. */
+export const whenEnvironmentStorageOpen = (): Promise<void> =>
+  new Promise((resolve) => {
+    if (persistedEnvironmentStorage.isOpen()) {
+      resolve();
+      return;
+    }
+    const unsubscribe = persistedEnvironmentStorage.onLateOpen(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
+
+/** Para segurar a interface enquanto o store não abriu, em vez de mostrar o app deslogado. */
+export const useEnvironmentStorageReady = () =>
+  useSyncExternalStore(persistedEnvironmentStorage.onLateOpen, isEnvironmentStorageOpen);

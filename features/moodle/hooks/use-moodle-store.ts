@@ -358,3 +358,8 @@ export const useMoodleStore = create<MoodleState>()(
     }
   )
 );
+
+// O store abriu vazio porque o keychain não respondeu: relê o que estava em disco.
+moodleStorage.onLateOpen(() => {
+  Promise.resolve(useMoodleStore.persist.rehydrate()).catch(() => {});
+});

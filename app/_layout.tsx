@@ -19,6 +19,7 @@ import { i18n } from '@/utils/i18n';
 import { convex } from '@/utils/convex';
 import { useConvexCustomAuth } from '@/utils/convex-auth';
 import { ReduceMotionSync } from '@/utils/reduce-motion';
+import { useEnvironmentStorageReady } from '@/utils/use-environment-store';
 import { PostHogProvider, usePostHog } from 'posthog-react-native';
 import * as Notifications from 'expo-notifications';
 // Tela de erro traduzida, com "Tentar de novo" (o padrão do expo-router é em inglês).
@@ -61,6 +62,8 @@ function ExpoRouterScreenTracker() {
 export default function RootLayout() {
   useInitialAndroidBarSync();
   const { colorScheme, isDarkColorScheme } = useColorScheme();
+  // Se o armazenamento do aparelho ainda não abriu, espera em vez de mostrar o app deslogado.
+  const storageReady = useEnvironmentStorageReady();
 
   return (
     <>
@@ -99,7 +102,7 @@ export default function RootLayout() {
                     <ToastProvider>
                       <ActionSheetProvider>
                         <NavThemeProvider value={NAV_THEME[colorScheme]}>
-                          <Slot />
+                          {storageReady ? <Slot /> : null}
                         </NavThemeProvider>
                       </ActionSheetProvider>
                     </ToastProvider>

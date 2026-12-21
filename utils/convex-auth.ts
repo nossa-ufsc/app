@@ -11,7 +11,7 @@ import {
   isConvexConfigured,
   wakeConvexWebSocket,
 } from './convex';
-import { useEnvironmentStore } from './use-environment-store';
+import { useEnvironmentStore, whenEnvironmentStorageOpen } from './use-environment-store';
 import { withTimeout } from './with-timeout';
 import { clearCachedQueries } from './use-cached-query';
 import { api } from '@/convex/_generated/api';
@@ -360,6 +360,10 @@ function hydrateSessionOnce(): Promise<void> {
   if (authGlobal.__nossaConvexAuthHydrate) return authGlobal.__nossaConvexAuthHydrate;
   authGlobal.__nossaConvexAuthHydrate = (async () => {
     try {
+      // Sem o store do aparelho aberto, "não autenticado" ainda não quer dizer nada:
+      // apagar a sessão agora deslogaria uma conta que está lá.
+      await whenEnvironmentStorageOpen();
+
       // No iOS o Keychain (SecureStore) sobrevive a desinstalações enquanto o MMKV
       // é apagado. Se o app não está autenticado localmente, descartamos qualquer
       // sessão órfã do Keychain para não restaurar conta antiga durante o onboarding.
