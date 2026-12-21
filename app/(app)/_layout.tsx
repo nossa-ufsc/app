@@ -149,6 +149,14 @@ export default function AppLayout() {
           }}
         />
         <Stack.Screen
+          name="me"
+          options={{
+            title: t('profile.hub.title'),
+            headerBackButtonDisplayMode: 'minimal',
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
           name="profile/[id]"
           options={{
             headerBackButtonDisplayMode: 'minimal',

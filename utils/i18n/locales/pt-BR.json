@@ -931,6 +931,11 @@
   },
   "profile": {
     "title": "Perfil",
+    "hub": {
+      "title": "Você",
+      "subjects": "Matérias",
+      "hiddenSubjects": "Fora da agenda"
+    },
     "myProfile": "Meu perfil",
     "viewProfile": "Ver e editar perfil",
     "notFound": "Perfil não encontrado",

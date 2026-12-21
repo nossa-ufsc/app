@@ -923,6 +923,11 @@
   },
   "profile": {
     "title": "Profile",
+    "hub": {
+      "title": "You",
+      "subjects": "Subjects",
+      "hiddenSubjects": "Hidden from the schedule"
+    },
     "myProfile": "My Profile",
     "viewProfile": "View & edit profile",
     "notFound": "Profile not found",

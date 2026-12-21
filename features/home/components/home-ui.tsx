@@ -20,7 +20,7 @@ export const ProfileButton = ({ size = 36 }: { size?: number }) => {
       accessibilityLabel={t('profile.myProfile')}
       onPress={() => {
         haptic();
-        router.push('/profile/me');
+        router.push('/me');
       }}
       className="active:opacity-80">
       <UserAvatar

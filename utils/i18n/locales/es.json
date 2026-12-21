@@ -923,6 +923,11 @@
   },
   "profile": {
     "title": "Perfil",
+    "hub": {
+      "title": "Tú",
+      "subjects": "Asignaturas",
+      "hiddenSubjects": "Fuera de la agenda"
+    },
     "myProfile": "Mi perfil",
     "viewProfile": "Ver y editar perfil",
     "notFound": "Perfil no encontrado",
