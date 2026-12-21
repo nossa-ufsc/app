@@ -56,7 +56,7 @@ export const Row = ({
     <Pressable
       disabled={!onPress}
       onPress={onPress}
-      className="active:bg-foreground/5 min-h-11 flex-row items-center gap-3 px-4 py-3">
+      className="min-h-11 flex-row items-center gap-3 px-4 py-3 active:bg-foreground/5">
       {leading}
       <View className="flex-1">
         {title ? (
@@ -68,7 +68,10 @@ export const Row = ({
           </Text>
         ) : null}
         {subtitle ? (
-          <Text className="mt-0.5 text-[15px] leading-5 text-muted-foreground" numberOfLines={1}>
+          // sem título a linha é só um recado (lista vazia): quebra em quantas linhas precisar
+          <Text
+            className="mt-0.5 text-[15px] leading-5 text-muted-foreground"
+            numberOfLines={title ? 1 : undefined}>
             {subtitle}
           </Text>
         ) : null}
@@ -119,7 +122,7 @@ export const GroupLabel = ({
   const brand = useBrand();
   return (
     <View className="mb-1.5 flex-row items-baseline justify-between px-4">
-      <Text className="text-[13px] uppercase text-muted-foreground">{title}</Text>
+      <Text className="text-[13px] text-muted-foreground uppercase">{title}</Text>
       {action && onAction ? (
         <Pressable hitSlop={10} onPress={onAction} className="active:opacity-50">
           <Text className="text-[13px]" style={{ color: actionColor ?? brand.ink }}>
