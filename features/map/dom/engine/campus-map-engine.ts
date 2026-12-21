@@ -123,6 +123,9 @@ export class CampusMapEngine {
   private user: XY | null = null;
   private insets = { top: 140, bottom: 220 };
   private size = { w: 0, h: 0 };
+  /** Quanto (px) o centro da câmera está abaixo do meio da tela, ver `viewShiftTarget`. */
+  private viewShift = 0;
+  private viewShiftReady = false;
   private fly: {
     t0: number;
     dur: number;
@@ -2025,6 +2028,8 @@ export class CampusMapEngine {
     const top = 1 - (2 * this.insets.top) / h;
     const bottom = 1 - (2 * (h - this.insets.bottom - 24)) / h;
     const cam = this.camera.clone();
+    // enquadra já com o centro que a câmera vai ter quando o recorte atual assentar
+    this.applyViewShift(cam, this.viewShiftTarget());
     const V = pts.map((p) => toV(p, 2));
     const fwd = new THREE.Vector3(-Math.sin(azimuth), 0, -Math.cos(azimuth));
     const right = new THREE.Vector3(Math.cos(azimuth), 0, -Math.sin(azimuth));
@@ -2069,8 +2074,40 @@ export class CampusMapEngine {
     this.size = { w, h };
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.applyViewShift(this.camera, this.viewShift);
     this.invalidate();
+  }
+
+  /**
+   * O alvo da câmera (centro do zoom, do giro e dos enquadramentos) fica no meio da área livre
+   * entre a barra de cima e o card, não no meio da tela: com o card aberto, o meio da tela fica
+   * atrás dele e só a parte de cima do que a câmera mira aparecia.
+   */
+  private viewShiftTarget() {
+    const max = this.size.h * 0.35;
+    return THREE.MathUtils.clamp((this.insets.top - this.insets.bottom) / 2, -max, max);
+  }
+
+  private applyViewShift(cam: THREE.PerspectiveCamera, shift: number) {
+    const { w, h } = this.size;
+    if (w && h) cam.setViewOffset(w, h, 0, -shift, w, h);
+    else cam.updateProjectionMatrix();
+  }
+
+  /** Leva o centro da câmera até a área livre atual; `true` enquanto ainda está a caminho. */
+  private stepViewShift(dt: number) {
+    if (!this.size.h) return false;
+    const to = this.viewShiftTarget();
+    if (this.viewShiftReady && this.viewShift === to) return false;
+    const left = to - this.viewShift;
+    // a primeira medida e o "reduzir movimento" vão direto; o resto desliza junto com o card
+    const direct = !this.viewShiftReady || this.reduceMotion || Math.abs(left) < 0.25;
+    this.viewShift = direct ? to : this.viewShift + left * (1 - Math.exp(-Math.min(dt, 50) / 110));
+    this.viewShiftReady = true;
+    this.applyViewShift(this.camera, this.viewShift);
+    this.needsRender = true;
+    this.labelsDirty = true;
+    return this.viewShift !== to;
   }
 
   // -------------------------------------------------------------------------
@@ -2214,6 +2251,7 @@ export class CampusMapEngine {
     }
     // true enquanto o gesto ou o amortecimento ainda mexem a câmera
     if (this.controls.update()) moving = true;
+    const shifting = this.stepViewShift(dt);
     // o fim do amortecimento leva ~2 s em passos sub-pixel: só redesenha se a pose mudou de
     // verdade (~0,3 px), mas continua o loop até os controles pararem
     let posed = false;
@@ -2281,6 +2319,6 @@ export class CampusMapEngine {
     }
     if (posed && this.wasMoving && dt < 250) this.sampleFps(dt);
     this.wasMoving = posed;
-    if (moving || animating) this.wake();
+    if (moving || animating || shifting) this.wake();
   };
 }
