@@ -1,6 +1,7 @@
 """Converte o extrato OSM de um campus em data-<key>.js (geometria em metros, origem no centro do recorte).
 
 Uso: python3 -I build_data.py <config.json> <osm.json> <saida.js> [--heights h.json] [--trees t.json]
+                                 [--around osm-around.json]
 
 config.json:
   key, nome, curto            identificação
@@ -189,13 +190,20 @@ elif campus:
 else:
     me = [0, 0]
 
+# entorno (ruas, mata e água além do recorte): ver around.py
+extra = {}
+if 'around' in FLAGS:
+    import around
+    extra['around'] = around.build(json.load(open(FLAGS['around']))['elements'], xy, geom_rings, [HALF_W, HALF_H],
+                                   {(el['type'], el['id']) for el in els})
+
 data = {
     'meta': {'key': CFG['key'], 'nome': CFG['nome'], 'curto': CFG.get('curto', CFG['nome']), 'me': me,
              'aula': CFG.get('aula')},
     'half': [round(HALF_W), round(HALF_H)],
     'campus': campus, 'buildings': buildings, 'greens': greens, 'water': water, 'rivers': rivers,
     'pitches': pitches, 'parking': parking, 'roads': roads, 'stops': merged, 'trees': trees,
-    'lines': {}, 'graph': graph,
+    'lines': {}, 'graph': graph, **extra,
 }
 with open(OUT, 'w') as f:
     f.write(f'window.CAMPI=window.CAMPI||{{}};window.CAMPI[{json.dumps(CFG["key"])}]=' +
@@ -204,4 +212,5 @@ feat = [b for b in buildings if 'cat' in b]
 missing = [f'{k[0]}/{k[1]}' for k in FEATURED if not any(b['id'] == k[0][0] + str(k[1]) for b in buildings)]
 print(f"{CFG['key']}: prédios {len(buildings)} · destaques {len(feat)}/{len(FEATURED)} · paradas {len(merged)} · "
       f"árvores {len(trees)} · contorno do campus {len(campus)} anel(is) · grafo {len(graph['n'])} nós"
+      + (f" · entorno {extra['around']['m']} m, {len(extra['around']['road']) + len(extra['around']['street'])} ruas" if extra else '')
       + (f"\n  ⚠ destaques não encontrados no recorte: {missing}" if missing else ''))

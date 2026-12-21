@@ -21,6 +21,7 @@ import {
   gpuQuality,
   guessQuality,
   lower,
+  pcfBroken,
   type MapQuality,
   type QualitySpec,
 } from './quality';
@@ -83,6 +84,8 @@ export class CampusMapEngine {
   private facadeLight: THREE.CanvasTexture;
   private facadeDark: THREE.CanvasTexture;
   private readonly edgeHalf: { value: THREE.Vector2 };
+  /** Quanto o chão passa do recorte (m): o entorno dos dados, ou só a faixa que dissolve. */
+  private readonly outer: number;
   private readonly treeTime = { value: 0 };
   private readonly pulseTime = { value: 0 };
   private readonly ringMat: THREE.MeshBasicMaterial;
@@ -197,13 +200,16 @@ export class CampusMapEngine {
     const initial = forced ?? lower(guess, gpuQuality(this.renderer.getContext()));
     // no mobile a maquete fosca usa Lambert por fragmento (muito mais leve que PBR com o mesmo visual)
     this.cheap = initial === 'low' || this.mobile;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // no WebKit (iOS e Safari) a comparação de profundidade por hardware do PCF devolve tudo como
+    // sombra: o campus inteiro ficava escuro dentro do alcance do sol. Lá a sombra suave vai por VSM
+    this.renderer.shadowMap.type = pcfBroken() ? THREE.VSMShadowMap : THREE.PCFShadowMap;
     // a cena é estática e o sol não se move: o mapa de sombra só é refeito quando algo que faz
     // sombra muda (árvores entrando, detalhes dos prédios, qualidade)
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.outer = data.around?.m ?? EDGE_FADE;
     this.edgeHalf = {
-      value: new THREE.Vector2(data.half[0] + EDGE_FADE, data.half[1] + EDGE_FADE),
+      value: new THREE.Vector2(data.half[0] + this.outer, data.half[1] + this.outer),
     };
     this.applyEdgeFade(this.edgeMat);
 
@@ -1076,10 +1082,11 @@ export class CampusMapEngine {
     const [HW, HH] = D.half;
     for (let i = 0; i < 6; i++)
       this.slabMats.push(this.lit({ color: LIGHT.slab[i], vertexColors: true }));
-    // chão contínuo até o fim da faixa de esmaecimento: a cidade em volta se dissolve no fundo em
-    // vez de terminar num degrau
+    // chão contínuo até o fim do entorno: a cidade em volta se dissolve no fundo em vez de terminar
+    // num degrau
+    const A = D.around;
     const groundGeo = shade(
-      new THREE.PlaneGeometry((HW + EDGE_FADE) * 2, (HH + EDGE_FADE) * 2).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry((HW + this.outer) * 2, (HH + this.outer) * 2).rotateX(-Math.PI / 2),
       () => 1
     );
     const ground = new THREE.Mesh(groundGeo, this.slabMats[2]);
@@ -1094,12 +1101,15 @@ export class CampusMapEngine {
       this.mat('green', p.green)
     );
     this.flat(
-      D.greens.filter((g) => g.wood).map((g) => g.r),
+      D.greens
+        .filter((g) => g.wood)
+        .map((g) => g.r)
+        .concat(A?.wood ?? []),
       0.14,
       this.mat('wood', p.wood)
     );
     this.flat(D.pitches, 0.16, this.mat('pitch', p.pitch));
-    this.flat(D.water, 0.18, this.mat('water', p.water));
+    this.flat(D.water.concat(A?.water ?? []), 0.18, this.mat('water', p.water));
     this.ribbons(D.rivers, 4, 0.2, this.mat('river', p.river));
     this.ribbons(
       D.roads.filter((r) => r.k === 'foot').map((r) => r.p),
@@ -1108,13 +1118,19 @@ export class CampusMapEngine {
       this.mat('foot', p.foot)
     );
     this.ribbons(
-      D.roads.filter((r) => r.k === 'street').map((r) => r.p),
+      D.roads
+        .filter((r) => r.k === 'street')
+        .map((r) => r.p)
+        .concat(A?.street ?? []),
       6.5,
       0.34,
       this.mat('street', p.street)
     );
     this.ribbons(
-      D.roads.filter((r) => r.k === 'road').map((r) => r.p),
+      D.roads
+        .filter((r) => r.k === 'road')
+        .map((r) => r.p)
+        .concat(A?.road ?? []),
       11,
       0.38,
       this.mat('road', p.road)

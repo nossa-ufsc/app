@@ -28,10 +28,10 @@ O campus no app vem do prefixo da chave (`ararangua-mato-alto` vira `ararangua`)
 
 ## O que o pipeline faz
 
-1. `fetch_osm.py`: baixa prédios, caminhos, áreas verdes, água, pontos de ônibus e entradas pelo Overpass (tenta 3 servidores porque costuma dar timeout em horário de pico). Guarda cache em `campi/<chave>/osm.json`.
+1. `fetch_osm.py`: baixa prédios, caminhos, áreas verdes, água, pontos de ônibus e entradas pelo Overpass (tenta 3 servidores porque costuma dar timeout em horário de pico). Guarda cache em `campi/<chave>/osm.json`. Com `--around` baixa só ruas, mata e água do entorno (cache em `campi/<chave>/osm-around.json`).
 2. `build_data.py`: converte tudo pra metros, marca os prédios em destaque, monta o grafo de caminhos a pé e calcula as entradas (`entrances.py`: tenta nó `entrance` do OSM, depois ponta de calçada encostada no prédio, depois a fachada mais perto de um caminho).
 3. `sc_raster.py`: baixa MDS (superfície) e MDT (terreno) do WCS público do SIGSC (levantamento de 2010-2012, 1 m) e salva em `campi/<chave>/sc/`. Mede a altura dos prédios (`MDS - MDT`), alinha usando prédios que já têm altura no OSM e extrai as copas das árvores fora dos prédios (até 9000 árvores nos recortes grandes).
-4. `build_data.py` de novo, agora com `--heights` e `--trees`.
+4. `build_data.py` de novo, agora com `--heights`, `--trees` e `--around`. O `around.py` monta o entorno (campo `around` do JSON): ruas, mata e água até onde a câmera alcança no zoom out máximo, sem prédio nem calçada, pra o mapa não acabar num vazio. O mar sai da linha de costa do OSM.
 5. `scripts/import-campus-map.mjs`: compacta as coordenadas, grava `features/map/data/<chave>.json` e regenera `units.ts` e `loaders.ts`.
 
 ## Limitações

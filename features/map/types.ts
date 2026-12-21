@@ -46,6 +46,11 @@ export interface CampusMapData {
   /** [x, y, altura, raio da copa] */
   trees?: [number, number, number, number][];
   graph: { n: XY[]; e: [number, number, number, number][]; names: string[] };
+  /**
+   * Entorno além do recorte, pra o mapa não acabar num vazio no zoom out: só ruas, mata e água,
+   * até `m` metros da borda.
+   */
+  around?: { m: number; road: XY[][]; street: XY[][]; wood: XY[][]; water: XY[][] };
 }
 
 export interface CampusMapUnit {

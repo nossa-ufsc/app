@@ -1,12 +1,14 @@
 """Baixa do Overpass tudo que o mapa precisa dentro do recorte do campus.
 
-Uso: python3 -I fetch_osm.py <config.json> <saida osm.json>
+Uso: python3 -I fetch_osm.py <config.json> <saida osm.json> [--around]
 config.json: {"bbox": [sul, oeste, norte, leste], ...}
+--around: em vez do recorte, baixa só ruas, mata e água do entorno (ver around.py).
 """
-import json, sys, time, urllib.parse, urllib.request
+import json, math, os, sys, time, urllib.parse, urllib.request
 
 cfg = json.load(open(sys.argv[1]))
 S, W, N, E = cfg['bbox']
+AROUND = '--around' in sys.argv[3:]
 B = f'{S},{W},{N},{E}'
 Q = f"""[out:json][timeout:180];
 (
@@ -20,6 +22,12 @@ Q = f"""[out:json][timeout:180];
   relation["amenity"~"^(university|college)$"]({B});
 );
 out geom;"""
+if AROUND:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import around
+    ky, kx = 110540, 111320 * math.cos(math.radians((S + N) / 2))
+    m = around.margin([(E - W) / 2 * kx, (N - S) / 2 * ky])
+    Q = around.query(f'{S - m / ky},{W - m / kx},{N + m / ky},{E + m / kx}')
 SERVIDORES = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
               'https://overpass.kumi.systems/api/interpreter']
 

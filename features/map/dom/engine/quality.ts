@@ -88,3 +88,9 @@ export function gpuQuality(gl: WebGLRenderingContext | WebGL2RenderingContext): 
   if (/Mali-G(57|68|71|72)|Adreno \(TM\) (53\d|60\d|61\d)\b/i.test(gpu)) return 'medium';
   return 'high';
 }
+
+/** WebKit (todo navegador no iOS e o Safari no Mac) não faz a amostragem com comparação do PCF. */
+export function pcfBroken() {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/i.test(ua) || (/AppleWebKit/i.test(ua) && !/Chrom|Android/i.test(ua));
+}
