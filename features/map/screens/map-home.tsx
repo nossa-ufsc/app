@@ -196,6 +196,10 @@ const CampusMapScreen = ({
 
   const changeFilter = (f: MapFilter) => {
     setFilter(f);
+    // centros e serviços escondem os pontos: o ponto aberto fecha junto (senão o card, o pino e
+    // o trajeto da linha continuavam na tela com outro filtro marcado) e a câmera volta
+    if ((f === 'centro' || f === 'servico') && mode.kind === 'place' && mode.place.kind === 'stop')
+      nav.goHome();
     if (f === 'stop' && mode.kind === 'home') sendCamera({ type: 'overview' });
   };
   const chooseUnit = () =>
