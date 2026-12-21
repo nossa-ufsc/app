@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -17,6 +18,7 @@ import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { getActiveSubjects } from '@/utils/subjects';
 import { LIST_PERF_PROPS, useAutoFillPagination } from '@/utils/pagination';
+import { useHideOnScroll } from '@/utils/use-hide-on-scroll';
 import { PostCard, PostSeparator, type FeedPost } from '../components/post-card';
 import { PostFeedSkeleton } from '../components/post-skeleton';
 import { GENERAL_FLAIRS, SUBJECT_FLAIRS } from '../utils/community';
@@ -31,6 +33,10 @@ import { useCommunitySessionMissing } from '@/utils/convex-auth';
 import { CommunitySessionExpired } from '../components/community-session-expired';
 
 const PAGE_SIZE = 15;
+/** Altura da barra antes de medir (respiro + linha das abas): evita pulo no primeiro quadro. */
+const BAR_HEIGHT = 60;
+const LIST_STYLE = { flex: 1 } as const;
+const LIST_CONTENT_STYLE = { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 128 } as const;
 
 const keyExtractor = (post: FeedPost) => post._id;
 
@@ -210,9 +216,9 @@ export const CommunityHome = () => {
 
   const filtered = !!flair || !!room;
 
-  const header = useMemo(
+  const bar = useMemo(
     () => (
-      <View className="pb-4">
+      <>
         <View className="flex-row items-center gap-3">
           {hasSubjects ? (
             <TextTabs
@@ -320,16 +326,7 @@ export const CommunityHome = () => {
             ) : null}
           </View>
         ) : null}
-
-        {readOnlyCampus && !subjectsScope ? (
-          <Text className="mt-3 px-1 text-[15px] leading-5 text-muted-foreground">
-            {t('community.otherCampusNotice', {
-              campus: CAMPUS_LABELS[viewingCampus!],
-              home: CAMPUS_LABELS[homeCampus!],
-            })}
-          </Text>
-        ) : null}
-      </View>
+      </>
     ),
     [
       activeSubjects,
@@ -341,10 +338,8 @@ export const CommunityHome = () => {
       flair,
       flairs,
       hasSubjects,
-      homeCampus,
       pickFlair,
       pickRoom,
-      readOnlyCampus,
       room,
       roomSubject,
       scope,
@@ -353,9 +348,24 @@ export const CommunityHome = () => {
       sorts,
       subjectsScope,
       t,
-      viewingCampus,
     ]
   );
+
+  // A barra (abas + filtros) fica presa no topo: some ao rolar para baixo e volta ao subir.
+  const { barHeight, barStyle, onBarLayout, onScroll, reveal } = useHideOnScroll(BAR_HEIGHT);
+  useEffect(() => {
+    reveal();
+  }, [reveal, scope, flair, room]);
+
+  const notice =
+    readOnlyCampus && !subjectsScope ? (
+      <Text className="px-1 pb-4 text-[15px] leading-5 text-muted-foreground">
+        {t('community.otherCampusNotice', {
+          campus: CAMPUS_LABELS[viewingCampus!],
+          home: CAMPUS_LABELS[homeCampus!],
+        })}
+      </Text>
+    ) : null;
 
   const empty = sessionMissing ? (
     <CommunitySessionExpired />
@@ -394,27 +404,38 @@ export const CommunityHome = () => {
   );
 
   return (
-    <FlatList
-      {...LIST_PERF_PROPS}
-      className="flex-1 bg-background"
-      data={list}
-      keyExtractor={keyExtractor}
-      renderItem={renderItem}
-      ItemSeparatorComponent={PostSeparator}
-      ListHeaderComponent={header}
-      contentInsetAdjustmentBehavior="automatic"
-      // `grow`: o estado vazio ocupa o resto da tela e fica no meio dele.
-      contentContainerClassName="grow px-4 pt-2 pb-32"
-      onEndReachedThreshold={0.5}
-      onEndReached={handleLoadMore}
-      ListEmptyComponent={empty}
-      ListFooterComponent={
-        feed.status === 'LoadingMore' ? (
-          <View className="h-16 items-center justify-center">
-            <ActivityIndicator color={colors.grey} />
-          </View>
-        ) : undefined
-      }
-    />
+    <View className="flex-1 overflow-hidden bg-background">
+      <Animated.FlatList
+        {...LIST_PERF_PROPS}
+        style={LIST_STYLE}
+        data={list}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        ItemSeparatorComponent={PostSeparator}
+        ListHeaderComponent={notice ?? undefined}
+        contentInsetAdjustmentBehavior="automatic"
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        scrollIndicatorInsets={{ top: barHeight }}
+        // `flexGrow`: o estado vazio ocupa o resto da tela e fica no meio dele.
+        contentContainerStyle={[LIST_CONTENT_STYLE, { paddingTop: barHeight }]}
+        onEndReachedThreshold={0.5}
+        onEndReached={handleLoadMore}
+        ListEmptyComponent={empty}
+        ListFooterComponent={
+          feed.status === 'LoadingMore' ? (
+            <View className="h-16 items-center justify-center">
+              <ActivityIndicator color={colors.grey} />
+            </View>
+          ) : undefined
+        }
+      />
+      <Animated.View
+        onLayout={onBarLayout}
+        style={barStyle}
+        className="absolute top-0 right-0 left-0 bg-background px-4 pt-2 pb-4">
+        {bar}
+      </Animated.View>
+    </View>
   );
 };
