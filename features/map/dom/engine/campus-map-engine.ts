@@ -1782,7 +1782,11 @@ export class CampusMapEngine {
     for (const L of this.batches) {
       const on = this.groupOn(L.group);
       L.mesh.material = on
-        ? [L.group === 'servico' ? this.mats.sRoof : this.mats.cRoof, this.mats.fWall]
+        ? [
+            // o azul mais claro só separa serviço de centro quando os dois aparecem juntos
+            L.group === 'servico' && this.filter === 'all' ? this.mats.sRoof : this.mats.cRoof,
+            this.mats.fWall,
+          ]
         : L.campus
           ? [this.mats.roof, this.mats.wall]
           : [this.mats.ctxRoof, this.mats.ctxWall];
@@ -2159,7 +2163,13 @@ export class CampusMapEngine {
         on =
           !this.routeIds &&
           ((this.filter === 'servico' && dist < 1700) || (this.filter === 'all' && dist < 750));
-      else on = !!L.b && this.isOn(L.b) && (L.kind !== 'servico' || dist < 1500);
+      // serviços no meio de tudo só de perto (senão disputam espaço com os centros); com o filtro
+      // deles ligado aparecem em qualquer zoom, como os centros
+      else
+        on =
+          !!L.b &&
+          this.isOn(L.b) &&
+          (L.kind !== 'servico' || this.filter === 'servico' || dist < 1500);
       let show = on || selected;
       let x = 0;
       let y = 0;
