@@ -78,7 +78,49 @@
     "noMenu": "Sem cardápio hoje",
     "onCampus": "No campus",
     "filterEvents": "Tipo de evento",
-    "noEventsInCategory": "Sem eventos nessa categoria agora"
+    "noEventsInCategory": "Sem eventos nessa categoria agora",
+    "thisWeek": "esta semana",
+    "nextWeek": "semana que vem",
+    "noClassesThisWeek": "Sem aulas esta semana",
+    "noClassesNextWeek": "Sem aulas semana que vem",
+    "thenClass": "Depois, {{time}} · {{name}}",
+    "sides": "Acompanha",
+    "menuClosedDay": "Sem atendimento",
+    "now": "Agora",
+    "allHidden": "Você escondeu todas as seções"
+  },
+  "homeCustomize": {
+    "title": "Tela inicial",
+    "showOnHome": "Mostrar na tela inicial",
+    "hidden": "Escondida",
+    "layouts": {
+      "classes": {
+        "day": "Aulas do dia",
+        "next": "Só a próxima",
+        "week": "Semana"
+      },
+      "menu": {
+        "dish": "Prato do dia",
+        "full": "Completo",
+        "days": "Próximos dias"
+      },
+      "events": {
+        "large": "Capas grandes",
+        "small": "Capas menores",
+        "list": "Lista"
+      },
+      "community": {
+        "details": "Com detalhes",
+        "titles": "Só títulos"
+      }
+    },
+    "samples": {
+      "talk": "IA na pesquisa científica",
+      "party": "Calourada da Computação",
+      "fair": "Feira de trocas de livros",
+      "bottle": "Achei uma garrafa azul no 2º andar da BU",
+      "ride": "Saindo de Joinville sexta 18h, tenho 2 vagas"
+    }
   },
   "tabBar": {
     "title": "Barra de abas",
@@ -340,6 +382,7 @@
     "notifications": "Notificações",
     "notificationDelay": "Antecedência",
     "editSubjects": "Editar disciplinas",
+    "customizeHome": "Personalizar tela inicial",
     "manageSchedule": "Gerenciar Grade",
     "logout": "Sair da conta",
     "contact": "Entrar em contato",

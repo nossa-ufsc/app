@@ -6,15 +6,14 @@ import { useMenuRestaurant } from '@/features/menu/hooks/use-menu-restaurant';
 import { isRestaurantClosed } from '@/features/menu/utils/restaurants';
 import {
   defaultMeal,
-  filterDishesByMeal,
-  formatDishName,
-  formatMenuItem,
   getMenuForDay,
   hasImageMenu,
+  summarizeMenuDay,
+  type MenuDaySummary,
 } from '@/features/menu/utils/menu';
 import { useSemesterPlan } from '@/features/calendar/hooks/use-semester-plan';
 import type { SemesterPlan } from '@/features/calendar/utils/academic-calendar';
-import type { Subject } from '@/types';
+import type { MenuMeal, Subject } from '@/types';
 import { getDateLocale } from '@/utils/i18n/get-date-locale';
 import { timeToMinutes } from '@/utils/time-mapping';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
@@ -23,10 +22,9 @@ import {
   getClassesForWeekDay,
   type GroupedClassSlot,
 } from './use-schedule-store';
-import { isClassDay } from '../utils/class-days';
+import { getWeekToShow, isClassDay } from '../utils/class-days';
 
 export const tabular = { fontVariant: ['tabular-nums'] as const };
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -133,14 +131,60 @@ export const useNextDayLabel = () => {
       : capitalize(next.date.toLocaleDateString(getDateLocale(), { weekday: 'long' }));
 };
 
+/** Dias de `date` em diante, só com a data (o horário do aparelho não importa). */
+const addDays = (date: Date, days: number) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+
+export type ClassWeekDay = {
+  date: Date;
+  isToday: boolean;
+  classes: { slot: GroupedClassSlot; past: boolean }[];
+};
+
+/** Semana de aulas em colunas: segunda a sexta, e sábado só quando tem aula. */
+export const useClassWeek = (now: Date) => {
+  const subjects = useEnvironmentStore((state) => state.subjects);
+  const plan = useSemesterPlan();
+  const nowMinutes = minutesOf(now);
+  const classesLeftToday = getClassesForDate(subjects, now, plan).some(
+    (slot) => timeToMinutes(slot.time.endTime) > nowMinutes
+  );
+  const monday = getWeekToShow(now, classesLeftToday);
+  const today = addDays(now, 0).getTime();
+
+  const days = [0, 1, 2, 3, 4, 5]
+    .map((offset): ClassWeekDay => {
+      const date = addDays(monday, offset);
+      const isToday = date.getTime() === today;
+      return {
+        date,
+        isToday,
+        classes: getClassesForDate(subjects, date, plan).map((slot) => ({
+          slot,
+          past:
+            date.getTime() < today || (isToday && timeToMinutes(slot.time.endTime) <= nowMinutes),
+        })),
+      };
+    })
+    .filter((day, index) => index < 5 || day.classes.length > 0);
+
+  return {
+    days,
+    isNextWeek: monday.getTime() > today,
+    isEmpty: days.every((day) => day.classes.length === 0),
+  };
+};
+
+/** Quantos dias além do atual o layout "Próximos dias" mostra. */
+const UPCOMING_MENU_DAYS = 3;
+
 export type RuToday = {
-  tomorrow?: boolean;
-  meal: 'almoco' | 'jantar';
-  status: 'loading' | 'error' | 'image' | 'dishes' | 'closed' | 'none';
-  main?: string;
-  vegetarian?: string;
-  side?: string;
-  items: string[];
+  tomorrow: boolean;
+  meal: MenuMeal;
+  /** `closed` = RU fechado por tempo indeterminado; `closedDay` = só não abre nesse dia. */
+  today: MenuDaySummary | { status: 'loading' | 'error' | 'image' | 'closed' };
+  /** Dias seguintes já publicados, na mesma refeição. */
+  upcoming: { date: Date; menu: Exclude<MenuDaySummary, { status: 'none' }> }[];
 };
 
 /** Cardápio do RU selecionado para a refeição mais próxima de `now`. */
@@ -149,40 +193,28 @@ export const useRuToday = (now: Date): RuToday => {
   const { data: menu, isLoading, error } = useMenu();
   // Depois do jantar, o próximo cardápio que interessa é o almoço de amanhã.
   const tomorrow = minutesOf(now) > 19 * 60 + 30;
-  const day = tomorrow ? new Date(now.getTime() + DAY_MS) : now;
+  const day = addDays(now, tomorrow ? 1 : 0);
   const meal = tomorrow ? 'almoco' : defaultMeal(now);
+  const only = (status: 'loading' | 'error' | 'image' | 'closed' | 'none'): RuToday => ({
+    tomorrow,
+    meal,
+    today: { status },
+    upcoming: [],
+  });
 
-  if (isLoading) return { tomorrow, meal, status: 'loading', items: [] };
-  if (isRestaurantClosed(selected, menu))
-    return { tomorrow, meal, status: 'closed', items: [] };
-  if (error) return { tomorrow, meal, status: 'error', items: [] };
-  if (menu && hasImageMenu(menu)) return { tomorrow, meal, status: 'image', items: [] };
+  if (isLoading) return only('loading');
+  if (isRestaurantClosed(selected, menu)) return only('closed');
+  if (error) return only('error');
+  if (!menu) return only('none');
+  if (hasImageMenu(menu)) return only('image');
 
-  const dayMenu = menu ? getMenuForDay(menu, day) : null;
-  if (dayMenu?.pratos?.length) {
-    const dishes = filterDishesByMeal(dayMenu.pratos, meal);
-    const pick = (category: string) => {
-      const dish = dishes.find((d) => d.categoria === category);
-      return dish ? formatDishName(dish.nome) : undefined;
-    };
-    // Sem carne (RUs só vegetarianos), a opção vegetariana vira o prato principal.
-    const meat = pick('carne');
-    const vegetarian = pick('vegetariano');
-    return {
-      tomorrow,
-      meal,
-      status: 'dishes',
-      main: meat ?? vegetarian,
-      vegetarian: meat ? vegetarian : undefined,
-      side: pick('guarnicao'),
-      items: [],
-    };
+  const upcoming: RuToday['upcoming'] = [];
+  for (let offset = 1; offset <= UPCOMING_MENU_DAYS; offset++) {
+    const date = addDays(day, offset);
+    const summary = summarizeMenuDay(getMenuForDay(menu, date), meal);
+    if (summary.status !== 'none') upcoming.push({ date, menu: summary });
   }
-  if (dayMenu?.itens?.length) {
-    const items = dayMenu.itens.map(formatMenuItem);
-    return { tomorrow, meal, status: 'dishes', main: items[0], items: items.slice(1, 4) };
-  }
-  return { tomorrow, meal, status: 'none', items: [] };
+  return { tomorrow, meal, today: summarizeMenuDay(getMenuForDay(menu, day), meal), upcoming };
 };
 
 export type { GroupedClassSlot };

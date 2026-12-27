@@ -53,6 +53,17 @@ export type EventCategory =
   'festa' | 'palestra' | 'curso' | 'cultura' | 'academico' | 'esporte' | 'saude' | 'outro';
 export type EventCategoryFilter = EventCategory | 'all';
 
+/** Seções da tela inicial, na ordem que a pessoa escolhe em Configurações. */
+export type HomeSection = 'classes' | 'menu' | 'events' | 'community';
+
+/** Layout de cada seção da tela inicial (features/home/utils/home-sections.ts). */
+export interface HomeLayouts {
+  classes: 'day' | 'next' | 'week';
+  menu: 'dish' | 'full' | 'days';
+  events: 'large' | 'small' | 'list';
+  community: 'details' | 'titles';
+}
+
 /** Abas que podem ir na barra de baixo (features/tab-bar/utils/tabs.ts). */
 export type AppTab = 'home' | 'calendar' | 'map' | 'community' | 'events' | 'menu' | 'subjects';
 

@@ -70,7 +70,49 @@
     "noMenu": "Sin menú hoy",
     "onCampus": "En el campus",
     "filterEvents": "Tipo de evento",
-    "noEventsInCategory": "Sin eventos en esta categoría ahora"
+    "noEventsInCategory": "Sin eventos en esta categoría ahora",
+    "thisWeek": "esta semana",
+    "nextWeek": "la semana que viene",
+    "noClassesThisWeek": "Sin clases esta semana",
+    "noClassesNextWeek": "Sin clases la semana que viene",
+    "thenClass": "Después, {{time}} · {{name}}",
+    "sides": "Acompaña",
+    "menuClosedDay": "Sin atención",
+    "now": "Ahora",
+    "allHidden": "Ocultaste todas las secciones"
+  },
+  "homeCustomize": {
+    "title": "Pantalla de inicio",
+    "showOnHome": "Mostrar en la pantalla de inicio",
+    "hidden": "Oculta",
+    "layouts": {
+      "classes": {
+        "day": "Clases del día",
+        "next": "Solo la próxima",
+        "week": "Semana"
+      },
+      "menu": {
+        "dish": "Plato del día",
+        "full": "Completo",
+        "days": "Próximos días"
+      },
+      "events": {
+        "large": "Portadas grandes",
+        "small": "Portadas pequeñas",
+        "list": "Lista"
+      },
+      "community": {
+        "details": "Con detalles",
+        "titles": "Solo títulos"
+      }
+    },
+    "samples": {
+      "talk": "IA en la investigación científica",
+      "party": "Fiesta de bienvenida de Computación",
+      "fair": "Feria de intercambio de libros",
+      "bottle": "Encontré una botella azul en el 2.º piso de la BU",
+      "ride": "Salgo de Joinville el viernes a las 18 h, tengo 2 lugares"
+    }
   },
   "tabBar": {
     "title": "Barra de pestañas",
@@ -332,6 +374,7 @@
     "notifications": "Notificaciones",
     "notificationDelay": "Antelación",
     "editSubjects": "Editar asignaturas",
+    "customizeHome": "Personalizar pantalla de inicio",
     "manageSchedule": "Gestionar Horario",
     "logout": "Cerrar sesión",
     "contact": "Contactar",

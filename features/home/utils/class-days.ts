@@ -9,3 +9,14 @@ export const isClassDay = (plan: SemesterPlan, date: Date): boolean => {
   if (plan.endDate && day > plan.endDate) return false;
   return !plan.skipDates.has(toLocalIsoDate(day));
 };
+
+/**
+ * Segunda-feira da semana que interessa: a de `now`, ou a seguinte no domingo e no sábado
+ * depois da última aula.
+ */
+export const getWeekToShow = (now: Date, classesLeftToday: boolean): Date => {
+  const weekDay = now.getDay();
+  const sinceMonday = (weekDay + 6) % 7;
+  const over = weekDay === 0 || (weekDay === 6 && !classesLeftToday);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - sinceMonday + (over ? 7 : 0));
+};

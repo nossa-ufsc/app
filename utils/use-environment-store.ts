@@ -11,6 +11,8 @@ import {
   CalendarColorKind,
   CalendarTypeColorPrefs,
   EventCategoryFilter,
+  HomeLayouts,
+  HomeSection,
 } from '@/types';
 import { i18n, detectDeviceLanguage, SupportedLanguage } from './i18n';
 
@@ -79,6 +81,16 @@ interface EnvironmentState {
   // Filtro padrão de tipo de evento na seção "No campus" da tela inicial.
   homeEventCategory: EventCategoryFilter;
   setHomeEventCategory: (category: EventCategoryFilter) => void;
+  // Ordem das seções da tela inicial. Null = padrão; leia com `resolveHomeSections`
+  // (features/home/utils/home-sections.ts), que completa ordens salvas por versões antigas.
+  homeSections: HomeSection[] | null;
+  setHomeSections: (sections: HomeSection[]) => void;
+  // Seções escondidas: saem da tela inicial, mas guardam a posição e o layout.
+  hiddenHomeSections: HomeSection[];
+  setHomeSectionHidden: (section: HomeSection, hidden: boolean) => void;
+  // Só o que a pessoa mudou; leia com `resolveHomeLayouts`.
+  homeLayouts: Partial<HomeLayouts>;
+  setHomeLayout: <S extends HomeSection>(section: S, layout: HomeLayouts[S]) => void;
   // Abas da barra de baixo, na ordem. Null = padrão; leia com `resolveTabs`
   // (features/tab-bar/utils/tabs.ts), que garante uma barra válida.
   tabs: AppTab[] | null;
@@ -192,6 +204,9 @@ export const useEnvironmentStore = create<EnvironmentState>()(
           homeCampus: null,
           menuRestaurant: null,
           homeEventCategory: 'all',
+          homeSections: null,
+          hiddenHomeSections: [],
+          homeLayouts: {},
           tabs: null,
           mainTab: null,
           isGuest: false,
@@ -228,6 +243,24 @@ export const useEnvironmentStore = create<EnvironmentState>()(
       homeEventCategory: 'all',
       setHomeEventCategory: (homeEventCategory) => {
         set({ homeEventCategory });
+      },
+
+      homeSections: null,
+      setHomeSections: (homeSections) => {
+        set({ homeSections });
+      },
+
+      hiddenHomeSections: [],
+      setHomeSectionHidden: (section, hidden) => {
+        set((state) => {
+          const others = state.hiddenHomeSections.filter((id) => id !== section);
+          return { hiddenHomeSections: hidden ? [...others, section] : others };
+        });
+      },
+
+      homeLayouts: {},
+      setHomeLayout: (section, layout) => {
+        set((state) => ({ homeLayouts: { ...state.homeLayouts, [section]: layout } }));
       },
 
       tabs: null,

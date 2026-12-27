@@ -160,6 +160,64 @@ export const formatEventCardWhen = (
   };
 };
 
+/** "12 set" — dia e mês, na ordem do idioma. */
+const formatDayMonth = (date: Date, timeZone?: string) =>
+  date
+    .toLocaleDateString(getDateLocale(), { day: '2-digit', month: 'short', timeZone })
+    .replace(/\./g, '')
+    .replace(/ de /g, ' ');
+
+export type EventListWhen = {
+  ongoing: boolean;
+  relative: 'today' | 'tomorrow' | null;
+  /** "12 set": quando começa. */
+  date: string;
+  /** "Sáb". */
+  weekday: string;
+  /** "20:00"; null = dia inteiro. */
+  time: string | null;
+  /** Quando acaba: "21:00" se é hoje, senão "18 dez". Null se não precisa dizer. */
+  until: string | null;
+};
+
+/** Pra lista da home, com a data numa coluna: as mesmas regras do card, em pedaços. */
+export const formatEventListWhen = (
+  event: { start_date: string; end_date: string; is_all_day?: boolean },
+  now: number
+): EventListWhen => {
+  const start = new Date(event.start_date);
+  const end = new Date(event.end_date);
+  const today = new Date(now);
+  const timeZone = tzOf(event.is_all_day);
+  const ongoing = start.getTime() <= now && end.getTime() >= now;
+  const endsToday = isSameLocalDay(end, today, timeZone);
+
+  let until: string | null = null;
+  if (ongoing) {
+    until =
+      endsToday && !event.is_all_day
+        ? formatDateTime(event.end_date).formattedTime
+        : formatDayMonth(end, timeZone);
+  } else if (event.is_all_day && !isSameLocalDay(start, end, timeZone)) {
+    until = formatDayMonth(end, timeZone);
+  }
+
+  return {
+    ongoing,
+    relative: isSameLocalDay(start, today, timeZone)
+      ? 'today'
+      : isTomorrowOf(start, today, timeZone)
+        ? 'tomorrow'
+        : null,
+    date: formatDayMonth(start, timeZone),
+    weekday: capitalize(
+      start.toLocaleDateString(getDateLocale(), { weekday: 'short', timeZone }).replace('.', '')
+    ),
+    time: event.is_all_day ? null : formatDateTime(event.start_date).formattedTime,
+    until,
+  };
+};
+
 /** Aceita "cheers.com.br/evento/x" e normaliza pra https; rejeita o resto. */
 export const normalizeUrl = (value: string): string | null => {
   const trimmed = value.trim();

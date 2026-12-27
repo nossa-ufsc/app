@@ -70,7 +70,49 @@
     "noMenu": "No menu today",
     "onCampus": "On campus",
     "filterEvents": "Event type",
-    "noEventsInCategory": "No events in this category right now"
+    "noEventsInCategory": "No events in this category right now",
+    "thisWeek": "this week",
+    "nextWeek": "next week",
+    "noClassesThisWeek": "No classes this week",
+    "noClassesNextWeek": "No classes next week",
+    "thenClass": "Then, {{time}} · {{name}}",
+    "sides": "Sides",
+    "menuClosedDay": "Closed",
+    "now": "Now",
+    "allHidden": "You've hidden every section"
+  },
+  "homeCustomize": {
+    "title": "Home screen",
+    "showOnHome": "Show on home screen",
+    "hidden": "Hidden",
+    "layouts": {
+      "classes": {
+        "day": "Today's classes",
+        "next": "Next class only",
+        "week": "Week"
+      },
+      "menu": {
+        "dish": "Main dish",
+        "full": "Full meal",
+        "days": "Next days"
+      },
+      "events": {
+        "large": "Large covers",
+        "small": "Small covers",
+        "list": "List"
+      },
+      "community": {
+        "details": "With details",
+        "titles": "Titles only"
+      }
+    },
+    "samples": {
+      "talk": "AI in scientific research",
+      "party": "Computing Freshers Party",
+      "fair": "Book swap fair",
+      "bottle": "Found a blue bottle on the 2nd floor of the BU",
+      "ride": "Leaving Joinville Friday at 6 pm, 2 seats open"
+    }
   },
   "tabBar": {
     "title": "Tab bar",
@@ -332,6 +374,7 @@
     "notifications": "Notifications",
     "notificationDelay": "Notice period",
     "editSubjects": "Edit subjects",
+    "customizeHome": "Customize home screen",
     "manageSchedule": "Manage Schedule",
     "logout": "Log out",
     "contact": "Contact us",

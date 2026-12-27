@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { useEnvironmentStore } from '@/utils/use-environment-store';
 import { getActiveSubjects } from '@/utils/subjects';
+import type { Subject } from '@/types';
 
 /**
  * Tons por matéria na grade semanal. Cada cor identifica uma disciplina, por
@@ -20,8 +21,10 @@ const TONES = [
 
 export type SubjectTone = { bg: string; ink: string };
 
-export const useSubjectTones = () => {
-  const subjects = useEnvironmentStore((state) => state.subjects);
+/** `list` troca as matérias da pessoa por outras (dados de exemplo). */
+export const useSubjectTones = (list?: Subject[]) => {
+  const ownSubjects = useEnvironmentStore((state) => state.subjects);
+  const subjects = list ?? ownSubjects;
   const { isDarkColorScheme } = useColorScheme();
 
   return useMemo(() => {
