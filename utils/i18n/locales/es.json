@@ -51,7 +51,9 @@
     "community": "Comunidad",
     "menu": "Menú RU",
     "events": "Eventos",
-    "map": "Mapa"
+    "map": "Mapa",
+    "menuShort": "Menú",
+    "subjects": "Asignaturas"
   },
   "homeHub": {
     "seeAll": "Ver todos",
@@ -69,6 +71,19 @@
     "onCampus": "En el campus",
     "filterEvents": "Tipo de evento",
     "noEventsInCategory": "Sin eventos en esta categoría ahora"
+  },
+  "tabBar": {
+    "title": "Barra de pestañas",
+    "edit": "Elegir pestañas y orden",
+    "inBar": "En la barra",
+    "available": "Fuera de la barra",
+    "fixed": "Inicio siempre está en la barra, en cualquier posición.",
+    "full": "Caben hasta 5 pestañas. Quita una para poner otra.",
+    "minimum": "La barra necesita al menos 2 pestañas.",
+    "add": "Poner {{tab}} en la barra",
+    "remove": "Quitar {{tab}} de la barra",
+    "main": "Abrir la app en",
+    "reset": "Volver al original"
   },
   "reorder": {
     "moveUp": "Mover hacia arriba",

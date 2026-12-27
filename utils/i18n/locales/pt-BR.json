@@ -59,7 +59,9 @@
     "community": "Comunidade",
     "menu": "Cardápio RU",
     "events": "Eventos",
-    "map": "Mapa"
+    "map": "Mapa",
+    "menuShort": "Cardápio",
+    "subjects": "Matérias"
   },
   "homeHub": {
     "seeAll": "Ver todos",
@@ -77,6 +79,19 @@
     "onCampus": "No campus",
     "filterEvents": "Tipo de evento",
     "noEventsInCategory": "Sem eventos nessa categoria agora"
+  },
+  "tabBar": {
+    "title": "Barra de abas",
+    "edit": "Escolher abas e ordem",
+    "inBar": "Na barra",
+    "available": "Fora da barra",
+    "fixed": "Início sempre fica na barra, em qualquer posição.",
+    "full": "Cabem até 5 abas. Tire uma para colocar outra.",
+    "minimum": "A barra precisa de pelo menos 2 abas.",
+    "add": "Colocar {{tab}} na barra",
+    "remove": "Tirar {{tab}} da barra",
+    "main": "Abrir o app em",
+    "reset": "Voltar ao padrão"
   },
   "reorder": {
     "moveUp": "Mover para cima",

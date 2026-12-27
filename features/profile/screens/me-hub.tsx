@@ -21,8 +21,10 @@ import { UserAvatar } from '../components/user-avatar';
  * Tela que abre pelo avatar da Home: o perfil numa linha e, logo abaixo, todas
  * as matérias do semestre. As matérias ficam aqui (e não no perfil público)
  * porque são dado do aparelho: ninguém mais vê a grade de quem abre o perfil.
+ *
+ * `subjectsOnly` é a aba Matérias: o cabeçalho dela já tem o título e o botão de editar.
  */
-export const MeHubScreen = () => {
+export const MeHubScreen = ({ subjectsOnly = false }: { subjectsOnly?: boolean }) => {
   const { t } = useTranslation();
   const { profile } = useMyProfile();
   const subjects = useEnvironmentStore((state) => state.subjects);
@@ -45,7 +47,7 @@ export const MeHubScreen = () => {
 
   return (
     <Container scrollable className="px-4" contentClassName="gap-8 pt-2 pb-10">
-      {profile ? (
+      {profile && !subjectsOnly ? (
         <Group>
           <Row
             title={profile.displayName}
@@ -65,12 +67,14 @@ export const MeHubScreen = () => {
       ) : null}
 
       <View>
-        <SectionHeader
-          className="mb-2 px-4"
-          title={t('profile.hub.subjects')}
-          action={active.length + hidden.length > 0 ? t('profile.edit') : undefined}
-          onAction={() => push('/manage-subjects')}
-        />
+        {subjectsOnly ? null : (
+          <SectionHeader
+            className="mb-2 px-4"
+            title={t('profile.hub.subjects')}
+            action={active.length + hidden.length > 0 ? t('profile.edit') : undefined}
+            onAction={() => push('/manage-subjects')}
+          />
+        )}
         {active.length > 0 ? (
           <Group>
             {active.map((subject) => (

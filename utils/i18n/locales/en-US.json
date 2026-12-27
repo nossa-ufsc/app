@@ -51,7 +51,9 @@
     "community": "Community",
     "menu": "RU Menu",
     "events": "Events",
-    "map": "Map"
+    "map": "Map",
+    "menuShort": "Menu",
+    "subjects": "Subjects"
   },
   "homeHub": {
     "seeAll": "See all",
@@ -69,6 +71,19 @@
     "onCampus": "On campus",
     "filterEvents": "Event type",
     "noEventsInCategory": "No events in this category right now"
+  },
+  "tabBar": {
+    "title": "Tab bar",
+    "edit": "Choose tabs and order",
+    "inBar": "In the bar",
+    "available": "Not in the bar",
+    "fixed": "Home always stays in the bar, in any position.",
+    "full": "Up to 5 tabs fit. Remove one to add another.",
+    "minimum": "The bar needs at least 2 tabs.",
+    "add": "Add {{tab}} to the bar",
+    "remove": "Remove {{tab}} from the bar",
+    "main": "Open the app on",
+    "reset": "Back to default"
   },
   "reorder": {
     "moveUp": "Move up",

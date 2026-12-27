@@ -53,6 +53,9 @@ export type EventCategory =
   'festa' | 'palestra' | 'curso' | 'cultura' | 'academico' | 'esporte' | 'saude' | 'outro';
 export type EventCategoryFilter = EventCategory | 'all';
 
+/** Abas que podem ir na barra de baixo (features/tab-bar/utils/tabs.ts). */
+export type AppTab = 'home' | 'calendar' | 'map' | 'community' | 'events' | 'menu' | 'subjects';
+
 export interface User {
   id: string;
   convexUserId?: string;

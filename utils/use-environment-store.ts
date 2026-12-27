@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
+  AppTab,
   Subject,
   User,
   Campus,
@@ -78,6 +79,13 @@ interface EnvironmentState {
   // Filtro padrão de tipo de evento na seção "No campus" da tela inicial.
   homeEventCategory: EventCategoryFilter;
   setHomeEventCategory: (category: EventCategoryFilter) => void;
+  // Abas da barra de baixo, na ordem. Null = padrão; leia com `resolveTabs`
+  // (features/tab-bar/utils/tabs.ts), que garante uma barra válida.
+  tabs: AppTab[] | null;
+  setTabs: (tabs: AppTab[] | null) => void;
+  // Aba que abre com o app; leia com `resolveMainTab`.
+  mainTab: AppTab | null;
+  setMainTab: (tab: AppTab | null) => void;
 }
 
 const systemStorageZustandAdadpter = {
@@ -184,6 +192,8 @@ export const useEnvironmentStore = create<EnvironmentState>()(
           homeCampus: null,
           menuRestaurant: null,
           homeEventCategory: 'all',
+          tabs: null,
+          mainTab: null,
           isGuest: false,
         });
       },
@@ -218,6 +228,16 @@ export const useEnvironmentStore = create<EnvironmentState>()(
       homeEventCategory: 'all',
       setHomeEventCategory: (homeEventCategory) => {
         set({ homeEventCategory });
+      },
+
+      tabs: null,
+      setTabs: (tabs) => {
+        set({ tabs });
+      },
+
+      mainTab: null,
+      setMainTab: (mainTab) => {
+        set({ mainTab });
       },
     }),
     {

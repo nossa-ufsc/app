@@ -44,6 +44,12 @@ export default function AppLayout() {
     ...blurredHeader,
   };
 
+  const stackedTabOptions = {
+    headerBackButtonDisplayMode: 'minimal' as const,
+    headerShadowVisible: false,
+    headerStyle: { backgroundColor: colors.background },
+  };
+
   if (!isAuthenticated) {
     return <Redirect href="/onboarding" />;
   }
@@ -222,6 +228,21 @@ export default function AppLayout() {
           name="menu"
           options={{
             headerBackButtonDisplayMode: 'minimal',
+          }}
+        />
+        {/* Conteúdo das abas como tela empilhada (features/tab-bar/utils/open-tab.ts). */}
+        <Stack.Screen
+          name="events-list"
+          options={{ ...stackedTabOptions, title: t('tabs.events') }}
+        />
+        <Stack.Screen name="forum" options={{ ...stackedTabOptions, title: t('tabs.community') }} />
+        <Stack.Screen
+          name="campus-map"
+          options={{
+            ...stackedTabOptions,
+            title: t('tabs.map'),
+            // Arrastar o mapa para o lado não pode fechar a tela; a borda continua voltando.
+            fullScreenGestureEnabled: false,
           }}
         />
         <Stack.Screen

@@ -6,6 +6,7 @@ import { withUniwind } from 'uniwind';
 
 import { useMyProfile } from '@/features/profile/hooks/use-my-profile';
 import { UserAvatar } from '@/features/profile/components/user-avatar';
+import { openTab } from '@/features/tab-bar/utils/open-tab';
 import { useTranslation } from 'react-i18next';
 
 const StyledSafeAreaView = withUniwind(SafeAreaView);
@@ -39,7 +40,7 @@ export const openSubject = (subjectId: string) => {
 
 export const openMenu = () => {
   haptic();
-  router.push('/menu');
+  openTab('menu');
 };
 
 export const HomeScroll = ({ children }: { children: React.ReactNode }) => (

@@ -224,7 +224,7 @@ export const SubjectDetails = () => {
     .filter((b, i, all) => all.findIndex((o) => o.center === b.center && o.room === b.room) === i);
   const openPlace = (place: Place) =>
     router.push({
-      pathname: '/(app)/(tabs)/(map)/map',
+      pathname: '/campus-map',
       params: { center: place.center, room: place.room ?? '', k: String(Date.now()) },
     });
   const handleMap = () => {

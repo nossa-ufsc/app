@@ -42,8 +42,11 @@ import { searchPlaces } from '../utils/places';
 
 const MAP_BACKGROUND = { dark: '#101318', light: '#E4E7EC' } as const;
 
-/** Aba Mapa: escolhe a unidade do campus e remonta o mapa ao trocar de unidade ou tentar de novo. */
-export const MapHome = () => {
+/**
+ * Aba Mapa: escolhe a unidade do campus e remonta o mapa ao trocar de unidade ou tentar de novo.
+ * `hasHeader`: aberto como tela empilhada, com o cabeçalho já descontando a barra de status.
+ */
+export const MapHome = ({ hasHeader = false }: { hasHeader?: boolean }) => {
   const { t } = useTranslation();
   const markOpened = useMapPrewarmStore((s) => s.markOpened);
   useFocusEffect(markOpened);
@@ -69,6 +72,7 @@ export const MapHome = () => {
       campus={campus}
       unit={unit}
       units={units}
+      hasHeader={hasHeader}
       onUnit={setUnitKey}
       onRetry={() => setAttempt((n) => n + 1)}
     />
@@ -79,12 +83,14 @@ const CampusMapScreen = ({
   campus,
   unit,
   units,
+  hasHeader,
   onUnit,
   onRetry,
 }: {
   campus: Campus;
   unit: CampusMapUnit;
   units: CampusMapUnit[];
+  hasHeader: boolean;
   onUnit: (key: string) => void;
   onRetry: () => void;
 }) => {
@@ -261,7 +267,7 @@ const CampusMapScreen = ({
       />
 
       <SafeAreaView
-        edges={['top', 'bottom']}
+        edges={hasHeader ? ['bottom'] : ['top', 'bottom']}
         style={StyleSheet.absoluteFill}
         pointerEvents="box-none">
         <MapTopBar
