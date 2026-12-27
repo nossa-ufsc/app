@@ -413,6 +413,20 @@ export const SettingsModal = () => {
         </Text>
         <View className="mb-6 rounded-lg bg-card">
           <TouchableOpacity
+            onPress={() => router.push('/customize')}
+            className="flex-row items-center justify-between border-b border-gray-400/20 px-4 py-3 dark:border-gray-200/10">
+            <View className="flex-1 flex-row items-center gap-3">
+              <View className="h-8 w-8 items-center justify-center rounded-md bg-blue-400/60 shadow-xs">
+                <MaterialCommunityIcons name="palette" size={22} color="white" />
+              </View>
+              <Text variant="body" className="flex-1">
+                {t('settings.customize')}
+              </Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.grey} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             onPress={() => router.push('/manage-subjects')}
             className={cn(
               'flex-row items-center justify-between px-4 py-3',

@@ -83,6 +83,8 @@ export default function AppLayout() {
           name="notification-preferences"
           options={{ title: t('settings.communityNotifications') }}
         />
+        {/* Tem pilha e cabeçalho próprios. */}
+        <Stack.Screen name="customize" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen
           name="manage-subjects"
           options={{
