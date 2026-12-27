@@ -799,15 +799,10 @@
       "events": {
         "title": "Festas e eventos na UFSC",
         "subtitle": "Veja lotes e preços, confirme presença pra saber quem do seu curso vai e divulgue eventos da UFSC."
-      },
-      "openSource": {
-        "title": "Código aberto e sem anúncios",
-        "subtitle": "Sem fins lucrativos e no GitHub. Dá pra abrir issue com erros ou ideias e contribuir com código."
       }
     },
     "initial": {
-      "start": "Começar",
-      "github": "Ver o projeto no GitHub"
+      "start": "Começar"
     },
     "campus": {
       "next": "Próximo"
@@ -899,13 +894,6 @@
       "community": {
         "post1": "Achei uma garrafa azul no 2º andar da BU. Deixei no balcão de empréstimo.",
         "post2": "Saindo de Joinville sexta 18h pra Floripa, tenho 2 vagas."
-      },
-      "openSource": {
-        "public": "Público",
-        "activity": "Contribuições",
-        "point1": "Sem fins lucrativos e sem anúncios",
-        "point2": "Código aberto pra ler e contribuir",
-        "point3": "Dá pra abrir issue com erros ou ideias"
       },
       "widgets": {
         "weekday": "Qui",

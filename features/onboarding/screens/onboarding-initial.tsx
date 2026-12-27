@@ -1,6 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { Image, Linking, Pressable, useWindowDimensions, View } from 'react-native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image, Pressable, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useTranslation } from 'react-i18next';
 import Animated, {
@@ -30,7 +29,6 @@ import {
   MapScene,
   MenuScene,
   MoodleScene,
-  OpenSourceScene,
   ProfileScene,
   ScheduleScene,
   WidgetsScene,
@@ -40,7 +38,7 @@ import { useReduceMotion } from '@/utils/reduce-motion';
 
 /**
  * Roteiro: abertura → horários → Moodle → RU → widgets → mapa → perfil → turma → comunidade →
- * eventos → código aberto. Cada página é uma prévia animada da tela de verdade.
+ * eventos. Cada página é uma prévia animada da tela de verdade.
  */
 const SLIDES: { key: string; Scene: ComponentType<SceneProps> }[] = [
   { key: 'intro', Scene: IntroScene },
@@ -53,10 +51,7 @@ const SLIDES: { key: string; Scene: ComponentType<SceneProps> }[] = [
   { key: 'classroom', Scene: ClassroomScene },
   { key: 'community', Scene: CommunityScene },
   { key: 'events', Scene: EventsScene },
-  { key: 'openSource', Scene: OpenSourceScene },
 ];
-
-const GITHUB_REPO_URL = 'https://github.com/nossa-ufsc/app';
 
 export const Wordmark = ({ height = 24 }: { height?: number }) => {
   const brand = useBrand();
@@ -87,29 +82,6 @@ const FitToHeight = ({ children }: { children: ReactNode }) => {
         {children}
       </View>
     </View>
-  );
-};
-
-const GithubLink = () => {
-  const { t } = useTranslation();
-  const brand = useBrand();
-  return (
-    <Pressable
-      accessibilityRole="link"
-      hitSlop={8}
-      onPress={() => {
-        Haptics.selectionAsync();
-        Linking.openURL(GITHUB_REPO_URL);
-      }}
-      className="mt-3 flex-row items-center gap-1.5 self-start active:opacity-60">
-      <MaterialCommunityIcons name="github" size={17} color={brand.ink} />
-      <Text
-        className="text-[15px] font-semibold"
-        style={{ color: brand.ink }}
-        maxFontSizeMultiplier={1.25}>
-        {t('onboarding.initial.github')}
-      </Text>
-    </Pressable>
   );
 };
 
@@ -168,7 +140,6 @@ const Page = ({
             maxFontSizeMultiplier={1.25}>
             {t(`onboarding.slides.${slideKey}.subtitle`)}
           </Text>
-          {slideKey === 'openSource' ? <GithubLink /> : null}
         </Animated.View>
       </View>
     </View>

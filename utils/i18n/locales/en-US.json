@@ -791,15 +791,10 @@
       "events": {
         "title": "Parties and UFSC events",
         "subtitle": "See ticket batches and prices, RSVP to see who from your program is going, and post UFSC events."
-      },
-      "openSource": {
-        "title": "Open source, no ads",
-        "subtitle": "Non-profit and hosted on GitHub. Open an issue for bugs or ideas, or jump in with code."
       }
     },
     "initial": {
-      "start": "Get Started",
-      "github": "See the project on GitHub"
+      "start": "Get Started"
     },
     "campus": {
       "next": "Next"
@@ -891,13 +886,6 @@
       "community": {
         "post1": "Found a blue bottle on the 2nd floor of the BU. Left it at the loan desk.",
         "post2": "Driving from Joinville to Floripa Friday at 6 pm, 2 seats open."
-      },
-      "openSource": {
-        "public": "Public",
-        "activity": "Contributions",
-        "point1": "Non-profit, no ads",
-        "point2": "Open code to read and contribute to",
-        "point3": "Open an issue for bugs or ideas"
       },
       "widgets": {
         "weekday": "Thu",
