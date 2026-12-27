@@ -1,22 +1,16 @@
-import { getSettingsHeaderItems, getTabHeaderOptions, HeaderButton } from '@/ui/header-button';
+import { useEventsHeader } from '@/features/events/hooks/use-events-header';
+import { getTabHeaderOptions } from '@/ui/header-button';
 import { getHeaderTitleItems, HeaderTitle } from '@/ui/header-title';
 import { useColorScheme } from '@/utils/use-color-scheme';
 import { useStackAnimation } from '@/utils/reduce-motion';
-import { router, Stack } from 'expo-router';
-import { Pressable, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 export default function EventsLayout() {
   const { colors } = useColorScheme();
   const animation = useStackAnimation('default');
   const { t } = useTranslation();
-
-  const newEvent = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    router.push('/new-event');
-  };
+  const header = useEventsHeader({ settings: true });
 
   return (
     <Stack screenOptions={{ ...SCREEN_OPTIONS, animation }}>
@@ -26,25 +20,7 @@ export default function EventsLayout() {
           ...getTabHeaderOptions(colors),
           headerLeft: () => <HeaderTitle title={t('tabs.events')} />,
           unstable_headerLeftItems: () => getHeaderTitleItems(t('tabs.events')),
-          headerRight: () => (
-            <View className="flex-row items-center gap-4">
-              <Pressable accessibilityLabel={t('events.newEvent')} hitSlop={8} onPress={newEvent}>
-                <Ionicons name="add" size={28} color={colors.primary} />
-              </Pressable>
-              <HeaderButton onPress={() => router.push('/modal')} />
-            </View>
-          ),
-          unstable_headerRightItems: () => [
-            {
-              type: 'button' as const,
-              label: t('events.newEvent'),
-              icon: { type: 'sfSymbol' as const, name: 'plus' as const },
-              tintColor: colors.primary,
-              onPress: newEvent,
-              sharesBackground: false,
-            },
-            ...getSettingsHeaderItems(() => router.push('/modal')),
-          ],
+          ...header,
         }}
       />
     </Stack>
