@@ -10,7 +10,13 @@ import { useColorScheme } from '@/utils/use-color-scheme';
 import { cn } from '@/utils/cn';
 import { Menu, MenuDish, MenuItem, MenuMeal } from '@/types';
 import { useMenuStore } from '../hooks/use-menu-store';
-import { dayHasMealSplit, filterDishesByMeal, formatDishName } from '../utils/menu';
+import {
+  dayHasMealSplit,
+  filterDishesByMeal,
+  formatDishName,
+  isClosedMenuDay,
+  joinDishNames,
+} from '../utils/menu';
 import { MenuDishRow, RiskLine } from './menu-dish-row';
 import { MenuDishTraits, useDishTraits } from './menu-dish-traits';
 import { MenuSourceFooter } from './menu-source-footer';
@@ -19,17 +25,8 @@ import { animateNextLayout } from '@/utils/reduce-motion';
 /** Ordem do que vem depois do prato principal, do mais ao menos importante. */
 const SIDE_ORDER = ['base', 'salada', 'molho', 'sobremesa'] as const;
 
-/** Joinville marca dias sem refeição com um item "SEM ATENDIMENTO". */
-const CLOSED_DAY = /sem atendimento/i;
-
 const byCategory = (dishes: MenuDish[], category: string) =>
   dishes.filter((dish) => dish.categoria === category);
-
-const joinNames = (dishes: MenuDish[], and: string) => {
-  const names = dishes.map((dish) => formatDishName(dish.nome));
-  if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1].toLowerCase()}`;
-};
 
 /** Refeições do dia como títulos: a escolhida em preto, as outras em cinza. */
 const MealTabs = <K extends string>({
@@ -60,7 +57,7 @@ const MealTabs = <K extends string>({
           className="active:opacity-60">
           <Text
             className={cn(
-              'text-[17px] font-semibold leading-[22px]',
+              'text-[17px] leading-[22px] font-semibold',
               !selected && 'text-muted-foreground/50'
             )}>
             {tab.label}
@@ -110,10 +107,12 @@ const MenuHero = ({
       className="px-1 active:opacity-70">
       <View className="flex-row items-start gap-3">
         <View className="flex-1">
-          <Text className="text-[28px] font-semibold leading-[34px]">{joinNames(main, and)}</Text>
+          <Text className="text-[28px] leading-[34px] font-semibold">
+            {joinDishNames(main, and)}
+          </Text>
           {sides.length > 0 ? (
             <Text className="mt-1 text-[17px] leading-[22px] text-muted-foreground">
-              {t('menu.withSide', { side: joinNames(sides, and).toLowerCase() })}
+              {t('menu.withSide', { side: joinDishNames(sides, and).toLowerCase() })}
             </Text>
           ) : null}
         </View>
@@ -129,7 +128,7 @@ const MenuHero = ({
       {vegetarian.length > 0 ? (
         <Text className="mt-3 text-[17px] leading-[22px]">
           <Text className="text-[17px] text-muted-foreground">{`${t('menu.vegetarian')}  `}</Text>
-          {joinNames(vegetarian, and)}
+          {joinDishNames(vegetarian, and)}
         </Text>
       ) : null}
       <View className="mt-2 gap-1">
@@ -197,7 +196,7 @@ export const MenuDayView = ({ menu, day, dishes }: MenuDayViewProps) => {
   const sides = byCategory(visible, 'guarnicao');
   const rest = SIDE_ORDER.flatMap((category) => byCategory(visible, category));
   const others = byCategory(visible, 'outro');
-  const closed = dishes.some((dish) => CLOSED_DAY.test(dish.nome));
+  const closed = isClosedMenuDay(day);
 
   const mealsLabel = menu.refeicoes?.length
     ? menu.refeicoes

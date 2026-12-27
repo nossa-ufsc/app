@@ -113,7 +113,7 @@ export const MENU_CATEGORY_ORDER: MenuCategory[] = [
 const ACRONYMS = new Set(['pts', 'ptn', 'ru']);
 
 export const formatDishName = (name: string): string => {
-  const trimmed = name.trim().replace(/\s+/g, ' ');
+  const trimmed = name.trim().replace(/\s+/g, ' ').replace(/ \)/g, ')');
   if (!trimmed) return '';
   const lower = trimmed.toLowerCase();
   const withAcronyms = lower
@@ -131,6 +131,66 @@ export const defaultMeal = (now: Date = new Date()): MenuMeal =>
 
 export const filterDishesByMeal = (dishes: MenuDish[], meal: MenuMeal | null): MenuDish[] =>
   meal ? dishes.filter((d) => !d.refeicao || d.refeicao === meal) : dishes;
+
+/** Joinville marca dias sem refeição com um item "SEM ATENDIMENTO", às vezes junto dos pratos. */
+const CLOSED_DAY = /sem atendimento/i;
+
+export const isClosedMenuDay = (day: Pick<MenuItem, 'itens' | 'pratos'>): boolean =>
+  (day.pratos ?? []).some((dish) => CLOSED_DAY.test(dish.nome)) ||
+  (day.itens ?? []).some((item) => CLOSED_DAY.test(item));
+
+const lowerFirst = (name: string) =>
+  // Sigla no começo ("PTS refogada") continua sigla.
+  /^\p{Lu}{2}/u.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+
+/** "Arroz parboilizado, arroz integral e feijão carioca". */
+export const joinDishNames = (dishes: MenuDish[], and: string): string => {
+  const names = dishes
+    .map((dish) => formatDishName(dish.nome))
+    .map((name, index) => (index === 0 ? name : lowerFirst(name)));
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`;
+};
+
+export type MenuDaySummary =
+  | { status: 'none' }
+  /** O RU não abre nesse dia, mesmo que o cardápio traga pratos. */
+  | { status: 'closedDay' }
+  | {
+      status: 'dishes';
+      main: string;
+      side?: string;
+      vegetarian?: string;
+      /** Tudo o que sai nessa refeição; vazio no cardápio antigo, que só tem texto. */
+      dishes: MenuDish[];
+    };
+
+/** O que a home mostra de um dia do cardápio, para uma refeição. */
+export const summarizeMenuDay = (day: MenuItem | null, meal: MenuMeal): MenuDaySummary => {
+  if (!day) return { status: 'none' };
+  if (isClosedMenuDay(day)) return { status: 'closedDay' };
+  if (day.pratos?.length) {
+    const dishes = filterDishesByMeal(day.pratos, meal);
+    const pick = (category: MenuCategory) => {
+      const dish = dishes.find((d) => d.categoria === category);
+      return dish ? formatDishName(dish.nome) : undefined;
+    };
+    // Sem carne (RUs só vegetarianos), a opção vegetariana vira o prato principal.
+    const meat = pick('carne');
+    const vegetarian = pick('vegetariano');
+    const main = meat ?? vegetarian;
+    if (!main) return { status: 'none' };
+    return {
+      status: 'dishes',
+      main,
+      side: pick('guarnicao'),
+      vegetarian: meat ? vegetarian : undefined,
+      dishes,
+    };
+  }
+  const main = day.itens?.[0] ? formatMenuItem(day.itens[0]) : '';
+  return main ? { status: 'dishes', main, dishes: [] } : { status: 'none' };
+};
 
 export interface MenuSection {
   category: MenuCategory;

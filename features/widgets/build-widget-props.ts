@@ -17,6 +17,7 @@ import {
   filterDishesByMeal,
   formatDishName,
   formatMenuItem,
+  isClosedMenuDay,
   isMenuOutdated,
 } from '@/features/menu/utils/menu';
 
@@ -68,6 +69,8 @@ const summarizeMeal = (
   item: { itens: string[]; pratos?: Parameters<typeof filterDishesByMeal>[0] },
   meal: MenuMeal
 ): WidgetMeal => {
+  // Sem prato, o widget mostra o aviso de que não tem cardápio.
+  if (isClosedMenuDay(item)) return {};
   if (item.pratos?.length) {
     const dishes = filterDishesByMeal(item.pratos, meal);
     const pick = (category: 'carne' | 'vegetariano' | 'guarnicao') => {
