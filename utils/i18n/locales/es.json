@@ -70,6 +70,11 @@
     "filterEvents": "Tipo de evento",
     "noEventsInCategory": "Sin eventos en esta categoría ahora"
   },
+  "reorder": {
+    "moveUp": "Mover hacia arriba",
+    "moveDown": "Mover hacia abajo",
+    "position": "{{position}} de {{total}}"
+  },
   "agenda": {
     "showCalendar": "Ver calendario",
     "showSchedule": "Ver horario"
