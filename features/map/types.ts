@@ -68,8 +68,20 @@ export interface CampusMapUnit {
 
 export type PlaceKind = 'building' | 'stop' | 'poi' | 'me';
 
-/** Tipo de ponto de interesse dentro de um prédio (lanchonete, banco...). */
-export type PoiType = 'lanchonete' | 'cafe' | 'restaurante' | 'foodtruck' | 'banco' | 'loja';
+/**
+ * Tipo de ponto de interesse: dentro de um prédio (lanchonete, banco...), centro comercial perto do
+ * campus (`shopping`) ou lugar aberto com nome (`praca`, `esporte`: quadras e campos).
+ */
+export type PoiType =
+  | 'lanchonete'
+  | 'cafe'
+  | 'restaurante'
+  | 'foodtruck'
+  | 'banco'
+  | 'loja'
+  | 'shopping'
+  | 'praca'
+  | 'esporte';
 
 /**
  * Ponto de interesse cadastrado à mão em `data/pois.ts` (lanchonetes, bancos, lojas). Não vem do

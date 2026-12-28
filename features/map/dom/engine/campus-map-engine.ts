@@ -1651,7 +1651,10 @@ export class CampusMapEngine {
     this.labelsEl.appendChild(frag);
   }
 
-  /** Lanchonetes, bancos e afins da lista manual (`data/pois.ts`): ícone + nome, sem geometria. */
+  /**
+   * Lanchonetes, bancos, praças, quadras e afins da lista manual (`data/pois.ts`): ícone + nome, sem
+   * geometria.
+   */
   private buildPois() {
     const pois = CAMPUS_POIS[this.D.meta.key];
     if (!pois?.length) return;
@@ -1664,13 +1667,14 @@ export class CampusMapEngine {
         kind: 'poi',
         name: poi.name,
         short: poi.building,
-        campus: true,
+        campus: this.D.campus.some((r) => pip(p, r)),
         poi: { type: poi.type, where: poi.where, hours: poi.hours, tags: poi.tags },
         p,
       };
       this.places.push(place);
       this.byId.set(place.id, place);
-      const host = this.buildings.find((b) => b.campus && pip(p, b.r));
+      // shopping fora do campus também acende o próprio prédio quando selecionado
+      const host = this.buildings.find((b) => (b.campus || poi.type === 'shopping') && pip(p, b.r));
       if (host) this.poiHost.set(place.id, host);
       const el = document.createElement('div');
       el.className = 'poi';
@@ -1689,6 +1693,7 @@ export class CampusMapEngine {
         bw: 0,
         bh: 0,
         capW: 4 + poi.name.length * 5.9,
+        openArea: poi.type === 'praca' || poi.type === 'esporte',
         shown: false,
       });
     }
@@ -2162,7 +2167,9 @@ export class CampusMapEngine {
       else if (L.kind === 'poi')
         on =
           !this.routeIds &&
-          ((this.filter === 'servico' && dist < 1700) || (this.filter === 'all' && dist < 750));
+          (L.openArea
+            ? this.filter === 'all' && dist < 1300
+            : (this.filter === 'servico' && dist < 1700) || (this.filter === 'all' && dist < 750));
       // serviços no meio de tudo só de perto (senão disputam espaço com os centros); com o filtro
       // deles ligado aparecem em qualquer zoom, como os centros
       else

@@ -417,5 +417,43 @@
    "Prefeitura Universitária",
    "PU"
   ]
+ ],
+ "extras": [
+  {
+   "id": "viva-trindade",
+   "name": "Viva Trindade",
+   "h": 30,
+   "fonte": "Entregue em 2025 (Globo Construtora: duas torres sobre o Angeloni). Contorno pela imagem Esri de 12/2026; altura estimada, sem número de andares publicado.",
+   "r": [
+    [
+     -27.596281,
+     -48.519852
+    ],
+    [
+     -27.596135,
+     -48.519547
+    ],
+    [
+     -27.596635,
+     -48.519162
+    ],
+    [
+     -27.596836,
+     -48.519586
+    ],
+    [
+     -27.596943,
+     -48.519812
+    ],
+    [
+     -27.596962,
+     -48.519985
+    ],
+    [
+     -27.596494,
+     -48.520118
+    ]
+   ]
+  }
  ]
 }

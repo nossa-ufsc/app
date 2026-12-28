@@ -47,3 +47,9 @@ Não mexer no "Bloco M" do OSM (way 791750552): é a letra do condomínio Perini
 
 Mensagem pronta para mandar a alguém de cada campus: "Estamos montando um mapa do campus no app Nossa UFSC.
 Pode confirmar o nome dos prédios nestes links (abre o mapa)?" + os links da tabela.
+
+## Prédios novos que faltam no OSM
+
+| Unidade | Prédio | O que fazer |
+| --- | --- | --- |
+| Florianópolis | Viva Trindade (Rua Prof. Simão José Hess, 190; o Angeloni já é o nó [12730052101](https://www.openstreetmap.org/node/12730052101)) | **desenhar** o contorno pela imagem Esri, `building=retail` ou `building=apartments`, `name=Viva Trindade`. Enquanto não existir, ele vem de `extras` em `campi/florianopolis/config.json`; quando entrar no OSM, apagar de lá. |

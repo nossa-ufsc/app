@@ -1,4 +1,5 @@
-// Lanchonetes, restaurantes, bancos e lojas dentro do campus, por unidade (chave de `units.ts`).
+// Lanchonetes, restaurantes, bancos e lojas dentro do campus, praças e quadras com nome e os
+// centros comerciais colados no campus, por unidade (chave de `units.ts`).
 // Lista feita à mão: não tem pipeline. Quando um lugar fechar ou trocar de nome, edite aqui.
 // Coordenadas: ponto do OSM quando existe; senão, a entrada do prédio no mapa. Lanchonete que fica
 // em casinha própria (CTC, CCB) vai dentro dela, não no prédio do centro.
@@ -14,6 +15,11 @@
 //   Giga Café (CDS), Assim Assado (CCE), Pepo (CFH). Sem fonte mais nova: confirmar ao revisar.
 // - OpenStreetMap: lanchonetes do CED/CFH, B.Min do CCB, cafeteria da BU (verificada em 09/2026)
 //   e Santander. Café CCS e os pontos sem nó no OSM ficam na entrada do prédio.
+// - Praças, quadras e shoppings (levantamento de 27/12/2026): OSM para a Praça Santos Dumont (o nome
+//   que todo mundo usa é Praça do Pida, por causa do bar), a Praça da Cidadania, as quadras de saibro
+//   do CDS, o campo dentro da pista de atletismo e o Trindade Shopping. O Viva Trindade (entregue em
+//   2025, com Angeloni e praça de alimentação; nsctotal.com.br/?p=7466757) ainda não tem prédio no
+//   OSM: o ponto fica no meio do contorno desenhado em scripts/campus-map/campi/florianopolis.
 // Fora da lista de propósito: Container do CSE (fechou em 2023), food trucks do CSE (credenciados
 // no edital 3/2025, sem notícia de que estejam funcionando) e Subway (só existe fora do campus,
 // na Lauro Linhares).
@@ -171,6 +177,64 @@ export const CAMPUS_POIS: Record<string, CampusPoi[]> = {
       lat: -27.60218,
       lon: -48.52017,
       tags: 'banco caixa eletronico saque',
+    },
+    // Lugares abertos: aparecem no mapa geral (não no filtro de serviços)
+    {
+      id: 'praca-pida',
+      type: 'praca',
+      name: 'Praça do Pida',
+      where: 'Praça Santos Dumont, na frente da UFSC',
+      lat: -27.59733,
+      lon: -48.52104,
+      tags: 'santos dumont praca da trindade bar do pida',
+    },
+    {
+      id: 'praca-cidadania',
+      type: 'praca',
+      name: 'Praça da Cidadania',
+      where: 'Entre a Reitoria, a Concha Acústica e o Centro de Eventos',
+      lat: -27.601293,
+      lon: -48.520352,
+      tags: 'praca reitoria concha',
+    },
+    {
+      id: 'cds-tenis',
+      type: 'esporte',
+      name: 'Quadras de tênis',
+      building: 'CDS',
+      where: 'Quadras de saibro do Centro de Desportos',
+      lat: -27.604341,
+      lon: -48.520151,
+      tags: 'tenis quadra saibro esporte cds desportos',
+    },
+    {
+      id: 'cds-futebol',
+      type: 'esporte',
+      name: 'Campo de futebol',
+      building: 'CDS',
+      where: 'Dentro da pista de atletismo do Centro de Desportos',
+      lat: -27.604028,
+      lon: -48.518433,
+      tags: 'futebol campo gramado pista atletismo corrida esporte cds desportos',
+    },
+    // Centros comerciais do outro lado da rua (aparecem com os serviços)
+    {
+      id: 'viva-trindade',
+      type: 'shopping',
+      name: 'Viva Trindade',
+      where: 'Angeloni, praça de alimentação, farmácia e lojas',
+      lat: -27.596567,
+      lon: -48.519665,
+      tags: 'angeloni mercado supermercado praca de alimentacao restaurante comida farmacia academia',
+    },
+    {
+      id: 'trindade-shopping',
+      type: 'shopping',
+      name: 'Trindade Shopping',
+      where: 'Rua Lauro Linhares, 2123. Lojas e praça de alimentação',
+      lat: -27.596822,
+      lon: -48.520257,
+      tags: 'shopping lojas praca de alimentacao restaurante comida',
     },
   ],
 };

@@ -77,6 +77,13 @@ const BANK =
 const BAG =
   '<svg viewBox="0 0 12 12"><path d="M4 3.2V3a2 2 0 0 1 4 0v.2h2l.6 8H1.4l.6-8zm1 0h2V3a1 1 0 0 0-2 0zM4 4.2v1.2h1V4.2zm3 0v1.2h1V4.2z"/></svg>';
 
+const STORE =
+  '<svg viewBox="0 0 12 12"><path d="M1.6 1.2h8.8l1 3.1a1.6 1.6 0 0 1-1 1.5v5H1.6v-5a1.6 1.6 0 0 1-1-1.5zm1 4.7v4h2.3V7.4h2.2v2.5h2.3v-4a1.7 1.7 0 0 1-1.7-.6 1.7 1.7 0 0 1-1.7.7 1.7 1.7 0 0 1-1.7-.7 1.7 1.7 0 0 1-1.7.6z"/></svg>';
+const TREE =
+  '<svg viewBox="0 0 12 12"><path d="M6 .6a3.3 3.3 0 0 1 3.2 2.6A2.9 2.9 0 0 1 8.4 8.9H6.6V11h-1.2V8.9H3.6a2.9 2.9 0 0 1-.8-5.7A3.3 3.3 0 0 1 6 .6z"/></svg>';
+const BALL =
+  '<svg viewBox="0 0 12 12"><path d="M6 .8a5.2 5.2 0 1 1 0 10.4A5.2 5.2 0 0 1 6 .8zm0 2.6L3.9 4.9l.8 2.5h2.6l.8-2.5zm-1-1.3a4 4 0 0 0-2.5 1.7l.4 1.3L5 3.6zm2 0v1.5l2.1 1.5.4-1.3A4 4 0 0 0 7 2.1zM2 6.3a4 4 0 0 0 .9 2.4h1.3l-.8-2.4zm8 0-1.4-.2-.8 2.4h1.3a4 4 0 0 0 .9-2.2zM4.8 8.6l-.6 1.6a4 4 0 0 0 3.6 0l-.6-1.6z"/></svg>';
+
 export const POI_SVG: Record<PoiType, string> = {
   lanchonete: FOOD,
   restaurante: FOOD,
@@ -84,6 +91,9 @@ export const POI_SVG: Record<PoiType, string> = {
   foodtruck: TRUCK,
   banco: BANK,
   loja: BAG,
+  shopping: STORE,
+  praca: TREE,
+  esporte: BALL,
 };
 
 export function escapeHtml(s: string) {

@@ -1213,7 +1213,10 @@
       "restaurante": "Restaurante",
       "foodtruck": "Food truck",
       "banco": "Banco",
-      "loja": "Tienda"
+      "loja": "Tienda",
+      "shopping": "Centro comercial",
+      "praca": "Plaza",
+      "esporte": "Deportes"
     },
     "unnamedBuilding": "Edificio de la UFSC",
     "walk": "{{minutes}} min a pie · a {{distance}}",

@@ -44,6 +44,8 @@ export interface Label {
   bw: number;
   bh: number;
   capW?: number;
+  /** Ponto de interesse que é lugar aberto (praça, quadra): mostra no mapa geral, não em serviços. */
+  openArea?: boolean;
   lines?: string[];
   // último estado escrito no DOM (só escreve quando muda)
   shown?: boolean;

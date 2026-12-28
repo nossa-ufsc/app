@@ -1221,7 +1221,10 @@
       "restaurante": "Restaurante",
       "foodtruck": "Food truck",
       "banco": "Banco",
-      "loja": "Loja"
+      "loja": "Loja",
+      "shopping": "Shopping",
+      "praca": "Praça",
+      "esporte": "Esporte"
     },
     "unnamedBuilding": "Prédio da UFSC",
     "walk": "{{minutes}} min a pé · {{distance}} de você",

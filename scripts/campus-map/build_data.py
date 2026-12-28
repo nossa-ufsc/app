@@ -12,6 +12,8 @@ config.json:
                               categoria: centro | depto | servico; `principal` = bloco anexo de outro rótulo
   me (opcional)               [lat, lon] da "sua localização" na demo (padrão: centro do campus)
   aula (opcional)             {code, title, room, time, short} — card "próxima aula" da demo
+  extras (opcional)           [{id, name, h, r: [[lat, lon], ...], fonte}] — prédios que ainda não estão no
+                              OSM, contornados sobre a imagem Esri; tiram as árvores do raster de baixo deles
 """
 import json, math, os, re, sys
 
@@ -149,6 +151,9 @@ for el in els:
                 graph_nodes[nid] = p
             for a, b in zip(el['nodes'], el['nodes'][1:]):
                 graph_edges.append([a, b, 1 if hw == 'steps' else 0, t.get('name', '')])
+
+for x in CFG.get('extras', []):   # altura fixa (o levantamento de SC é anterior ao prédio)
+    buildings.append({'id': 'x-' + x['id'], 'r': [xy(la, lo) for la, lo in x['r']], 'h': x['h'], 'name': x['name']})
 
 if 'heights' in FLAGS:   # altura medida no levantamento aéreo de SC (sc_raster.py)
     H = json.load(open(FLAGS['heights']))
